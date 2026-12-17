@@ -187,7 +187,8 @@ Sources: [E-S15](evidence.md#e-s15), [E-K14](evidence.md#e-k14),
 The time a write offers is not always the `physicalTime` its entry is stored
 with. When a local write stores a new value or tombstone, Flock gives it the
 greater of the offered time and the highest `physicalTime` among the entries
-the replica already stores, on any key, and breaks a tie with the next counter.
+the replica already stores, on any key. Unless the offered time is the greater,
+the write also takes the next counter after the highest one at that time.
 A write that would change nothing stores no entry and takes no clock
 ([data model](data-model.md#local-write-clock), [E-W2](evidence.md#e-w2),
 [E-W3](evidence.md#e-w3), [E-W6](evidence.md#e-w6)). An offered time
@@ -217,18 +218,24 @@ the same way. For the command protocol the exposure is small:
 
 A device clock far in the future has a wider effect than one lost conflict.
 The following is inferred from the measured rule and was not reproduced in
-Lody. Once a replica has merged an entry from such a clock, each of its own
-writes to that document that is offered at or below the far-future
-`physicalTime` is stored at that time, with only the counter rising
-([E-W7](evidence.md#e-w7)). That lasts until real time passes it. The daemon's server-synchronized timestamps then
-have no effect on the stored clocks, and two replicas that write concurrently
-in that period are ordered by counter and then by peer id, not by time. A
-replica that has not yet merged the far-future entry still loses to it on any
-key where its own entry has the lower clock. A write is certain to have the
-lower clock when it is offered below the far-future `physicalTime` on a
-replica whose highest `physicalTime` is also strictly below it; when the two
-physical times are equal, the counters decide. The model bounds skew
-(abstraction A8) and does not explore this.
+Lody. Suppose a replica merges an entry from such a clock, and that entry's
+`physicalTime` becomes the highest the replica holds. Each of the replica's
+own writes to that document that is offered at or below that time is then
+stored at it, with only the counter rising ([E-W7](evidence.md#e-w7)). This
+lasts for as long as writes are offered at or below the replica's highest
+`physicalTime`: for a write with no timestamp, until the wall clock passes
+it; for a write with an explicit timestamp, until a timestamp above it is
+passed. While it lasts, the daemon's server-synchronized timestamps have no
+effect on the stored clocks, and two replicas that write concurrently are
+ordered by counter and then by peer id, not by time.
+
+A replica that has not yet merged the far-future entry still loses to it on
+any key where its own entry has the lower clock. A write is certain to have
+the lower clock when it is offered below the far-future `physicalTime` on a
+replica whose highest `physicalTime` is also strictly below it. When the two
+physical times are equal the counters decide, and when the counters are equal
+too the greater peer id wins ([E-U1](evidence.md#e-u1)). The model bounds
+skew (abstraction A8) and does not explore this.
 
 ## O6. Ownership is a convention
 

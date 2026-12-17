@@ -253,11 +253,15 @@ implementer's benefit and is not one Lody is known to take.
 #### After an import
 
 `importJson`, `importFile` and `merge` add the other replica's entries to the
-store, and so can raise the highest clock. After an import of an entry far in
-the future, every local write is stored at that entry's `physicalTime` with the
-next counter, on the imported key and on every other key, with or without an
-explicit timestamp, until the offered time passes it. The imported entry's
-peer id makes no difference, even when it is the writer's own. An imported
+store, and so can raise the highest clock. The rule then applies unchanged, to
+whatever the highest clock is at each write. When an imported entry far in the
+future holds the replica's highest clock, each local write offered at or below
+its `physicalTime` is stored at that time with the next counter, on the
+imported key and on every other key, with or without an explicit timestamp. A
+write offered above it takes the offered time and counter 0. An imported entry
+below the replica's highest clock changes nothing about later clocks. The
+imported entry's peer id makes no difference, even when it is the writer's
+own. An imported
 entry at the same `physicalTime` with a higher counter raises the counter; one
 at a lower `physicalTime` is ignored however large its counter. An entry that
 an import hook refuses is not stored and has no effect. _Observed_
