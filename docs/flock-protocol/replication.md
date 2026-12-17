@@ -61,7 +61,8 @@ lacks, push what the replica has that the log lacks.
 For a Flock room, `streams-crdt` uses these payloads
 ([E-U14](evidence.md#e-u14)):
 
-- **Snapshot:** the full binary file from `flock.exportFile()`.
+- **Snapshot:** the full binary file from `flock.exportFile()`, whose layout
+  the [snapshot format](snapshot-format.md) specifies.
 - **Update:** the JSON bundle from `flock.exportJson(fromVersion)`, a delta in
   the sense of delta-state CRDTs [[10]](references.md#ref-10).
 - **Live update:** on a local event batch, the bundle of the replica's own

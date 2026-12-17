@@ -99,6 +99,7 @@ bring the registration back. See [observations](observations.md).
 | -------- | -------- |
 | [Data model](data-model.md) | Flock semantics, version summaries, the clock a local write receives, document ids, the Machine Flock key schema, row validation and ownership |
 | [Replication](replication.md) | Cloud Streams, the cursor and its version vector, the local data plane, mobile clients, persistence and checkpoints |
+| [Snapshot format](snapshot-format.md) | The binary file from `exportFile()`: layout, encodings, an annotated example, and how to reject a bad file |
 | [Sync coordinator](sync-coordinator.md) | The daemon's write path and upload state machine |
 | [Durable commands](durable-commands.md) | The command watcher, provider setup and cancellation, local project removal, retired commands |
 | [Formal model](formal-model.md) | The TLA+ modules, how they map to the code, results, and how to run TLC |
