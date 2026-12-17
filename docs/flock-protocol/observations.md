@@ -194,10 +194,12 @@ A write that would change nothing stores no entry and takes no clock
 therefore decides the stored time only when it is ahead of everything the
 replica holds.
 
-Flock compares `physicalTime` first ([E-U1](evidence.md#e-u1)), so a device
-whose clock is ahead wins conflicts over genuinely later writes from replicas
-that have not yet merged its entries, and one whose clock is behind loses them
-[[9]](references.md#ref-9). For the command protocol the exposure is small:
+Flock compares `physicalTime` first ([E-U1](evidence.md#e-u1)), so an entry
+stored with a higher clock wins a conflict over one stored with a lower clock,
+whichever was written later in real time [[9]](references.md#ref-9). A device
+whose clock is ahead produces such entries, and they beat genuinely later
+writes whose stored clocks are lower. A device whose clock is behind loses in
+the same way. For the command protocol the exposure is small:
 
 - Cancellation does not depend on the client's deletes winning. The marker
   is a new key with no competitor, and the daemon applies it with a timestamp
@@ -216,15 +218,16 @@ that have not yet merged its entries, and one whose clock is behind loses them
 A device clock far in the future has a wider effect than one lost conflict.
 The following is inferred from the measured rule and was not reproduced in
 Lody. Once a replica has merged an entry from such a clock, each of its own
-writes to that document is stored at the far-future `physicalTime`, with only
-the counter rising, until real time passes it
-([E-W7](evidence.md#e-w7)). The daemon's server-synchronized timestamps then
+writes to that document that is offered at or below the far-future
+`physicalTime` is stored at that time, with only the counter rising
+([E-W7](evidence.md#e-w7)). That lasts until real time passes it. The daemon's server-synchronized timestamps then
 have no effect on the stored clocks, and two replicas that write concurrently
 in that period are ordered by counter and then by peer id, not by time. A
 replica that has not yet merged the far-future entry still loses to it on any
-key where its own entry has the lower clock. That is the usual case for a
-replica whose own highest clock is below the far-future one, since its writes
-offered at ordinary times then stay below it. The model bounds skew
+key where its own entry has the lower clock. A write is certain to have the
+lower clock when it is offered below the far-future `physicalTime` on a
+replica whose highest `physicalTime` is also strictly below it; when the two
+physical times are equal, the counters decide. The model bounds skew
 (abstraction A8) and does not explore this.
 
 ## O6. Ownership is a convention
