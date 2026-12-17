@@ -301,6 +301,8 @@ vector ([E-J2](evidence.md#e-j2)). The observed rule is as follows
 slots := an empty map
 for each peer p of fromVersion whose physicalTime and logicalCounter
         are both finite numbers:
+    if either number is 2^53 or more, or physicalTime is -2^53 or less:
+        fail: the export throws, and nothing is selected
     t0 := physicalTime, with any fraction dropped
     c0 := logicalCounter, with any fraction dropped; 0 if that is negative
     slots[p] := (t0, c0)
@@ -321,11 +323,14 @@ values.
 A peer with no slot is given the threshold `(0, 0)`, so its entries are
 selected whatever their clock, with one exception. An entry at time 0 and
 counter 0 is not later than `(0, 0)`, and is left out by any vector with at
-least one slot, even a slot for a different peer. Only an export with no slot
-at all, which is not filtered, includes it ([E-J27](evidence.md#e-j27)). The
-package accepts such a clock in a bundle, though no local write produced one:
-a write at time 0 took counter 1. Apart from this case, a slot for a peer
-with no entries on the replica changes nothing.
+least one slot, even a slot for a different peer
+([E-J27](evidence.md#e-j27)). Two exports include it: one with no slot at
+all, which is not filtered, and one whose slot for the entry's own peer has a
+time of −1 or less, which every clock is later than
+([E-J33](evidence.md#e-j33)). The package accepts a clock of `0,0` in a
+bundle, though no local write produced one: a write at time 0 took counter 1.
+Apart from this case, a slot for a peer with no entries on the replica
+changes nothing.
 
 A slot counts only if both of its members are finite numbers. A slot that is
 `null` or `undefined`, lacks a member, or holds a string, a boolean, `NaN` or
@@ -340,7 +345,8 @@ are these ([E-J33](evidence.md#e-j33)):
 - A time of −1 or less stays negative, so every entry of that peer is
   selected, an entry at `0,0` included.
 - A time or counter of 2^53 or more, or a time of −2^53 or less, is not
-  converted: the export fails. 2^53 − 1 was accepted.
+  converted: the export fails. 2^53 − 1 was accepted. A counter of −2^53 or
+  less was not tried.
 
 A vector in a JavaScript object therefore cannot name a clock beyond
 2^53 − 1, although clock text can hold one. The values between the probed
@@ -463,7 +469,27 @@ package stores a non-finite number as `null`, at any depth of the value
 
 Numbers in key text and in clock text follow their own rules, given in
 [key text](#key-text) and [clock text](#clock-text): both hold exact 64-bit
-integers.
+integers. One number can therefore be written differently in a key and in a
+value of the same record ([E-J35](evidence.md#e-j35)):
+
+| Number | In key text | In a value |
+| ------ | ----------- | ---------- |
+| 2^53 + 2 | `9007199254740994` | `9007199254740994` |
+| 2^63 | `9.223372036854776e+18` | `9223372036854776000` |
+| 10^19 | `1e+19` | `10000000000000000000` |
+| 2^64 | `1.8446744073709552e+19` | `18446744073709552000` |
+| 10^21 | `1e+21` | `1e+21` |
+| 10^-6 | `1e-6` | `0.000001` |
+| 1.5 | `1.5` | `1.5` |
+
+_Table 7: One number as the package writes it in key text and in a value._
+
+The record below shows the 2^64 row on the wire, with the number as the second
+key part and as the value:
+
+```json
+{"version":0,"entries":{"[\"n\",1.8446744073709552e+19]":{"c":"5,0,w","d":18446744073709552000}}}
+```
 
 #### Strings and escaping
 
@@ -493,6 +519,13 @@ decomposed forms of a character stay different.
 The package ignores members it does not know, at the top level and inside a
 record, and applies the bundle as if they were absent
 ([E-J23](evidence.md#e-j23)). A reader should do the same.
+
+That rule covers the bundle and its records, not what they carry. Everything
+inside `d` and inside `m` is application content and is kept whole: nested
+objects and arrays, nested `null`, and members that happen to share a name
+with the format's own, such as `version`, `entries`, `c`, `d` or `m`
+([E-J34](evidence.md#e-j34)). A reader must not drop or reinterpret any of
+it.
 
 It refuses a bundle whose `version` is not `0`, including one where `version`
 is missing or is not a whole number ([E-J23](evidence.md#e-j23)). The format
