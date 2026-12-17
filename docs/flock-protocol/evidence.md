@@ -17,10 +17,11 @@ The **Basis** column says how each row was established:
 
 The rows under [JSON update bundles](#json-update-bundles),
 [tuple keys](#tuple-keys), [local write clock](#local-write-clock),
-[clocks](#clocks), [version summaries](#version-summaries) and
-[stream records and history](#stream-records-and-history), and row
-[E-U3](#e-u3), were established without reading any upstream implementation,
-and use three further labels:
+[clocks](#clocks), [version summaries](#version-summaries),
+[stream records and history](#stream-records-and-history) and
+[snapshot format probes](#snapshot-format-probes), and row [E-U3](#e-u3),
+were established without reading any upstream implementation, and use three
+further labels:
 
 - **Observed**: behaviour seen by calling the public interface of the
   published package and comparing inputs with outputs.
@@ -29,9 +30,6 @@ and use three further labels:
 
 Rows with these labels summarize the upstream material in this study's own
 words and quote none of it.
-
-The [snapshot format probes](#snapshot-format-probes) were established
-differently, and that section defines its own basis values.
 
 ## Keys and rows
 
@@ -1252,7 +1250,7 @@ appends._
 
 These rows support the [snapshot format](snapshot-format.md). They were
 established without reading the package's implementation. The **Basis** column
-uses different values from the tables above:
+uses the same three values as the JSON update bundle rows:
 
 - **Observed**: the package was run and its output, or its response to an
   input, was recorded.
