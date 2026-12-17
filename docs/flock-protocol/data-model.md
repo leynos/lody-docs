@@ -274,8 +274,8 @@ the format, and a native reader never meets their inputs:
   number are replaced by their JSON form and then judged as that form.
 - Negative zero becomes the integer zero.
 
-Strings are not normalized. The precomposed `"é"` and the decomposed
-`"é"` are different keys, and the string `"1"`, the number `1` and the
+Strings are not normalized. The precomposed `"\u00E9"` and the decomposed
+`"e\u0301"` are different keys, and the string `"1"`, the number `1` and the
 boolean `true` are three different parts ([E-TK6](evidence.md#e-tk6)).
 
 ### Number classes
@@ -346,7 +346,8 @@ followed by `7f ff ff ff ff ff ff ff`.
 
 **Floats.** Take the eight bytes of the binary64 value, most significant byte
 first. If the value is positive, invert the sign bit, which is the top bit of
-the first byte. If it is negative, invert all 64 bits. So `1.5`, which is
+the first byte. If it is negative, invert all 64 bits. No float is zero, so
+there is no third case. So `1.5`, which is
 `3f f8 00 00 00 00 00 00`, becomes `21 bf f8 00 00 00 00 00 00`, and `-0.5`,
 which is `bf e0 00 00 00 00 00 00`, becomes `21 40 1f ff ff ff ff ff ff`.
 
@@ -396,9 +397,9 @@ does not accept the other types that list defines.
 | `["machine", "ab"]` | `["machine","ab"]` | `02 6d 61 63 68 69 6e 65 00 02 61 62 00` |
 | `["a\u0000b"]` | `["a\u0000b"]` | `02 61 00 ff 62 00` |
 | `["q\"\\\u000A"]` | `["q\"\\\n"]` | `02 71 22 5c 0a 00` |
-| `["é"]` | The character itself, unescaped | `02 c3 a9 00` |
-| `["é"]` | The two characters themselves, unescaped | `02 65 cc 81 00` |
-| `[""]` | The character itself, unescaped | `02 ee 80 80 00` |
+| `["\u00E9"]` | The character itself, unescaped | `02 c3 a9 00` |
+| `["e\u0301"]` | The two characters themselves, unescaped | `02 65 cc 81 00` |
+| `["\uE000"]` | The character itself, unescaped | `02 ee 80 80 00` |
 | `["\u{10000}"]` | The character itself, unescaped | `02 f0 90 80 80 00` |
 | `[0]` | `[0]` | `14` |
 | `[-0]` | `[0]` | `14` |
@@ -450,7 +451,7 @@ part from the first.
    float, a float before `false`, and `false` before `true`.
 2. **Between strings.** Compare the UTF-8 bytes, which is the same as comparing
    Unicode code points. This differs from comparing UTF-16 code units:
-   `""` sorts before `"\u{10000}"`, although the surrogate pair that
+   `"\uE000"` sorts before `"\u{10000}"`, although the surrogate pair that
    spells the latter starts with the lesser code unit. A string that is a
    proper prefix of another sorts first, so `""` is the least string. No
    normalization or case folding is applied.
@@ -487,10 +488,10 @@ tag no greater than `27`, while the escaped zero continues with `ff`.
 | 14 | `["a\u0001"]` | `02 61 01 00` |
 | 15 | `["a!"]` | `02 61 21 00` |
 | 16 | `["b"]` | `02 62 00` |
-| 17 | `["é"]` | `02 65 cc 81 00` |
-| 18 | `["é"]` | `02 c3 a9 00` |
-| 19 | `[""]` | `02 ee 80 80 00` |
-| 20 | `["￿"]` | `02 ef bf bf 00` |
+| 17 | `["e\u0301"]` | `02 65 cc 81 00` |
+| 18 | `["\u00E9"]` | `02 c3 a9 00` |
+| 19 | `["\uE000"]` | `02 ee 80 80 00` |
+| 20 | `["\uFFFF"]` | `02 ef bf bf 00` |
 | 21 | `["\u{10000}"]` | `02 f0 90 80 80 00` |
 | 22 | `[-256]` | `12 fe ff` |
 | 23 | `[-255]` | `13 00` |
@@ -562,28 +563,35 @@ one form:
   characters above U+FFFF, which are not written as surrogate escapes.
 - An integer is written in decimal with every digit exact, with a leading `-`
   when negative: `-9223372036854775808`, `9007199254740993`.
-- A float is written with the fewest significant digits that read back as the
-  same binary64 value. When its magnitude is at least 10⁻⁵ and it
-  has a fractional part, it is written in positional form, such as `0.00001`
-  or `4503599627370495.5`. When its magnitude is less than 10⁻⁵, it
-  is written with a negative exponent, such as `1e-6` or `9.5e-6`. A float at
-  or beyond 2⁶³ in magnitude is written with a signed positive
-  exponent, such as `1e+19` or `9.223372036854776e+18`. The exponent carries
-  no leading zero. This is not the text that JavaScript's `JSON.stringify`
-  produces, which writes `0.000001` and `100000000000000000000` for the keys
-  that Flock writes as `1e-6` and `1e+20`.
+- A float is written with the fewest significant digits that identify its
+  binary64 value, that is, the shortest decimal that a correctly rounding
+  conversion reads back as the same value. Which form it takes depends on the
+  value itself. When its magnitude is at least 10⁻⁵ and it has a fractional
+  part, it is written in positional form, such as `0.00001` or
+  `4503599627370495.5`. When its magnitude is less than 10⁻⁵, it is written
+  in exponent form with a negative exponent, such as `1e-6` or `9.5e-6`. A
+  float at or beyond 2⁶³ in magnitude is written in exponent form with a
+  positive exponent, such as `1e+19` or `9.223372036854776e+18`. Exponent form
+  is one digit, then a point and further digits if there are any, then a
+  lower-case `e`, then `-` or `+`, then the exponent with no leading zero. A
+  negative float starts with `-`. This is not the text that JavaScript's
+  `JSON.stringify` produces, which writes `0.000001` and
+  `100000000000000000000` for the keys that Flock writes as `1e-6` and
+  `1e+20`.
 - A boolean is `false` or `true`.
 
 When the bundle is serialized, the member name is itself a JSON string, so its
 quotes and backslashes are escaped a second time. The key `["a\u0000b"]` has
-the member name `["a\u0000b"]`, eleven characters long with a six-character
+the member name `["a\u0000b"]`, twelve characters long with a six-character
 escape in the middle, and it appears in the serialized bundle as
 `"[\"a\\u0000b\"]"`.
 
 To **decode** a member name, first undo the escaping of the JSON string that
 holds it, then parse the result as a JSON array and classify each element. The
 package is more tolerant on input than it is on output
-([E-TK8](evidence.md#e-tk8)), and a reader should accept what it accepts:
+([E-TK8](evidence.md#e-tk8)), and a reader should accept what it accepts. In
+the table, a string is written with the escapes that appear in the member name
+itself, not with the notation used elsewhere in this section:
 
 | Member name | Result |
 | ----------- | ------ |
@@ -595,39 +603,87 @@ package is more tolerant on input than it is on output
 | `[4611686018427387904.0]` | The integer 2⁶² |
 | `[-9223372036854775809]` | The integer −2⁶³: the token rounds to that binary64 value |
 | `[18446744073709551616]`, `[1e19]`, `[9223372036854775807.0]` | Floats: 2⁶⁴, 10¹⁹ and 2⁶³ |
+| `[9007199254740991.0]` | The integer 9007199254740990, one less than the token says |
+| `[4503599627370495.5]` | The integer 4503599627370495, although the token names a float |
+| `[1e-23]` | The float that the package itself writes as `1.0000000000000001e-23` |
 | `[5e-1]` | The float 0.5 |
-| `["a"]`, `["\/"]`, `["😀"]` | The strings `a`, `/` and U+1F600 |
+| `["\u0061"]`, `["\/"]`, `["\uD83D\uDE00"]` | The strings `a`, `/` and U+1F600 |
 | `[ "a" , 1 ]`, with white space before or after the array as well | The key `["a", 1]` |
 | `[9223372036854775808]`, `[18446744073709551615]` | Rejected |
-| `[1e400]`, `[01]`, `[.5]`, `[+1]`, `[1.]`, `[NaN]`, `[TRUE]` | Rejected |
+| `[1e400]`, `[-1e400]`, `[1.7976931348623158e308]` | Rejected |
+| `[01]`, `[.5]`, `[+1]`, `[1.]`, `[NaN]`, `[TRUE]` | Rejected |
 | `[null]`, `[[1]]`, `[{}]` | Rejected |
 | `["a",]`, `["a"`, `["a"]x`, `"a"`, `1`, `{}`, the empty string | Rejected |
-| `["\uD800"]`, a string holding an unescaped tab | Rejected |
+| `["\uD800"]`, where the six characters of the escape stand alone with no low surrogate after them | Rejected |
+| A string holding an unescaped tab; a form feed or a no-break space beside the array | Rejected |
 
 _Table 7: Member names given to `importJson` and what the published package
 made of each._
 
-The rules behind the table are these.
+The rules behind the table are these. The independent check described in
+[E-TK13](evidence.md#e-tk13) tried each against several hundred further member
+names.
 
-- The text must be one JSON array in the strict grammar of JSON, optionally
-  surrounded by white space. Anything else is rejected, and the whole import
-  fails.
-- A string element is unescaped as JSON requires. A surrogate escape that is
-  not half of a pair is rejected.
+- The text must be one JSON array in the strict grammar of JSON. The four
+  white-space characters of JSON (space, tab, line feed and carriage return)
+  may surround the array and its elements. Any other character there,
+  including a form feed, a no-break space and a byte order mark, makes the
+  text invalid. Invalid text is rejected, and the whole import fails.
+- A string element is unescaped as JSON requires. Escapes may use upper-case
+  or lower-case hexadecimal digits. A surrogate escape that is not half of a
+  well-ordered pair is rejected, and so is any unescaped character below
+  U+0020.
 - A number token with no fraction and no exponent that lies in the integer
   range is that integer, exactly.
-- Any other number token is read as a binary64 value. If that value is a whole
-  number in the integer range, the part is that integer; otherwise it is a
-  float. A token too small to represent reads as zero. A token too large to
-  represent is rejected.
-- A whole-number token from 2⁶³ to 2⁶⁴ − 1 with no
-  fraction and no exponent is rejected, while a greater one is accepted as a
-  float. Both ends of that range were tried, and no value between them.
+- A number token with no fraction and no exponent from 2⁶³ to 2⁶⁴ − 1 is
+  rejected. Both ends of that range and some two thousand values inside it
+  were tried.
+- Any other number token is converted to a binary64 value. If that value is a
+  whole number in the integer range, the part is that integer; otherwise it is
+  a float. So a token below −2⁶³, a token above 2⁶⁴ − 1, and every token with a
+  fraction or an exponent takes this route, whatever its value.
+- A token too small in magnitude to represent converts to zero, and so to the
+  integer zero. A token whose magnitude exceeds the greatest finite binary64
+  value, 1.7976931348623157 × 10³⁰⁸, is rejected, even where correct rounding
+  would bring it down to that value: `[1.7976931348623158e308]` is rejected.
 
-Several member names can therefore name one key. The package never writes two
-such names in one bundle. When a hand-made bundle held both `[1]` and `[1.0]`
-with equal clocks, the import succeeded and left the value of the later member
-([E-TK8](evidence.md#e-tk8)); a reader should not rely on that.
+**The conversion is not correctly rounded.** The binary64 value that
+`importJson` gives a number token is often not the nearest one
+([E-TK14](evidence.md#e-tk14)). Of 14,500 tokens tried, 3,326 were read
+differently from correct rounding: 3,307 by one unit in the last place, 17 by
+two, and 2 by being rejected. Tokens that the package wrote itself are affected
+as much as any other. Three consequences matter to a reader.
+
+- A float key can change in transit. A store that holds `[1e-23]` writes the
+  member name `[1e-23]`; a store that imports that update holds a different
+  key, the neighbouring float, which it writes as `[1.0000000000000001e-23]`,
+  and `get([1e-23])` on it finds nothing. In the independent check, 3,925 of
+  19,879 random float keys changed in one export and import.
+- A float key can become an integer key, and so move across the order.
+  `[4503599627370495.5]` is read as the integer 4503599627370495.
+- A whole number spelt with a fraction or an exponent can arrive as a
+  different integer. `[9007199254740991.0]` is read as 9007199254740990.
+
+Integer tokens in the integer range are exact, as are strings and booleans, and
+a binary snapshot carries every float exactly. The loss is confined to floats,
+and to whole numbers not spelt as plain integers, in a JSON update. No Machine
+Flock key type declares a number part ([E-K2](evidence.md#e-k2)), so Lody's own
+keys are not exposed to it.
+
+A reader has to choose which neighbour to agree with. One that rounds correctly
+holds the key the _sender_ holds. One that reproduces the published conversion
+holds the key every published _receiver_ holds. This document cannot give the
+published conversion as a rule, because it was observed only through its
+results. One aid is recorded for an implementer: the JSON parser of the Rust
+`serde_json` crate, version 1.0.157 with its default features, read all 14,500
+tokens to the same key as `importJson` did, rejections included. That is an
+agreement between two sets of outputs over a finite sample, not a statement
+about how the package is built.
+
+Several member names can name one key. The package never writes two such names
+in one bundle. When a hand-made bundle held both `[1]` and `[1.0]` with equal
+clocks, the import succeeded and left the value of the member that came second
+in the bundle ([E-TK8](evidence.md#e-tk8)); a reader should not rely on that.
 
 ### Keys in a binary snapshot
 
@@ -646,7 +702,9 @@ keys. A key appears in that table in two forms.
 **Index bounds.** The table starts with an index that gives the least and the
 greatest key of a block of rows. Each bound is a length followed by the
 complete [sort key](#the-sort-key) of that key. In a file that holds one key,
-both bounds are that key.
+both bounds are that key. The files examined closely held at most seventeen
+keys, all in one block; the index of a larger file is laid out differently and
+was not worked out.
 
 **Columns.** The parts of the keys are stored by position: one column for the
 first part of every key, one for the second, and so on. A row has a value in a
@@ -791,7 +849,7 @@ single export call ([E-TK11](evidence.md#e-tk11)).
 | Number of parts | `put`, `get`, `scanValues`, prefix scan, `exportJson`, `importJson`, `exportFileV2`, `strictFromFile` | 4,096 parts |
 | Size of one string part | The same calls | 1,048,576 bytes of UTF-8 (1 MiB) |
 | Total size of a key | The same calls | 4,194,304 bytes of UTF-8 in 64 parts (4 MiB) |
-| Sort key size, through `exportFile` | Accepted up to 512 bytes; rejected from 513 bytes | See below |
+| Sort key size, through `exportFile` | Accepted up to 512 bytes; rejected above 512 bytes | See below |
 
 _Table 11: Sizes of key tried and the calls that accepted them._
 
@@ -806,7 +864,8 @@ sort key, not the text and not the number of parts: the boundary fell between
 512 and the next reachable size in each of nine shapes of key, among them a
 string of 510 one-byte characters (accepted, 512 bytes) against 511 (rejected,
 513 bytes), 255 zero characters (accepted, 512 bytes, because each is escaped
-to two) against 256, and 512 `true` parts against 513.
+to two) against 256 (rejected, 514 bytes), and 512 `true` parts (accepted, 512
+bytes) against 513 (rejected, 513 bytes).
 
 The boundary belongs to that call and not to the file format:
 
@@ -846,6 +905,9 @@ The JavaScript binding adds a limit of its own on integers, described under
   in that range of magnitudes, because every binary64 value there is a whole
   number in the integer range. The magnitude at which the package would switch
   a float from positional to exponent form therefore cannot be observed.
-- **Integer tokens between the two rejected values.** Only the two ends of the
-  range from 2⁶³ to 2⁶⁴ − 1 were given to `importJson`.
+- **The conversion of a number token.** The rule by which `importJson` turns
+  a number token with a fraction or an exponent into a binary64 value was not
+  established, only that it is not correct rounding and that one public parser
+  agreed with it on every token tried; see
+  [keys in a JSON update](#keys-in-a-json-update).
 - **Other versions.** Every statement here is about 0.5.0.
