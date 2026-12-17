@@ -7,10 +7,11 @@
  * public arguments and public outputs of the package are used.
  */
 
-const { spawnSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
-const { parseClock, predictWrite } = require('./rule.cjs');
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseClock, predictWrite } from './rule.mjs';
 
 const PACKAGE_NAME = '@loro-dev/flock-wasm';
 const PACKAGE_VERSION = '0.5.0';
@@ -63,7 +64,10 @@ function restoreWallClock() {
  * confirm that it is the pinned release.
  */
 function loadPackage() {
-  const entry = require.resolve(PACKAGE_NAME, { paths: [process.cwd()] });
+  // The probe is an ES module, but the package is loaded through `require`
+  // from the scratch project, so that its Node.js CommonJS entry is observed.
+  const scratchRequire = createRequire(path.join(process.cwd(), 'package.json'));
+  const entry = scratchRequire.resolve(PACKAGE_NAME);
   const root = path.dirname(path.dirname(entry));
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   if (manifest.name !== PACKAGE_NAME || manifest.version !== PACKAGE_VERSION) {
@@ -78,7 +82,7 @@ function loadPackage() {
     integrity = lock.packages?.[`node_modules/${PACKAGE_NAME}`]?.integrity ?? null;
   }
   return {
-    Flock: require(entry).Flock,
+    Flock: scratchRequire(entry).Flock,
     description: {
       name: manifest.name,
       version: manifest.version,
@@ -238,7 +242,7 @@ function runReopenChild() {
 function reopenInFreshProcess(flock, { via, peerId, wallTime, writes }) {
   const payload =
     via === 'exportFile' ? Buffer.from(flock.exportFile()).toString('base64') : flock.exportJson();
-  const child = spawnSync(process.execPath, [require.main.filename, '--reopen'], {
+  const child = spawnSync(process.execPath, [process.argv[1], '--reopen'], {
     input: JSON.stringify({ via, payload, peerId, wall: wallTime, writes }),
     encoding: 'utf8',
     cwd: process.cwd(),
@@ -338,7 +342,7 @@ function bundleWithClock(Flock, clockText) {
   return bundle;
 }
 
-module.exports = {
+export {
   FAR_FUTURE,
   OTHER,
   T0,

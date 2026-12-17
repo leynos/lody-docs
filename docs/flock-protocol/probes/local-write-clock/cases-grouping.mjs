@@ -6,7 +6,7 @@
  * the harness supplies.
  */
 
-const { T0, TARGET, OTHER, errorText } = require('./harness.cjs');
+import { T0, TARGET, OTHER, errorText } from './harness.mjs';
 
 /**
  * Register this module's cases.
@@ -123,4 +123,4 @@ function addGroupingCases(add) {
   });
 }
 
-module.exports = { addGroupingCases };
+export { addGroupingCases };

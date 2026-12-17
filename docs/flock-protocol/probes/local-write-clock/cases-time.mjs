@@ -7,7 +7,7 @@
  * the harness supplies.
  */
 
-const { T0, TARGET, OTHER, errorText, observe } = require('./harness.cjs');
+import { T0, TARGET, OTHER, errorText, observe } from './harness.mjs';
 
 /**
  * Register this module's cases.
@@ -162,4 +162,4 @@ function addTimeCases(add) {
   });
 }
 
-module.exports = { addTimeCases };
+export { addTimeCases };

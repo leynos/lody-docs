@@ -7,8 +7,8 @@
  * operation.
  */
 
-const { T0, setWall } = require('./harness.cjs');
-const { applyToModel, canonical, losesTo } = require('./rule.cjs');
+import { T0, setWall } from './harness.mjs';
+import { applyToModel, canonical, losesTo } from './rule.mjs';
 
 /** A small deterministic pseudo-random generator (mulberry32). */
 function createRandom(seed) {
@@ -109,4 +109,4 @@ function runReplay(Flock, seed, operations) {
   };
 }
 
-module.exports = { runReplay };
+export { runReplay };

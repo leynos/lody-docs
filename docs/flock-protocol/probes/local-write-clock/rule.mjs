@@ -121,12 +121,4 @@ function applyToModel(model, write, wallTime, peer) {
   return predicted;
 }
 
-module.exports = {
-  COUNTER_MAX,
-  applyToModel,
-  canonical,
-  highestClock,
-  losesTo,
-  parseClock,
-  predictWrite,
-};
+export { COUNTER_MAX, applyToModel, canonical, highestClock, losesTo, parseClock, predictWrite };

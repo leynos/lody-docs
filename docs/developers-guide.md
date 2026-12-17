@@ -144,14 +144,14 @@ cannot run from this repository. Only the Python probe builder is linted.
 
 ### The Flock write clock probe
 
-`docs/flock-protocol/probes/local-write-clock.cjs` records which clock
+`docs/flock-protocol/probes/local-write-clock.mjs` records which clock
 `@loro-dev/flock-wasm` 0.5.0 gives a local write, for the
 [local write clock](flock-protocol/data-model.md#local-write-clock) section.
 Its output is `results-local-write-clock.json`, beside it. The entry point
 runs the cases and prints the results; its modules are in
-`local-write-clock/`: `rule.cjs` states the allocation rule without loading
-the package, `harness.cjs` controls the wall clock and records each write,
-the `cases-*.cjs` files define the cases, and `replay.cjs` runs a seeded
+`local-write-clock/`: `rule.mjs` states the allocation rule without loading
+the package, `harness.mjs` controls the wall clock and records each write,
+the `cases-*.mjs` files define the cases, and `replay.mjs` runs a seeded
 history. Biome formats and lints them all.
 
 The probe is black-box by design. The package is published under
@@ -169,7 +169,7 @@ package running anything on installation:
 ```sh
 mkdir /tmp/flock-probe && cd /tmp/flock-probe && npm init -y
 npm install --ignore-scripts --save-exact @loro-dev/flock-wasm@0.5.0
-node /path/to/lody-docs/docs/flock-protocol/probes/local-write-clock.cjs \
+node /path/to/lody-docs/docs/flock-protocol/probes/local-write-clock.mjs \
   > results-local-write-clock.json
 ```
 

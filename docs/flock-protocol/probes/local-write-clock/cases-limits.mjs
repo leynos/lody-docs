@@ -5,8 +5,8 @@
  * the harness supplies.
  */
 
-const { T0, TARGET, bundleWithClock, errorText, observe } = require('./harness.cjs');
-const { COUNTER_MAX } = require('./rule.cjs');
+import { T0, TARGET, bundleWithClock, errorText, observe } from './harness.mjs';
+import { COUNTER_MAX } from './rule.mjs';
 
 /**
  * Register this module's cases.
@@ -83,4 +83,4 @@ function addLimitsCases(add, Flock) {
   });
 }
 
-module.exports = { addLimitsCases };
+export { addLimitsCases };

@@ -6,7 +6,7 @@
  * the harness supplies.
  */
 
-const { T0, FAR_FUTURE, TARGET, OTHER } = require('./harness.cjs');
+import { T0, FAR_FUTURE, TARGET, OTHER } from './harness.mjs';
 
 /**
  * Register this module's cases.
@@ -190,4 +190,4 @@ function addStateCases(add) {
   });
 }
 
-module.exports = { addStateCases };
+export { addStateCases };

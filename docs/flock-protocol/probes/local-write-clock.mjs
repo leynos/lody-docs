@@ -12,7 +12,7 @@
  *
  *     mkdir flock-probe && cd flock-probe && npm init -y
  *     npm install --ignore-scripts --save-exact @loro-dev/flock-wasm@0.5.0
- *     node /path/to/lody-docs/docs/flock-protocol/probes/local-write-clock.cjs \
+ *     node /path/to/lody-docs/docs/flock-protocol/probes/local-write-clock.mjs \
  *       > results-local-write-clock.json
  *
  * The package is resolved from the working directory, so nothing is added to
@@ -20,7 +20,7 @@
  * observation disagrees with the rule.
  */
 
-const {
+import {
   FAR_FUTURE,
   T0,
   createContext,
@@ -29,12 +29,12 @@ const {
   restoreWallClock,
   runReopenChild,
   setWall,
-} = require('./local-write-clock/harness.cjs');
-const { addGroupingCases } = require('./local-write-clock/cases-grouping.cjs');
-const { addLimitsCases } = require('./local-write-clock/cases-limits.cjs');
-const { addStateCases } = require('./local-write-clock/cases-state.cjs');
-const { addTimeCases } = require('./local-write-clock/cases-time.cjs');
-const { runReplay } = require('./local-write-clock/replay.cjs');
+} from './local-write-clock/harness.mjs';
+import { addGroupingCases } from './local-write-clock/cases-grouping.mjs';
+import { addLimitsCases } from './local-write-clock/cases-limits.mjs';
+import { addStateCases } from './local-write-clock/cases-state.mjs';
+import { addTimeCases } from './local-write-clock/cases-time.mjs';
+import { runReplay } from './local-write-clock/replay.mjs';
 
 /** Define every case, in the order the results list them. */
 function defineCases(Flock) {
