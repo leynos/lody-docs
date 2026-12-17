@@ -605,9 +605,10 @@ the other.
   checkout. An implementation of a reader should carry its own tests. The
   selection rule suits a property test: generate bundles and vectors, and
   check the result against the pseudocode, including the `(0, 0)` fallback
-  and the refusal at 2^53. The rows of Tables 5 and 6 serve as fixed examples for it, and the
-  cases of [E-J13](evidence.md#e-j13), [E-J16](evidence.md#e-j16) and
-  [E-J18](evidence.md#e-j18) for the parsing of clocks, keys and numbers.
+  and the refusal at 2^53. The rows of Tables 5 and 6 serve as fixed
+  examples for it, and the cases of [E-J13](evidence.md#e-j13),
+  [E-J16](evidence.md#e-j16) and [E-J18](evidence.md#e-j18) for the parsing
+  of clocks, keys and numbers.
 - **Vector slots between the probed points.** The conversions of a slot's
   numbers were observed at the values listed in the evidence, not across the
   whole range. That includes the rule that a negative counter acts as 0:
