@@ -15,8 +15,9 @@ The **Basis** column says how each row was established:
 - **Reported**: reported by a research pass and not independently re-read.
   Treat the line numbers as approximate.
 
-The rows under [tuple keys](#tuple-keys) were established without reading any
-upstream implementation, and use three further labels:
+The rows under [JSON update bundles](#json-update-bundles) and
+[tuple keys](#tuple-keys) were established without reading any upstream
+implementation, and use three further labels:
 
 - **Observed**: behaviour seen by calling the public interface of the
   published package and comparing inputs with outputs.

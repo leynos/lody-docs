@@ -554,7 +554,11 @@ it and must not be confused with it:
 A JSON update is the bundle that `exportJson` returns. Its `entries` object has
 one member for each entry, and the member's name is the key
 ([E-TK1](evidence.md#e-tk1), [E-TK7](evidence.md#e-tk7)). The rest of the
-bundle is outside this section.
+bundle, with its records, clocks and values, is specified in
+[JSON update bundles](replication.md#json-update-bundles). That reference
+calls the member name the key text, and its account of
+[key text](replication.md#key-text) agrees with this one; this section adds
+the exact form of every part and the rules for reading one back.
 
 The member name is the key written as a JSON array. The package writes it in
 one form:
@@ -638,7 +642,11 @@ names.
 - A string element is unescaped as JSON requires. Escapes may use upper-case
   or lower-case hexadecimal digits. A surrogate escape that is not half of a
   well-ordered pair is rejected, and so is any unescaped character below
-  U+0020.
+  U+0020. This is the escape as it stands in the member name. One level out,
+  where the member name is itself a string in the text of the bundle, a lone
+  surrogate escape is not rejected: it reads as U+FFFD, as
+  [strings and escaping](replication.md#strings-and-escaping) records, and the
+  key then holds that character.
 - A number token with no fraction and no exponent that lies in the integer
   range is that integer, exactly.
 - A number token with no fraction and no exponent from 2⁶³ to 2⁶⁴ − 1 was
