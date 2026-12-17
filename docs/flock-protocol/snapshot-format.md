@@ -427,8 +427,8 @@ column that held a single value of 40 bytes
 ([E-F13](evidence.md#e-f13)). Those are observations
 of particular files, not a rule: how the package chooses a form is not
 established, and a reader does not need to know. A reader must accept every
-form in any column that allows it: the package's loaders accept a file that
-uses only the plain forms. Observed ([E-F19](evidence.md#e-f19)).
+form in any column that allows it: `Flock.strictFromFile` accepts a file
+that uses only the plain forms. Observed ([E-F19](evidence.md#e-f19)).
 
 ## Key part encoding
 
