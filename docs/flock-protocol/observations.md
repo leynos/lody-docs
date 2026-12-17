@@ -2,7 +2,9 @@
 
 This page records behaviours that the analysis exposed, the assumptions it
 rests on, and the questions it leaves open. None of the observations was
-reproduced against a running Lody; each says how it was established.
+reproduced against a running Lody; each says how it was established. One
+upstream behaviour, the clock of a local write, was measured by running the
+published Flock package on its own.
 
 | Id | Observation | Established by | Severity |
 | -- | ----------- | -------------- | -------- |
@@ -10,9 +12,9 @@ reproduced against a running Lody; each says how it was established.
 | O2 | Re-adding a project while its removal is pending does not cancel the removal | Code reading | Low |
 | O3 | The local data plane cannot repair a same-version hole | Lody's own design note | Known, accepted |
 | O4 | A dirty document depends on a narrow ordering around a zero-transport sync | Model assumption and code reading | Very low |
-| O5 | Client writes carry the device clock | Code reading | Low |
+| O5 | Client writes offer the device clock | Code reading, and a probe of the Flock package | Low |
 | O6 | Row ownership is a convention | Code reading | By design |
-| O7 | Upstream behaviour could only partly be verified | Research | Limits confidence |
+| O7 | Upstream behaviour could only partly be verified | Research, and a probe of the Flock package | Limits confidence |
 | O8 | Minor documentation drift in the Lody source | Code reading | Cosmetic |
 
 _Table 1: Observations, how each was established, and its severity._
@@ -173,7 +175,7 @@ clock.
 
 | Timestamp | Daemon | Desktop client | iOS client |
 | --------- | ------ | -------------- | ---------- |
-| Flock entry clock (`physicalTime`) | Server-synchronized, passed explicitly | Device clock (Flock's default) | Device clock (Flock's default) |
+| Time offered for the Flock entry clock | Server-synchronized, passed explicitly | Device clock (Flock's default) | Device clock (Flock's default) |
 | Payload fields (`requestedAt`, `cancelledAt`, `createdAtMs`) | Server-synchronized | Server-synchronized | Device clock (`cancelledAt` and the legacy `requestedAt`; others not traced) |
 
 _Table 2: Sources of each kind of timestamp, by replica._
@@ -182,25 +184,44 @@ Sources: [E-S15](evidence.md#e-s15), [E-K14](evidence.md#e-k14),
 [E-T9](evidence.md#e-t9), [E-T10](evidence.md#e-t10),
 [E-D12](evidence.md#e-d12), [E-U3](evidence.md#e-u3).
 
+The time a write offers is not always the `physicalTime` its entry is stored
+with. Flock gives a local write the greater of the offered time and the highest
+`physicalTime` among the entries the replica already stores, on any key, and
+breaks a tie with the next counter
+([data model](data-model.md#local-write-clock), [E-W2](evidence.md#e-w2),
+[E-W3](evidence.md#e-w3)). An offered time therefore decides the stored time
+only when it is ahead of everything the replica holds.
+
 Flock compares `physicalTime` first ([E-U1](evidence.md#e-u1)), so a device
-whose clock is ahead wins conflicts over genuinely later writes from other
-replicas, and one whose clock is behind loses them
+whose clock is ahead wins conflicts over genuinely later writes from replicas
+that have not yet merged its entries, and one whose clock is behind loses them
 [[9]](references.md#ref-9). For the command protocol the exposure is small:
 
 - Cancellation does not depend on the client's deletes winning. The marker
   is a new key with no competitor, and the daemon applies it with a timestamp
   no earlier than `cancelledAt` ([E-P8](evidence.md#e-p8)).
 - The daemon's own writes rely on assumption A1 to supersede a row that a
-  fast device clock wrote. If A1 did not hold for explicit timestamps, a
-  daemon status update could lose to an older client write that carried a
-  later device time (open question 1).
+  fast device clock wrote. A1 held when it was measured: a write offered at
+  an accurate time, over a row whose clock was ten years ahead, was stored at
+  the row's `physicalTime` with the next counter, and the replica with the
+  fast clock adopted it ([E-W12](evidence.md#e-w12)). A daemon status update
+  that has merged the client's row does not lose to it
+  ([open question 1](#open-questions)).
 - The staleness guard compares two payload fields. On the desktop both are
   server-synchronized; a request written with a device clock would be
   compared against a server-time `createdAtMs`.
 
-A device clock far in the future could also make a client's later edits to an
-ordinary row lose to its own earlier write from another device. The model
-bounds skew (abstraction A8) and does not explore this.
+A device clock far in the future has a wider effect than one lost conflict.
+The following is inferred from the measured rule and was not reproduced in
+Lody. Once a replica has merged an entry from such a clock, each of its own
+writes to that document is stored at the far-future `physicalTime`, with only
+the counter rising, until real time passes it
+([E-W7](evidence.md#e-w7)). The daemon's server-synchronized timestamps then
+have no effect on the stored clocks, and two replicas that write concurrently
+in that period are ordered by counter and then by peer id, not by time. A
+replica that has not yet merged the far-future entry still loses to it,
+whatever it writes. The model bounds skew (abstraction A8) and does not
+explore this.
 
 ## O6. Ownership is a convention
 
@@ -226,7 +247,13 @@ stream_, which is enforced by the Streams gateway and is outside this study.
 - `loro-repo`'s design record `docs/flock-persistence.md` and its pull
   request #132 could not be read. Their content is known here only through
   Lody's migration note ([E-T4](evidence.md#e-t4)).
-- How Flock derives a local write's clock is undocumented (assumption A1).
+- How Flock derives a local write's clock is not documented upstream. For
+  release 0.5.0 it was established by black-box observation of the published
+  package, without reading its implementation
+  ([data model](data-model.md#local-write-clock),
+  [E-W0](evidence.md#e-w0)). The rule is known only for that release and the
+  calls probed; the data model lists
+  [what was not established](data-model.md#what-was-not-established).
 - The Streams server's ordering, de-duplication and retention guarantees are
   not specified in the client package.
 - No formal model or proof of Flock's convergence has been published by its
@@ -244,9 +271,19 @@ stream_, which is enforced by the Streams gateway and is outside this study.
 
 ## Open questions
 
-1. Does Flock guarantee assumption A1 when a caller passes an explicit
-   timestamp lower than the stored entry's `physicalTime`? The daemon passes
-   explicit timestamps on most writes.
+1. _Answered for `@loro-dev/flock-wasm` 0.5.0._ Does Flock guarantee
+   assumption A1 when a caller passes an explicit timestamp lower than the
+   stored entry's `physicalTime`? The daemon passes explicit timestamps on
+   most writes. In every observed case it does. Such a write keeps the highest
+   `physicalTime` among the entries the replica stores and takes the next
+   `logicalCounter`, so its clock is greater than the entry it supersedes and
+   than every other entry on the replica; a second replica holding the old
+   row adopts it ([E-W2](evidence.md#e-w2), [E-W12](evidence.md#e-w12)). The
+   one exception is a refusal, not a lower clock: when the counter at that
+   `physicalTime` has reached 2^63 − 1, the write throws and stores nothing
+   ([E-W9](evidence.md#e-w9)). The
+   [data model](data-model.md#local-write-clock) gives the full rule. This is
+   observed behaviour of one release, not a guarantee stated by the package.
 2. What does the Streams server guarantee about the order in which
    concurrent appends become visible to readers, and about retention of
    updates that predate a snapshot?

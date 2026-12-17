@@ -31,9 +31,9 @@ Every gate is a `Makefile` target. `make help` lists them.
 
 | Target            | What it proves                                                                                                                                        |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check-fmt`       | Python, JavaScript, and authored JSON are formatted                                                                                                   |
+| `check-fmt`       | Python, JavaScript (the generator, its tests, and the Flock probe), and authored JSON are formatted                                                   |
 | `ruff`            | The Python sources pass lint                                                                                                                          |
-| `biome`           | The generator and authored JSON pass lint                                                                                                             |
+| `biome`           | The generator, the Flock probe, and authored JSON pass lint                                                                                           |
 | `typecheck`       | The generator type-checks                                                                                                                             |
 | `markdownlint`    | Every Markdown file passes the style guide's formatting rules, including the 80-column wrap                                                           |
 | `nixie`           | Every Mermaid diagram renders                                                                                                                         |
@@ -130,14 +130,56 @@ When moving the pin to a newer Lody commit, follow the maintenance notes in the
 the generator detects changed content, but it does not discover new HTTP
 callers.
 
-## 5. The RPC probes
+## 5. The probes
+
+No gate executes a probe. Treat the result files as evidence: do not edit them
+unless the probe has been run again.
+
+### The RPC probes
 
 The files in `docs/lody-streams-rpc/probes/` record what was executed for the
 [conformance](lody-streams-rpc/conformance.md#executed-probes) document. They
 ran inside a scratch export of Lody with its dependencies installed, so they
-cannot run from this repository, and no gate executes them. Only the Python
-probe builder is linted. Treat the result files as evidence: do not edit them
-unless the probes have been run again.
+cannot run from this repository. Only the Python probe builder is linted.
+
+### The Flock write clock probe
+
+`docs/flock-protocol/probes/local-write-clock.cjs` records which clock
+`@loro-dev/flock-wasm` 0.5.0 gives a local write, for the
+[local write clock](flock-protocol/data-model.md#local-write-clock) section.
+Its output is `results-local-write-clock.json`, beside it. Biome formats and
+lints the probe.
+
+The probe is black-box by design. The package is published under
+`AGPL-3.0-only`, and the documents describe its behaviour for an independent
+implementation, so the probe calls only the published entry point, passes only
+public arguments and reads only public outputs. Keep it that way: do not read,
+copy or translate the package's implementation when changing the probe or the
+documents that cite it, and do not add the package to this repository's
+dependencies.
+
+Run it from a scratch project outside this repository. npm checks the tarball
+against the registry's integrity value, and `--ignore-scripts` stops the
+package running anything on installation:
+
+```sh
+mkdir /tmp/flock-probe && cd /tmp/flock-probe && npm init -y
+npm install --ignore-scripts --save-exact @loro-dev/flock-wasm@0.5.0
+node /path/to/lody-docs/docs/flock-protocol/probes/local-write-clock.cjs \
+  > results-local-write-clock.json
+```
+
+The probe resolves the package from the working directory and refuses any
+other version. It replaces `Date.now()` before loading the package, runs each
+case on fresh replicas, and reopens saved replicas in a child process. It also
+states the allocation rule independently, in `predictWrite`, and compares every
+recorded clock with it; the exit status is non-zero if any disagrees. Two runs
+produce identical files, apart from the Node.js version when that differs.
+
+When a case is added or changed, run the probe, replace the result file with
+the new output, and update the rows of the
+[Flock evidence index](flock-protocol/evidence.md#local-write-clock) that cite
+the affected cases.
 
 ## 6. The evidence indexes
 
@@ -154,7 +196,8 @@ gate to fail wherever the cited code has moved: each failure names the row to
 revisit.
 
 The Flock and RPC evidence indexes predate this checker and are not covered by
-it.
+it. Rows of the Flock index marked Observed cite cases in a probe result file
+instead of Lody source lines.
 
 ## 7. Document conventions
 

@@ -17,6 +17,7 @@ files.
 │   ├── architecture/            Architecture and data model overviews
 │   ├── loro-documents/          Document set: Loro documents and turn dispatch
 │   ├── flock-protocol/          Document set: the Flock protocol
+│   │   └── probes/              Probe source and recorded results
 │   ├── lody-streams-rpc/        Document set: RPC over Loro Streams
 │   │   └── probes/              Probe sources and recorded results
 │   └── cloud-api/               Document set: the cloud HTTP API
@@ -46,6 +47,7 @@ _Figure 1: The repository tree, with one line on each path._
 | `docs/architecture/` | The architecture and data model overviews | Link into the detailed sets instead of repeating them; claims cite `evidence.md` rows (`E-O…`) |
 | `docs/loro-documents/` | Hand-written documents on Loro documents, presence, and turn dispatch | Claims cite `evidence.md` rows (`E-D…`), each carrying the decisive text that `make evidence-check` verifies |
 | `docs/flock-protocol/` | Hand-written documents on the Flock protocol | Claims cite `evidence.md` rows (`E-…`) and `references.md` entries (`[n]`); `README.md` is the set's overview |
+| `docs/flock-protocol/probes/` | Source and raw results of the black-box probe cited for the [local write clock](flock-protocol/data-model.md#local-write-clock) | A record of what was run, not a test suite; it needs `@loro-dev/flock-wasm` 0.5.0 installed in a scratch project, and uses only the package's public entry point |
 | `docs/lody-streams-rpc/` | Hand-written documents on the Streams remote procedure call (RPC) protocol | Claims carry a basis tag and cite `evidence.md` rows; `README.md` is the set's overview |
 | `docs/lody-streams-rpc/probes/` | Sources and raw results of the probes cited in `conformance.md` | A record of what was run, not a test suite; the TypeScript sources need a Lody export to run |
 | `docs/cloud-api/` | The cloud API guide, references, and their inputs | Mixes authored and generated files; see Table 2 |

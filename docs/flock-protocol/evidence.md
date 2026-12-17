@@ -14,6 +14,14 @@ The **Basis** column says how each row was established:
   confirm them.
 - **Reported**: reported by a research pass and not independently re-read.
   Treat the line numbers as approximate.
+- **Observed**: behaviour of the published package, recorded by a probe that
+  called its public entry point and read its public outputs. The cited cases
+  are in the probe's result file.
+- **Declared**: stated by the package's published type declarations.
+- **Documented**: stated by the package's published documentation.
+
+Rows marked Observed, Declared or Documented summarize the upstream material
+in this study's own words and quote none of it.
 
 ## Keys and rows
 
@@ -145,7 +153,7 @@ _Table 6: Evidence for transports and clients._
 | <a id="e-u0"></a>E-U0 | `pnpm-workspace.yaml` [29](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-workspace.yaml#L29), [34](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-workspace.yaml#L34), [57](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-workspace.yaml#L57) | Pinned versions of `@loro-dev/flock-wasm`, `@loro-dev/streams-crdt` and `loro-repo`. The published packages are on npm; see [[33]](references.md#ref-33). | Read |
 | <a id="e-u1"></a>E-U1 | [`@loro-dev/flock-wasm@0.5.0` `README.md`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/README.md) lines 55–61, 65–66 | Conflict resolution order and the informal convergence claim; keys and values. | Checked |
 | <a id="e-u2"></a>E-U2 | [`@loro-dev/flock-wasm@0.5.0` `README.md`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/README.md) lines 70–74 | Tombstones. | Checked |
-| <a id="e-u3"></a>E-U3 | [`@loro-dev/flock-wasm@0.5.0` `README.md`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/README.md) lines 328–335 | `now` defaults to `Date.now()`; an existing key is overwritten "only if its clock is higher"; yet "locally, `put` always overwrites because the local clock is guaranteed to advance". | Read |
+| <a id="e-u3"></a>E-U3 | [`@loro-dev/flock-wasm@0.5.0` `README.md`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/README.md) lines 328–335 | `now` defaults to `Date.now()`. An existing key is said to be replaced only by a higher clock, and a local `put` is said always to replace it because the local clock advances. | Documented |
 | <a id="e-u4"></a>E-U4 | [`@loro-dev/flock-wasm@0.5.0` `README.md`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/README.md) lines 385–386 | Deletes compete by clock; deleting a missing or deleted key is a no-op. | Checked |
 | <a id="e-u5"></a>E-U5 | [`@loro-dev/flock-wasm@0.5.0` `README.md`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/README.md) lines 616–620, 632–638, 670 | `version()`, `inclusiveVersion()` and `exportJson(from)`. | Checked |
 | <a id="e-u6"></a>E-U6 | [`@loro-dev/flock-wasm@0.5.0` `README.md`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/README.md) lines 827, 836 | Synchronous event delivery; batch `source`. | Checked |
@@ -230,3 +238,29 @@ The rows use this shorthand:
 | <a id="e-j35"></a>E-J35 | `f = F("w")`; `f.put(["n", x], x, 5)`; `W(f, {})`, for `x` in turn: `2**64`, `2**63`, `1e19`, `1e21`, `2**53 + 2`, `0.000001`, `1e-5`, `1.5`, `-0` | Key text and value for the same number: `1.8446744073709552e+19` and `18446744073709552000`; `9.223372036854776e+18` and `9223372036854776000`; `1e+19` and `10000000000000000000`; `1e+21` and `1e+21`; `9007199254740994` and `9007199254740994`; `1e-6` and `0.000001`; `0.00001` and `0.00001`; `1.5` and `1.5`; `0` and `0`. For 2^64 the wire text is `{"version":0,"entries":{"[\"n\",1.8446744073709552e+19]":{"c":"5,0,w","d":18446744073709552000}}}`. | Observed |
 
 _Table 8: Evidence for the JSON update bundle._
+
+## Local write clock
+
+| Id | Location | Shows | Basis |
+| -- | -------- | ----- | ----- |
+| <a id="e-w0"></a>E-W0 | [`probes/local-write-clock.cjs`](probes/local-write-clock.cjs) and its [results](probes/results-local-write-clock.json) | The probe and what it ran: release 0.5.0, its `nodejs/index.js` entry, the registry integrity value of the installed tarball, and Node.js 22.23.4. A second run, and a run on Node.js 24.24.0, gave the same cases. `Date.now()` was replaced before the package loaded; case `STUB` confirms that a write with no timestamp reads the replacement. | Observed |
+| <a id="e-w1"></a>E-W1 | Cases `STUB`, `W-AHEAD-…`, `W-EQUAL-…`, `W-BEHIND-…` in the [results](probes/results-local-write-clock.json) | With no timestamp, a `put` or `delete` offers the wall clock: ahead of the highest clock it takes the wall time and counter 0; equal to it or behind it, it keeps the highest physical time and takes the next counter. | Observed |
+| <a id="e-w2"></a>E-W2 | Cases `X-LOWER-…`, `X-EQUAL-…`, `X-HIGHER-…` in the [results](probes/results-local-write-clock.json) | An explicit timestamp lower than or equal to the superseded entry's `physicalTime` keeps that time and takes the next counter; a higher one is used with counter 0. Each result is the same with the wall clock a minute ahead and a minute behind. | Observed |
+| <a id="e-w3"></a>E-W3 | Cases `S-UNRELATED-100`, `S-UNRELATED-200`, `S-UNRELATED-DELETE`, `S-NEW-KEY`, `S-TOMBSTONE-HIGHEST`, `S-LOWER-TIME-COUNTER`, `S-PEER-CHANGE` in the [results](probes/results-local-write-clock.json) | The clock follows the replica's highest clock on any key, including an unrelated key, a tombstone and a key written under an earlier peer id. A counter reached at a lower physical time is not carried over. The clock's `peerId` is the replica's current one. | Observed |
+| <a id="e-w4"></a>E-W4 | Cases `B-SAME-KEY`, `B-DIFFERENT-KEYS`, `B-TXN`, `B-COMMIT` in the [results](probes/results-local-write-clock.json) | Writes at one offered time count upwards in call order, on one key or several. Inside `txn()` and before `commit()` each entry already has its final clock; the commit delivers one event batch. | Observed |
+| <a id="e-w5"></a>E-W5 | Case `B-TXN-THROWS` in the [results](probes/results-local-write-clock.json) | When the callback of `txn()` throws, the writes made inside it are gone afterwards, and the next write receives a clock that one of them had been given. | Observed |
+| <a id="e-w6"></a>E-W6 | Cases `N-DELETE-MISSING`, `N-DELETE-TOMBSTONE`, `N-PUT-SAME-VALUE`, `N-PUT-SAME-OBJECT`, `N-PUT-SAME-VALUE-REMOTE`, `N-PUT-OVER-TOMBSTONE`, `N-SET` in the [results](probes/results-local-write-clock.json) | A `delete` of a missing or deleted key, and a `put` or `set` of a structurally equal value, store nothing whatever the timestamp, and the next write's counter shows that no clock was used. A `put` over a tombstone is stored. `set` allocates as `put` does. | Observed |
+| <a id="e-w7"></a>E-W7 | Cases `I-JSON-…`, `I-FILE-UNRELATED`, `I-MERGE-UNRELATED`, `I-TIME-PASSES`, `I-SAME-TIME-HIGHER-COUNTER`, `I-LOWER-TIME-HIGHER-COUNTER`, `I-OWN-PEER-ID`, `I-SKIPPED-BY-HOOK` in the [results](probes/results-local-write-clock.json) | After `importJson`, `importFile` or `merge` brings in an entry far in the future, local writes on any key take its physical time and the next counter until the offered time passes it. The imported entry's peer id does not matter. An entry refused by an import hook has no effect. | Observed |
+| <a id="e-w8"></a>E-W8 | Cases `R-FILE-…`, `R-JSON` in the [results](probes/results-local-write-clock.json) | A replica saved with `exportFile()` and reopened with `Flock.fromFile()` in a fresh process gives its first write the clock the live replica gives the same write. A saved tombstone and a saved far-future entry count. A different or omitted peer id continues the counter. `Flock.fromJson()` behaves the same way. | Observed |
+| <a id="e-w9"></a>E-W9 | Cases `O-COUNTER-…`, `O-LIMIT-NO-OPS`, `O-COUNTER-RESTART` in the [results](probes/results-local-write-clock.json) | The counter continues past 2^31 − 1, 2^32 − 1 and 2^53 − 1. At 2^63 − 1 a write offered at or below the highest physical time throws and stores nothing, even one that would otherwise change nothing; a write offered above it succeeds with counter 0. From 2^53 upwards `getEntry()` throws while `exportJson()` still gives the clock text. | Observed |
+| <a id="e-w10"></a>E-W10 | Case `O-IMPORT-REJECTED` in the [results](probes/results-local-write-clock.json) | `importJson` refuses clock text whose counter or physical time is 2^63 or more, negative, or fractional. | Observed |
+| <a id="e-w11"></a>E-W11 | Cases `T-FRACTION`, `T-FRESH-ZERO`, `T-FRESH-NEGATIVE`, `T-FRESH-FRACTION`, `T-NOT-FINITE`, `T-MAX-SAFE-INTEGER`, `T-ABOVE-SAFE-INTEGER`, `T-ENORMOUS` in the [results](probes/results-local-write-clock.json) | A fractional timestamp loses its fraction. On an empty replica a timestamp of 0, below 0 or below 1 gives physical time 0 and counter 1. `NaN` and the infinities are refused with a `TypeError`. A timestamp of 2^53 is stored exactly, and 1e300 is stored as 2^63 − 1. | Observed |
+| <a id="e-w12"></a>E-W12 | Cases `M-LOWER-PUT`, `M-LOWER-DELETE`, `M-FAST-CLIENT` in the [results](probes/results-local-write-clock.json) | A replacement and a tombstone written with a lower timestamp are adopted by a second replica that held the old row. A write offered at an accurate time over a row from a clock ten years ahead is stored at the fast clock's physical time with the next counter, and the fast replica adopts it. | Observed |
+| <a id="e-w13"></a>E-W13 | `summary` and `replay` in the [results](probes/results-local-write-clock.json); `predictWrite` in [`probes/local-write-clock.cjs`](probes/local-write-clock.cjs) | The rule, written independently of the package, predicted all 254 recorded writes. A seeded history of 4,000 writes, imports and reopenings on two replicas matched it after every operation, comparing each replica's whole export. | Observed |
+| <a id="e-w14"></a>E-W14 | [`@loro-dev/flock-wasm@0.5.0` `bundler/index.d.ts`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/bundler/index.d.ts) lines 33–37, 66–75, 163, 167–190, 299–326 | `put`, `set` and `delete` take an optional numeric `now`. An entry's clock is two numbers and a peer id string; an export record carries the clock as a string. `getEntry` tells a missing key from a tombstone. The comments describe a `put` of an existing entry and a `delete` of a missing one as skipped, and say that a failed `txn()` does not roll data back. | Declared |
+
+_Table 9: Evidence for the local write clock._
+
+The probe was run from a scratch project holding only the pinned package, as
+the [developer's guide](../developers-guide.md#5-the-probes) describes. Case
+names ending in `…` stand for every case with that prefix.
