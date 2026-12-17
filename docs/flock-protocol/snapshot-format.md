@@ -421,14 +421,14 @@ package rejects a frame that decompresses to any other length. Observed
 ([E-F13](evidence.md#e-f13), [E-F21](evidence.md#e-f21)); that columns use
 Zstandard is also documented ([E-F3](evidence.md#e-f3)).
 
-In the files probed, the package compressed a column whenever that made it
-smaller, even for a single value of 40 bytes, and each string or integer
-column used a form no longer than the alternatives. Those are observations
+The package wrote a string column plainly, as runs, and as a Zstandard frame
+in different probes ([E-F10](evidence.md#e-f10)), and it compressed a value
+column that held a single value of 40 bytes
+([E-F13](evidence.md#e-f13)). Those are observations
 of particular files, not a rule: how the package chooses a form is not
 established, and a reader does not need to know. A reader must accept every
 form in any column that allows it: the package's loaders accept a file that
-uses only the plain forms. Observed ([E-F13](evidence.md#e-f13),
-[E-F19](evidence.md#e-f19)).
+uses only the plain forms. Observed ([E-F19](evidence.md#e-f19)).
 
 ## Key part encoding
 
@@ -922,9 +922,11 @@ page, changed one field, recomputed both checksums, and passed the bytes to
 `Flock.strictFromFile` and the other loaders. The probe scripts, the random
 seeds, the two independent readers and the hand-made and malformed files are
 not part of this repository, so the harness above reproduces the annotated
-example and nothing more. The other rows of the evidence index state their
-operations and the bytes or errors they produced, which is enough to repeat
-a probe of the package's own exports by hand; a probe that used a hand-made
-file can be repeated only by assembling such a file anew from the layouts on
-this page, and the randomized runs ([E-F24](evidence.md#e-f24),
-[E-F28](evidence.md#e-f28)) cannot be repeated input for input.
+example and nothing more. Where a row of the evidence index gives its
+operations in full, as most rows that probe the package's own exports do,
+that probe can be repeated by hand and its bytes or errors compared. A row
+that only summarizes its inputs can be repeated in kind, not input for
+input. A probe that used a hand-made file can be repeated only by assembling
+such a file anew from the layouts on this page, and the randomized runs
+([E-F24](evidence.md#e-f24), [E-F28](evidence.md#e-f28)) cannot be repeated
+input for input.
