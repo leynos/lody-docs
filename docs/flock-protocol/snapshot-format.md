@@ -33,14 +33,17 @@ inputs and outputs.
 
 _Table 1: The basis tags attached to each finding._
 
-Three checks support the layout as a whole. A reader written only from these
+Four checks support the layout as a whole. A reader written only from these
 observations, sharing no code with the package, decoded 1,500 randomly
 generated documents holding 423,231 entries and agreed with the package's own
 JSON export on every key, value, metadata map, and clock
 ([E-F24](evidence.md#e-f24)). Files assembled by hand from the rules below
 were accepted by the package's strictest loader
 ([E-F19](evidence.md#e-f19)). The same document always produced the same
-bytes ([E-F18](evidence.md#e-f18)).
+bytes ([E-F18](evidence.md#e-f18)). Finally, a second reader was written from
+a draft of this page alone, with no access to the package, the probes, or the
+first reader; it decoded 74 files the package wrote and rejected 26 malformed
+ones with the expected verdict ([E-F28](evidence.md#e-f28)).
 
 ## Notation
 
@@ -52,7 +55,7 @@ primitives used in the layouts that follow.
 | `u8` | One byte |
 | `u32le` | Four bytes, least significant first |
 | `uvar` | Unsigned LEB128: seven value bits per byte, least significant group first, the top bit set on every byte except the last. The shortest form is required |
-| `svar` | Signed LEB128: as `uvar`, but the value is two's complement and bit 6 of the last byte is the sign, extended upwards |
+| `svar` | Signed LEB128: as `uvar`, but the value is two's complement and bit 6 of the last byte is the sign, extended upwards. The shortest form is required |
 | `zz` | A signed difference `d` written as the `uvar` of `2d` when `d` is zero or positive and of `-2d - 1` when `d` is negative (zigzag) |
 | `bytes` | A `uvar` length followed by that many bytes |
 | bitmap of `n` | `ceil(n / 8)` bytes; item `i` is bit `i mod 8` of byte `floor(i / 8)`, counting from the least significant bit. Unused high bits of the last byte are zero |
@@ -63,8 +66,9 @@ _Table 2: Primitive encodings._
 Observed: the fixed-width fields ([E-F5](evidence.md#e-f5),
 [E-F22](evidence.md#e-f22)), bitmaps ([E-F9](evidence.md#e-f9)), and the
 signed and unsigned variable-length forms ([E-F15](evidence.md#e-f15)). The
-package rejects a `uvar` that is longer than necessary and a bitmap with a
-padding bit set ([E-F21](evidence.md#e-f21)).
+package rejects a `uvar` or an `svar` that is longer than necessary, and a
+bitmap with a padding bit set ([E-F21](evidence.md#e-f21),
+[E-F27](evidence.md#e-f27)). Every value observed fits in 64 bits.
 
 Two list encodings recur:
 
@@ -220,8 +224,11 @@ _Figure 4: The clocks section._
 Within a group the clocks belong to one peer and ascend strictly, comparing
 physical time first and logical counter second. Groups appear in ascending
 peer index; a peer with more clocks than one group holds has several
-consecutive groups, each continuing where the last stopped. The package put
-at most 4,096 clocks in a group. Observed ([E-F14](evidence.md#e-f14),
+consecutive groups, each continuing where the last stopped. The first and
+last clock stated in a group entry equal the first and last clock of its
+data, and the group data fill the rest of the section exactly: the package
+rejects a mismatch and a leftover byte ([E-F27](evidence.md#e-f27)). The
+package put at most 4,096 clocks in a group. Observed ([E-F14](evidence.md#e-f14),
 [E-F15](evidence.md#e-f15)); whether that limit is fixed is not established.
 
 A clock's **ordinal** is its position, counted from zero, in the sequence
@@ -241,7 +248,7 @@ uvar G            the number of reference groups
 G group entries, each:
   uvar            the number of the group's first row
   uvar n          the number of rows in the group
-  uvar            offset of the group's data, from the end of the last entry
+  uvar            offset of the group's data, from the first byte after the last group entry
   uvar            length of the group's data, in bytes
 then the data: for each group, a reference list of n clock ordinals
 ```
@@ -249,9 +256,11 @@ then the data: for each group, a reference list of n clock ordinals
 _Figure 5: The clock references section._
 
 Row `r` takes the clock whose ordinal is the `r`-th value read across the
-groups. Each group's list starts afresh with an absolute first value. The
-package put at most 1,024 rows in a group. Observed
-([E-F14](evidence.md#e-f14), [E-F15](evidence.md#e-f15)).
+groups. Each group's list starts afresh with an absolute first value. A
+group's first row equals the number of rows in the groups before it; the
+package rejects any other value ([E-F27](evidence.md#e-f27)). The package put
+at most 1,024 rows in a group. Observed ([E-F14](evidence.md#e-f14),
+[E-F15](evidence.md#e-f15)).
 
 This section and the row numbers in the clocks section state the same
 relation in both directions. The package's strict loader rejects a file in
@@ -290,6 +299,12 @@ first. The package put at most 1,024 rows in a group. Observed
 The package rejects any set flag bit other than bit 0, a table with no rows,
 keys that are not strictly ascending, and a group whose stated first or last
 key differs from its rows ([E-F21](evidence.md#e-f21)).
+
+The peers section and the clocks section must end exactly where their
+contents end. The records section and the clock references section locate
+their data by offset, and the package accepts an unused byte after the data
+of either ([E-F27](evidence.md#e-f27)). Whether columns, sections, or tables
+may overlap was not tested.
 
 Each group has these columns:
 
@@ -347,8 +362,9 @@ In the run mode the column's strings are each run's string repeated by its
 count, in order; the counts sum to the number of strings. A string column
 states its own item count; a reader checks that count against the number it
 expects. Observed ([E-F10](evidence.md#e-f10)). The package rejects a first
-byte other than `0x00` and a mode above `0x02`
-([E-F21](evidence.md#e-f21)).
+byte other than `0x00`, a mode above `0x02`, a run with a repeat count of
+zero, and a string that is not valid UTF-8 ([E-F21](evidence.md#e-f21),
+[E-F27](evidence.md#e-f27)).
 
 ### Optional bytes column
 
@@ -389,7 +405,8 @@ the byte sequence, where bit `j` of the sequence is bit `j mod 8` of byte
 significant bit comes first. A width of zero means every value is zero and no
 bytes follow. Observed ([E-F9](evidence.md#e-f9),
 [E-F15](evidence.md#e-f15)). The package rejects the tag `0x02`
-([E-F21](evidence.md#e-f21)).
+([E-F21](evidence.md#e-f21)), a width of 65, and a set bit beyond the last
+value in the final byte ([E-F27](evidence.md#e-f27)).
 
 ### Compression
 
@@ -429,9 +446,13 @@ _Table 4: Key part tags._
 Observed ([E-F12](evidence.md#e-f12)), with these details:
 
 - An integer uses the fewest bytes that hold its magnitude, from one to eight.
+  The package rejects an integer part with a redundant leading byte
+  ([E-F27](evidence.md#e-f27)).
 - A number that is a whole value of magnitude below 2^63 is written as an
   integer, including `3.0` and negative zero. Any other number is written as
-  a floating-point part; 2^63 itself is.
+  a floating-point part; 2^63 itself is. The package's loader nonetheless
+  accepts a floating-point part that holds a whole value
+  ([E-F27](evidence.md#e-f27)).
 - The package writes only string, number, and boolean parts. Its `put`
   refuses `null`, arrays, and objects as key parts, and its strict loader
   rejects the tags `0x00` and `0x05`. No encoding for those types is
@@ -690,7 +711,9 @@ failure.
    number is that row.
 10. Emit, for each row, the key, the value text or a tombstone marker, the
     metadata text if present, and the clock.
-11. With several tables, emit the rows of all of them.
+11. With several tables, emit the rows of all of them. No order is defined
+    between the rows of different tables; a reader that needs one sorts by
+    key bytes.
 
 The package's strict loader makes further checks, listed in Table 12. A
 reader that makes them too will reject every file the strict loader rejects
@@ -698,8 +721,10 @@ for these reasons. Observed ([E-F21](evidence.md#e-f21)).
 
 | Check | Where |
 | ----- | ----- |
-| Every `uvar` is in its shortest form | Everywhere |
-| Unused bitmap bits are zero | Every bitmap |
+| Every `uvar` and `svar` is in its shortest form | Everywhere |
+| Unused bits are zero | Every bitmap and bit-packed integer column |
+| Strings are valid UTF-8, and no run repeats zero times | String columns |
+| Integer key parts use the fewest bytes | Key parts |
 | A compressed column decompresses to exactly its stated length | String and optional bytes columns |
 | The row counts of the records, clock references and clocks sections are equal, and not zero | Table |
 | Groups cover exactly the stated number of rows | Records section |
@@ -708,15 +733,19 @@ for these reasons. Observed ([E-F21](evidence.md#e-f21)).
 | Peer identifiers ascend strictly | Peers section |
 | No clock's physical time exceeds its peer's stored time | Clocks section |
 | A peer's clocks ascend strictly; no two are equal | Clocks section |
+| Each clock group's stated first and last clock match its data, and no bytes follow the last group | Clocks section |
+| No bytes follow the physical times | Peers section |
+| Each reference group's first row equals the rows before it | Clock references section |
 | Logical counters are below 2^63 | Clocks section |
 | The clock named for a row names that row in return | Both reference directions |
 | No key appears in two tables; both hand-made files that broke this were rejected | File |
 
 _Table 12: Further checks the package's strict loader makes._
 
-The strict loader does not check that a value is valid JSON or that metadata
-is a JSON object; such an entry surfaces only when it is read
-([E-F21](evidence.md#e-f21)). A reader should check both as it decodes.
+The strict loader does not check that a value is valid UTF-8 or valid JSON,
+or that metadata is a JSON object; such an entry surfaces only when it is
+read ([E-F21](evidence.md#e-f21), [E-F27](evidence.md#e-f27)). A reader
+should check all three as it decodes.
 
 ## Rejecting a file
 
@@ -763,7 +792,8 @@ page does not cover, and anything else points to damage.
 | The directory or a table runs past the end of the file | Corrupt |
 | A checksum does not verify | Corrupt |
 | Checksums verify, and the descriptor has an unknown member or codec name | Unsupported |
-| Checksums verify, and a column has an unknown tag or mode, or `flags` has an unknown bit | Unsupported |
+| Checksums verify, and a column has an unknown tag, first byte, or mode, a key part has an unknown tag, or `flags` has an unknown bit | Unsupported |
+| Checksums verify, and the descriptor lacks a member this page requires | Corrupt |
 | Checksums verify, and any other check fails | Corrupt |
 
 _Table 14: A recommended classification of rejected files._
@@ -822,7 +852,9 @@ file.
   given above were written or accepted.
 - How the package chooses between the plain, run, bit-packed, difference and
   compressed forms.
-- Whether the group size limits are fixed, and whether larger groups load.
+- Whether the group size limits are fixed, and whether larger groups or
+  groups of no rows load.
+- Whether tables, sections, or columns may overlap one another.
 - The Zstandard parameters the package uses, beyond the fact that its frames
   decode with a stock decoder and no dictionary.
 - Any encoding for `null`, array, or object key parts.
