@@ -347,8 +347,10 @@ are these ([E-J33](evidence.md#e-j33)):
 
 - A fraction is dropped, towards zero: a time of 100.9 behaves as 100, and a
   time of −0.5 as 0.
-- A negative counter behaves as 0, whatever its size: −1, −2^53 and −10^30
-  all did, and none was refused.
+- A negative counter behaved as 0 at every value tried, from −0.5 and −1
+  through −2^53 and −2^64 to the most negative finite double, and none was
+  refused. The pseudocode extends that to every negative counter, which the
+  samples support but do not prove.
 - A time of −1 or less stays negative, so every entry of that peer is
   selected, an entry at `0,0` included.
 - A time or counter of 2^53 or more, or a time of −2^53 or less, is not
@@ -356,7 +358,8 @@ are these ([E-J33](evidence.md#e-j33)):
 
 A vector in a JavaScript object therefore cannot name a clock beyond
 2^53 − 1, although clock text can hold one. The values between the probed
-points were not tested.
+points were not tested, so the pseudocode is a rule fitted to those points
+and not one shown for every number.
 
 Table 5 applies the rule to the example bundle above. Its entries are
 `dotlodyPath` at `1766000000000,0,peer-a`, the `null` value `localProject` at
@@ -593,18 +596,23 @@ the other.
   package. What a later format would look like is unknown.
 - **Limits.** No maximum size, nesting depth or entry count was found or
   sought, beyond values nested 200 arrays deep being accepted.
-- **Committed tests.** Nothing in this repository tests these rules. The
-  published packages are the only oracle for them, and they are kept out of
-  the checkout, so every rule here rests on the probe evidence alone. An
-  implementation of a reader should carry its own tests. The selection rule
-  suits a property test: generate bundles and vectors, and check the result
-  against the pseudocode, including the `(0, 0)` fallback and the refusal at
-  2^53. The rows of Tables 5 and 6 serve as fixed examples for it, and the
+- **Committed tests.** Nothing in this repository tests these rules. Each
+  rests on what its evidence row records and on nothing that can be re-run
+  from the checkout: for most rows a probe of the published packages, marked
+  Observed, and for the rest a type declaration or a statement in the
+  packages' documentation, marked Declared or Documented. The packages are
+  the only oracle for the observed rules, and they are kept out of the
+  checkout. An implementation of a reader should carry its own tests. The
+  selection rule suits a property test: generate bundles and vectors, and
+  check the result against the pseudocode, including the `(0, 0)` fallback
+  and the refusal at 2^53. The rows of Tables 5 and 6 serve as fixed examples for it, and the
   cases of [E-J13](evidence.md#e-j13), [E-J16](evidence.md#e-j16) and
   [E-J18](evidence.md#e-j18) for the parsing of clocks, keys and numbers.
 - **Vector slots between the probed points.** The conversions of a slot's
   numbers were observed at the values listed in the evidence, not across the
-  whole range.
+  whole range. That includes the rule that a negative counter acts as 0:
+  it held for each sampled counter, and a counter that was not sampled may
+  behave otherwise.
 - **Number text in keys.** How the package reads a fraction or an exponent in
   key text was sampled, not characterized. The reference gives where it was
   seen to be exact and where it was not, but no rule that predicts its result
