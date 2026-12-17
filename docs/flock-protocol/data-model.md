@@ -252,7 +252,7 @@ part is a string, a number or a boolean; nothing else is accepted
 | Nested array or object | No | Rejected in the same way as `null`, whether empty or not |
 | `NaN`, `Infinity`, `-Infinity` | No | The JavaScript binding throws a `TypeError` before the key reaches the store |
 | `undefined`, a hole in a sparse array, `bigint`, function, symbol | No | Rejected by the binding in the same way |
-| A key that is not an array | No | `TypeError`; a string, a number, `null` and an array-like object were tried |
+| A key that is not an array | No | `TypeError`; a string, a number, `null`, `undefined` and an array-like object were tried |
 
 _Table 3: Key parts accepted and rejected by the published package._
 
@@ -269,7 +269,8 @@ The JavaScript binding converts some inputs before the store sees them
 the format, and a native reader never meets their inputs:
 
 - A lone surrogate code unit in a string becomes U+FFFD. Two strings that
-  differ only in a lone surrogate therefore name the same key.
+  differ only in a lone surrogate therefore name the same key. The same
+  happens to a lone surrogate inside a member name passed to `importJson`.
 - An object with a `toJSON` method, such as a `Date`, and a boxed string or
   number are replaced by their JSON form and then judged as that form.
 - Negative zero becomes the integer zero.
@@ -363,7 +364,9 @@ input is the empty tuple.
 1. Read one tag byte.
 2. If the tag is `02`, read bytes until a `00` that is not followed by `ff`.
    That `00` ends the string and is consumed. Within the string, replace each
-   `00 ff` pair by `00`, and decode the result as UTF-8.
+   `00 ff` pair by `00`, and decode the result as UTF-8. Every character
+   counts: a leading U+FEFF is part of the string and is not a byte order mark
+   to be dropped.
 3. If the tag is `14`, the part is the integer zero.
 4. If the tag is from `15` to `1c`, read _n_ = tag − `14` bytes as a
    big-endian unsigned number. That number is the integer.
@@ -430,7 +433,9 @@ does not accept the other types that list defines.
 _Table 5: Worked keys with the member name and the sort key the published
 package produced for each._
 
-Sources: [E-TK5](evidence.md#e-tk5), [E-TK7](evidence.md#e-tk7). The key
+Sources: [E-TK5](evidence.md#e-tk5), [E-TK7](evidence.md#e-tk7). The member
+name column gives the text of the name itself, so an escape shown there is
+part of the name. The key
 2⁶³, `[9223372036854775808]`, is a float because it lies outside the
 integer range, and `[9223372036854774784]` is the largest integer that a
 JavaScript number can supply.
@@ -531,10 +536,11 @@ it and must not be confused with it:
   keys.
 - The order of **members** in a JSON update is not the key order. In the
   bundles the package produced, members appeared in the order of their
-  member-name text: `["a",""]` came before `["a"]`, because a comma is a lesser
-  character than a closing bracket, and every string-led key came before every
-  number-led key only because `"` is a lesser character than a digit or a
-  minus sign ([E-TK7](evidence.md#e-tk7)). A reader must sort the keys it
+  member-name text, compared as UTF-8 bytes: `["a",""]` came before `["a"]`,
+  because a comma is a lesser character than a closing bracket, and every
+  string-led key came before every number-led key only because `"` is a lesser
+  character than a digit or a minus sign ([E-TK7](evidence.md#e-tk7),
+  [E-TK13](evidence.md#e-tk13)). A reader must sort the keys it
   decodes and must not rely on the order of members, which JSON does not
   define.
 - The **physical layout** of a snapshot splits a key across columns and may
@@ -643,9 +649,21 @@ names.
   a float. So a token below −2⁶³, a token above 2⁶⁴ − 1, and every token with a
   fraction or an exponent takes this route, whatever its value.
 - A token too small in magnitude to represent converts to zero, and so to the
-  integer zero. A token whose magnitude exceeds the greatest finite binary64
-  value, 1.7976931348623157 × 10³⁰⁸, is rejected, even where correct rounding
-  would bring it down to that value: `[1.7976931348623158e308]` is rejected.
+  integer zero. The boundary is not the correctly rounded one:
+  `[2.4703282292062328e-324]` converts to zero, although the nearest binary64
+  value is 5 × 10⁻³²⁴.
+- A token whose magnitude exceeds the greatest finite binary64 value,
+  1.7976931348623157 × 10³⁰⁸, is rejected, even where correct rounding would
+  bring it down to that value: `[1.7976931348623158e308]` is rejected. Just
+  below that value the outcome depends on the spelling as well as the
+  magnitude. `[1.7976931348623157e308]`, which is how the package writes the
+  greatest float, is accepted, and so are `[17976931348623157e292]` and
+  `[0.17976931348623157e309]`; but `[1.797693134862315700e308]`, which names
+  the same number with two more digits, is rejected, and so was a token as low
+  as `[1.7976931348623156241e308]`. A reader that must match the package
+  cannot settle these cases from this document. The same holds, with a leading
+  `-`, at the negative end.
+- An exponent may be spelt with leading zeros, as in `[1e-06]` and `[1e00]`.
 
 **The conversion is not correctly rounded.** The binary64 value that
 `importJson` gives a number token is often not the nearest one
@@ -682,8 +700,10 @@ about how the package is built.
 
 Several member names can name one key. The package never writes two such names
 in one bundle. When a hand-made bundle held both `[1]` and `[1.0]` with equal
-clocks, the import succeeded and left the value of the member that came second
-in the bundle ([E-TK8](evidence.md#e-tk8)); a reader should not rely on that.
+clocks, the import succeeded and kept the value of the `[1.0]` member,
+whichever of the two came first in the bundle ([E-TK8](evidence.md#e-tk8)). In
+ten such pairs the member kept was the one whose name was the lesser text
+([E-TK13](evidence.md#e-tk13)). A reader should not rely on that.
 
 ### Keys in a binary snapshot
 
