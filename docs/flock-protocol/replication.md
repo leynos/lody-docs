@@ -270,10 +270,12 @@ do keep a `null` value ([E-J7](evidence.md#e-j7)). Four consequences follow:
   retained tail applied after a snapshot. A replica that applies the update
   first holds a tombstone, and a later snapshot does not change that
   ([E-J32](evidence.md#e-j32)).
-- A reader that keeps `null` agrees with the writer; a reader that turns it
-  into a tombstone agrees with the package's other readers. No choice agrees
-  with both. Either way no replica reads a usable value: `get` returns `null`
-  on the writer and `undefined` elsewhere.
+- A reader that keeps `null` agrees with the writer and with replicas that
+  loaded the `null` from a snapshot; a reader that turns it into a tombstone
+  agrees with replicas that applied the update first. No choice agrees with
+  all of them. The difference is visible: `get` returns `null` on a replica
+  that holds the `null`, and `undefined` on one that holds the tombstone
+  ([E-J32](evidence.md#e-j32)).
 - A round trip through the package's importer cannot be used to test whether
   a reader preserves `null`. The check has to compare against the bundle
   text.
