@@ -168,12 +168,27 @@ Key text is not unique. The package accepts white space and `\u` escapes in a
 name and treats the result as the same key as the plain form. It also treats
 numbers by value ([E-J16](evidence.md#e-j16)):
 
-- A number whose value is a whole number is the same key part however it is
-  written: `1`, `1.0` and `1e0` are one part, and so are `0` and `-0`.
-- Whole numbers are compared exactly as integers across the signed 64-bit
-  range, so `9007199254740992` and `9007199254740993` are different parts.
+- A whole number written in plain digits is read exactly as an integer across
+  the signed 64-bit range, so `9007199254740992` and `9007199254740993` are
+  different parts.
+- A number written with a fraction or an exponent is read as a double. If the
+  result is a whole number in that range, it is the same part as the integer:
+  `1`, `1.0` and `1e0` are one part, and so are `0` and `-0`.
 - A number is never the same part as a string or a boolean: `[1]`, `["1"]` and
   `[true]` are three keys.
+
+The package's reading of a fraction or an exponent in key text is not exact
+for long numbers. `[9007199254740991.0]` is read as `[9007199254740990]`,
+and `[2240017050394419.0]` as `[2240017050394419.2]`. Whole numbers below
+2^48 written this way were always read correctly
+([E-J29](evidence.md#e-j29)). The same looseness affects a key part that is
+not a whole number: the package writes `0.9972793262268917` correctly, and
+then reads its own text back as `0.9972793262268916`, a different key. About
+one in ten random doubles were affected; numbers with a few decimal places
+were not ([E-J30](evidence.md#e-j30)). A reader that rounds correctly
+therefore agrees with the replica that wrote such a key, and can disagree
+with package replicas that received it as an update. Keys made of strings,
+booleans and whole numbers in plain digits are free of the problem.
 
 On output the package writes a whole number in the signed 64-bit range as
 plain digits, and any other number in the shortest form that reads back to the
@@ -230,12 +245,17 @@ property, and the entry is exported again with no `d`. This holds for
 `importJson`, `importJsonStr`, `Flock.fromJson`, and the adapter's
 `applyRemoteUpdates`, which is the path stream updates take
 ([E-J8](evidence.md#e-j8)). The package's `merge` and its binary file format
-do keep a `null` value ([E-J7](evidence.md#e-j7)). Three consequences follow:
+do keep a `null` value ([E-J7](evidence.md#e-j7)). Four consequences follow:
 
 - A replica that writes `null` holds a `null` value, while every replica that
   receives it as an update holds a tombstone with the same clock. Equal clocks
   never replace one another ([E-J14](evidence.md#e-j14)), so the two stay
   different.
+- The package's own readers can disagree with each other. A replica that
+  loads a snapshot holding the `null` keeps it, and a later update for the
+  same entry does not change it. A replica that applies the update first
+  holds a tombstone, and a later snapshot does not change that
+  ([E-J32](evidence.md#e-j32)).
 - A reader that keeps `null` agrees with the writer; a reader that turns it
   into a tombstone agrees with the package's other readers. No choice agrees
   with both. Either way no replica reads a usable value: `get` returns `null`
@@ -264,30 +284,43 @@ package accepts and keeps `m` on a tombstone it imports
 `{ "physicalTime": t, "logicalCounter": c }` ([E-J1](evidence.md#e-j1)). The
 package's documentation says the export holds the entries newer than the
 vector ([E-J2](evidence.md#e-j2)). The observed rule is as follows
-([E-J9](evidence.md#e-j9)).
+([E-J9](evidence.md#e-j9), [E-J27](evidence.md#e-j27)).
 
-Take an entry whose clock is time `t`, counter `c` and peer `p`:
+```text
+usable := the slots of fromVersion that hold two numbers, neither negative
 
-- If the vector has no slot for `p`, the entry is selected.
-- Otherwise the entry is selected only if its clock is strictly later than
-  the slot: `t` is greater than the slot's `physicalTime`, or the times are
-  equal and `c` is greater than the slot's `logicalCounter`. An entry whose
-  time and counter both equal the slot's is not selected.
+if usable is empty:
+    select every entry
+otherwise, for each entry, with clock (t, c, p):
+    (t0, c0) := usable[p] if p has a usable slot, otherwise (0, 0)
+    select the entry if t > t0, or if t = t0 and c > c0
+```
 
-Each entry is compared only with the slot of its own peer; peer identifiers
-are matched as whole strings. A slot for a peer with no entries on the replica
-changes nothing. Tombstones are selected by the same rule as values. An empty
-vector, or none, selects every entry.
+The comparison is strict: an entry whose time and counter both equal its
+peer's slot is not selected. Each entry is compared only with the slot of its
+own peer, and peer identifiers are matched as whole strings, commas included
+([E-J28](evidence.md#e-j28)). Tombstones are selected by the same rule as
+values.
 
-The package treats a slot as missing if it is `null` or `undefined`, lacks
-either number, or holds a string or a negative number in place of one. A
-`physicalTime` of 100.5 behaved as 100 ([E-J10](evidence.md#e-j10)).
+A peer with no usable slot is given the threshold `(0, 0)`, so its entries are
+selected whatever their clock, with one exception. An entry at time 0 and
+counter 0 is not later than `(0, 0)`, and is left out by any vector with at
+least one usable slot, even a slot for a different peer. Only an export with
+no usable slot at all, which is not filtered, includes it
+([E-J27](evidence.md#e-j27)). The package accepts such a clock in a bundle,
+though no local write produced one: a write at time 0 took counter 1. Apart
+from this case, a slot for a peer with no entries on the replica changes
+nothing.
 
-Table 5 applies the rule to the example bundle above. Its entries are
-`dotlodyPath` at `1766000000000,0,peer-a`, `localProject` at
-`1766000000000,1,peer-a`, and the `providerSetup` tombstone at
-`1766000005000,0,peer-b`. Vectors are abbreviated to `peer: time, counter`
-([E-J26](evidence.md#e-j26)).
+A slot is unusable if it is `null` or `undefined`, lacks either number, or
+holds a string or a negative number in place of one. A `physicalTime` of
+100.5 behaved as 100 ([E-J10](evidence.md#e-j10)).
+
+Table 5 applies the rule to the example bundle above, in which no entry has
+a clock of `0,0`. Its entries are `dotlodyPath` at `1766000000000,0,peer-a`,
+`localProject` at `1766000000000,1,peer-a`, and the `providerSetup` tombstone
+at `1766000005000,0,peer-b`. Vectors are abbreviated to
+`peer: time, counter` ([E-J26](evidence.md#e-j26)).
 
 | `fromVersion` | Entries selected |
 | ------------- | ---------------- |
@@ -325,8 +358,19 @@ nothing is selected, `exportUpdates` returns no batch at all
 ([E-J6](evidence.md#e-j6)).
 
 A live-update bundle has the same format as any other. After a local change
-the adapter delivers one bundle that holds only the records written by the
-local peer since its last export ([E-J25](evidence.md#e-j25)):
+the adapter delivers one bundle that holds only records written by the local
+peer, and only those past the adapter's frontier
+([E-J25](evidence.md#e-j25), [E-J31](evidence.md#e-j31)).
+
+The frontier is where the adapter last exported. A live update moves it, and
+so does a call to the adapter's `exportUpdates`, whatever vector it is given
+and even when it returns no batch. Calling `exportJson` on the replica
+directly does not move it, nor does reading the adapter's version or
+exporting a snapshot. Until the adapter has exported once, it has no
+frontier: the first live update then carries every entry the local peer
+holds, including those written before the adapter was created.
+
+Within those bounds:
 
 - A write appears as a value record, and a delete as a tombstone.
 - Changes made together, in one transaction or without a pause, arrive in one
@@ -448,6 +492,10 @@ the other.
   package. What a later format would look like is unknown.
 - **Limits.** No maximum size, nesting depth or entry count was found or
   sought, beyond values nested 200 arrays deep being accepted.
+- **Number text in keys.** How the package reads a fraction or an exponent in
+  key text was sampled, not characterized. The reference gives where it was
+  seen to be exact and where it was not, but no rule that predicts its result
+  for every number.
 - **Causes.** These are observations of behaviour. Why the importer turns
   `null` into a tombstone, and whether that is intended, is not known.
 
