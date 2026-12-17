@@ -257,14 +257,18 @@ property, and the entry is exported again with no `d`. This holds for
 ([E-J8](evidence.md#e-j8)). The package's `merge` and its binary file format
 do keep a `null` value ([E-J7](evidence.md#e-j7)). Four consequences follow:
 
-- A replica that writes `null` holds a `null` value, while every replica that
-  receives it as an update holds a tombstone with the same clock. Equal clocks
-  never replace one another ([E-J14](evidence.md#e-j14)), so the two stay
+- A replica that writes `null` holds a `null` value. A replica that applies
+  the update stores a tombstone with the same clock whenever the update's
+  record is applied: when the replica has no entry for the key, or holds one
+  with an earlier clock. Equal clocks never replace one another
+  ([E-J14](evidence.md#e-j14)), so the writer and that replica stay
   different.
-- The package's own readers can disagree with each other. A replica that
-  loads a snapshot holding the `null` keeps it, and a later update for the
-  same entry does not change it. A replica that applies the update first
-  holds a tombstone, and a later snapshot does not change that
+- The update's record is not applied to a replica that already holds the
+  entry at that clock, so the package's own readers can disagree with each
+  other. A replica that loads a snapshot holding the `null` keeps it, and a
+  later update for the same entry does not change it. This is the case of a
+  retained tail applied after a snapshot. A replica that applies the update
+  first holds a tombstone, and a later snapshot does not change that
   ([E-J32](evidence.md#e-j32)).
 - A reader that keeps `null` agrees with the writer; a reader that turns it
   into a tombstone agrees with the package's other readers. No choice agrees
