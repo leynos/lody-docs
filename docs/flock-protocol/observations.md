@@ -216,18 +216,20 @@ the same way. For the command protocol the exposure is small:
   server-synchronized; a request written with a device clock would be
   compared against a server-time `createdAtMs`.
 
-A device clock far in the future has a wider effect than one lost conflict.
-The following is inferred from the measured rule and was not reproduced in
-Lody. Suppose a replica merges an entry from such a clock, and that entry's
-`physicalTime` becomes the highest the replica holds. Each of the replica's
-own writes to that document that is offered at or below that time is then
-stored at it, with only the counter rising ([E-W7](evidence.md#e-w7)). This
-lasts for as long as writes are offered at or below the replica's highest
-`physicalTime`: for a write with no timestamp, until the wall clock passes
-it; for a write with an explicit timestamp, until a timestamp above it is
-passed. While it lasts, the daemon's server-synchronized timestamps have no
-effect on the stored clocks, and two replicas that write concurrently are
-ordered by counter and then by peer id, not by time.
+A device clock far in the future has a wider effect than one lost conflict. The
+following is inferred from the measured rule and was not reproduced in Lody.
+Suppose a replica merges an entry from such a clock, and that entry's
+`physicalTime` becomes the highest the replica holds. Each of the replica's own
+writes to that document that stores an entry and is offered at or below that
+time is then stored at it, with only the counter rising
+([E-W7](evidence.md#e-w7)). This lasts for as long as writes are offered at or
+below the replica's highest `physicalTime`: for a write with no timestamp,
+until the wall clock passes it; for a write with an explicit timestamp, until a
+timestamp above it is passed. While it lasts, the daemon's server-synchronized
+timestamps have no effect on the stored clocks. Two replicas in this state that
+hold the same highest `physicalTime` and write concurrently produce entries at
+that one `physicalTime`, so those entries are ordered by counter and then by
+peer id, not by the time either write was made.
 
 A replica that has not yet merged the far-future entry still loses to it on
 any key where its own entry has the lower clock. A write is certain to have

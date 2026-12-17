@@ -62,17 +62,17 @@ Deleting a key that was never written, or is already deleted, is a no-op
 **Local writes.** `put`, `set` and `delete` accept an optional explicit
 timestamp in milliseconds; when it is omitted, the package reads `Date.now()`
 ([E-U3](evidence.md#e-u3), [E-W14](evidence.md#e-w14)). The package
-documentation says both that an existing key is replaced only by a higher
-clock and that a local `put` always replaces it, because the local clock
-advances ([E-U3](evidence.md#e-u3)). The two statements agree only if the
-library raises a local write's clock above the entry it replaces, and the
-documentation does not say how. Running the published package settles it: a
-local write takes its clock from the replica's highest stored clock, and the
-result is greater than every clock the replica holds. The rule is set out under
-[local write clock](#local-write-clock). The model keeps the weaker statement
-as assumption **A1**: _a local write receives a clock greater than the entry it
-supersedes on that replica._ A1 held in every observed case, including an
-explicit timestamp lower than the stored one
+documentation says both that an existing key is replaced only by a higher clock
+and that a local `put` always replaces it, because the local clock advances
+([E-U3](evidence.md#e-u3)). The two statements agree only if the library raises
+a local write's clock above the entry it replaces, and the documentation does
+not say how. Running the published package settles it: a local write that
+stores an entry takes its clock from the replica's highest stored clock, and
+the result is greater than every clock the replica holds. The rule is set out
+under [local write clock](#local-write-clock). The model keeps the weaker
+statement as assumption **A1**: _a local write receives a clock greater than
+the entry it supersedes on that replica._ A1 held in every observed case,
+including an explicit timestamp lower than the stored one
 ([E-W2](evidence.md#e-w2), [E-W12](evidence.md#e-w12)).
 
 **Versions.** `version()` returns a per-peer vector of the highest clock among
@@ -104,6 +104,12 @@ is tagged with its basis:
 - _Documented_: the package documentation.
 
 [What was not established](#what-was-not-established) lists the limits.
+
+Throughout this section, a write that _receives_ a clock is one that stores a
+new value or tombstone. Two kinds of call receive none: a write that would
+[change nothing](#writes-that-change-nothing), and a write refused at the
+[counter limit](#limits-of-the-counter-and-the-time). Statements about the
+clock a write receives do not apply to those.
 
 #### Inputs
 
@@ -170,10 +176,11 @@ else:
 Four properties follow from the rule.
 
 - **The clock depends on the replica's highest clock overall, not only on the
-  superseded entry.** A `put` at a time above the target key's `physicalTime`
-  but below an unrelated key's takes the unrelated key's `physicalTime` and
-  the next counter; raising the unrelated key's time raises the result, with
-  the target and the write held fixed. A `put` to a key never written before
+  superseded entry.** With an unrelated key holding the replica's highest
+  clock, a `put` at a time above the target key's `physicalTime` but below the
+  unrelated key's takes the unrelated key's `physicalTime` and the next
+  counter; raising the unrelated key's time raises the result, with the
+  target and the write held fixed. A `put` to a key never written before
   behaves the same way. _Observed_ ([E-W3](evidence.md#e-w3)).
 - **The clock is greater than every clock the replica stores**, so it is
   greater than the entry it supersedes. This is assumption A1, and more. A
@@ -255,13 +262,14 @@ implementer's benefit and is not one Lody is known to take.
 `importJson`, `importFile` and `merge` add the other replica's entries to the
 store, and so can raise the highest clock. The rule then applies unchanged, to
 whatever the highest clock is at each write. When an imported entry far in the
-future holds the replica's highest clock, each local write offered at or below
-its `physicalTime` is stored at that time with the next counter, on the
-imported key and on every other key, with or without an explicit timestamp. A
-write offered above it takes the offered time and counter 0. An imported entry
-below the replica's highest clock changes nothing about later clocks. The
-imported entry's peer id makes no difference, even when it is the writer's
-own. An imported
+future holds the replica's highest clock, a local write offered at or below
+its `physicalTime` receives that time with the next counter, on the imported
+key and on every other key, with or without an explicit timestamp. A write
+offered above it receives the offered time and counter 0. An imported entry
+below the replica's highest clock leaves the highest clock as it was. It can
+still change the value a key holds, and so whether a later `put` or `delete`
+of that key changes anything. The imported entry's peer id makes no
+difference, even when it is the writer's own. An imported
 entry at the same `physicalTime` with a higher counter raises the counter; one
 at a lower `physicalTime` is ignored however large its counter. An entry that
 an import hook refuses is not stored and has no effect. _Observed_
