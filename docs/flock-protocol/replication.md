@@ -117,14 +117,21 @@ A record is an object with up to three members, written in this order
 
 _Table 3: The members of a record._
 
-The example below is a real bundle, set out on several lines for reading. Its
-three entries are a value, a `null` value, and a tombstone
+The example below is a real bundle, set out on several lines for reading. The
+peer `peer-a` wrote three of its entries at one time, so their counters rise:
+a value at counter 0, a `null` value at counter 1, and a tombstone at counter
+3, left by a write at counter 2 and its deletion. The fourth entry is a value
+from a second peer, `peer,b`, whose identifier contains a comma
 ([E-J4](evidence.md#e-j4)).
 
 ```json
 {
   "version": 0,
   "entries": {
+    "[\"agentConfig\",\"c1\"]": {
+      "c": "1766000005000,0,peer,b",
+      "d": { "v": 1 }
+    },
     "[\"dotlodyPath\"]": {
       "c": "1766000000000,0,peer-a",
       "d": "/home/u/.lody"
@@ -134,7 +141,7 @@ three entries are a value, a `null` value, and a tombstone
       "d": null
     },
     "[\"providerSetup\",\"s1\"]": {
-      "c": "1766000005000,0,peer-b"
+      "c": "1766000000000,3,peer-a"
     }
   }
 }
@@ -179,21 +186,24 @@ numbers by value ([E-J16](evidence.md#e-j16)):
 
 The package's reading of a fraction or an exponent in key text is not exact
 for long numbers. `[9007199254740991.0]` is read as `[9007199254740990]`,
-and `[2240017050394419.0]` as `[2240017050394419.2]`. Whole numbers below
-2^48 written this way were always read correctly
-([E-J29](evidence.md#e-j29)). The same looseness affects a key part that is
-not a whole number: the package writes `0.9972793262268917` correctly, and
-then reads its own text back as `0.9972793262268916`, a different key. About
-one in ten random doubles were affected; numbers with a few decimal places
-were not ([E-J30](evidence.md#e-j30)). A reader that rounds correctly
+and `[2240017050394419.0]` as `[2240017050394419.2]`. In a sample of 400
+whole numbers below 2^48 written with `.0`, every one was read correctly;
+that is a sample, not a bound ([E-J29](evidence.md#e-j29)). The same
+looseness affects a key part that is not a whole number: the package writes
+`0.9972793262268917` correctly, and then reads its own text back as
+`0.9972793262268916`, a different key. In samples of 300 random doubles
+about one in ten was affected; none of the sampled numbers with two decimal
+places was ([E-J30](evidence.md#e-j30)). A reader that rounds correctly
 therefore agrees with the replica that wrote such a key, and can disagree
 with package replicas that received it as an update. Keys made of strings,
 booleans and whole numbers in plain digits are free of the problem.
 
 On output the package writes a whole number in the signed 64-bit range as
-plain digits, and any other number in the shortest form that reads back to the
-same double, with an exponent such as `e+19` or `e-7` at the extremes
-([E-J17](evidence.md#e-j17)). A whole number written in plain digits was
+plain digits, and any other number in the shortest form that a correctly
+rounding decoder reads back to the same double, with an exponent such as
+`e+19` or `e-7` at the extremes ([E-J17](evidence.md#e-j17),
+[E-J30](evidence.md#e-j30)). As described above, the package's own reader is
+not such a decoder. A whole number written in plain digits was
 refused at 2^63 and at 2^64 − 1, and read as a double at 2^64; a reader has
 no need to produce such a key.
 
@@ -284,15 +294,21 @@ package accepts and keeps `m` on a tombstone it imports
 `{ "physicalTime": t, "logicalCounter": c }` ([E-J1](evidence.md#e-j1)). The
 package's documentation says the export holds the entries newer than the
 vector ([E-J2](evidence.md#e-j2)). The observed rule is as follows
-([E-J9](evidence.md#e-j9), [E-J27](evidence.md#e-j27)).
+([E-J9](evidence.md#e-j9), [E-J27](evidence.md#e-j27),
+[E-J33](evidence.md#e-j33)).
 
 ```text
-usable := the slots of fromVersion that hold two numbers, neither negative
+slots := an empty map
+for each peer p of fromVersion whose physicalTime and logicalCounter
+        are both finite numbers:
+    t0 := physicalTime, with any fraction dropped
+    c0 := logicalCounter, with any fraction dropped; 0 if that is negative
+    slots[p] := (t0, c0)
 
-if usable is empty:
+if slots is empty:
     select every entry
 otherwise, for each entry, with clock (t, c, p):
-    (t0, c0) := usable[p] if p has a usable slot, otherwise (0, 0)
+    (t0, c0) := slots[p] if p has a slot, otherwise (0, 0)
     select the entry if t > t0, or if t = t0 and c > c0
 ```
 
@@ -302,39 +318,69 @@ own peer, and peer identifiers are matched as whole strings, commas included
 ([E-J28](evidence.md#e-j28)). Tombstones are selected by the same rule as
 values.
 
-A peer with no usable slot is given the threshold `(0, 0)`, so its entries are
+A peer with no slot is given the threshold `(0, 0)`, so its entries are
 selected whatever their clock, with one exception. An entry at time 0 and
 counter 0 is not later than `(0, 0)`, and is left out by any vector with at
-least one usable slot, even a slot for a different peer. Only an export with
-no usable slot at all, which is not filtered, includes it
-([E-J27](evidence.md#e-j27)). The package accepts such a clock in a bundle,
-though no local write produced one: a write at time 0 took counter 1. Apart
-from this case, a slot for a peer with no entries on the replica changes
-nothing.
+least one slot, even a slot for a different peer. Only an export with no slot
+at all, which is not filtered, includes it ([E-J27](evidence.md#e-j27)). The
+package accepts such a clock in a bundle, though no local write produced one:
+a write at time 0 took counter 1. Apart from this case, a slot for a peer
+with no entries on the replica changes nothing.
 
-A slot is unusable if it is `null` or `undefined`, lacks either number, or
-holds a string or a negative number in place of one. A `physicalTime` of
-100.5 behaved as 100 ([E-J10](evidence.md#e-j10)).
+A slot counts only if both of its members are finite numbers. A slot that is
+`null` or `undefined`, lacks a member, or holds a string, a boolean, `NaN` or
+an infinity in place of a number is passed over, and can leave the vector
+with no slot at all ([E-J10](evidence.md#e-j10),
+[E-J33](evidence.md#e-j33)). For a slot that counts, the observed conversions
+are these ([E-J33](evidence.md#e-j33)):
 
-Table 5 applies the rule to the example bundle above, in which no entry has
-a clock of `0,0`. Its entries are `dotlodyPath` at `1766000000000,0,peer-a`,
-`localProject` at `1766000000000,1,peer-a`, and the `providerSetup` tombstone
-at `1766000005000,0,peer-b`. Vectors are abbreviated to
-`peer: time, counter` ([E-J26](evidence.md#e-j26)).
+- A fraction is dropped, towards zero: a time of 100.9 behaves as 100, and a
+  time of −0.5 as 0.
+- A negative counter behaves as 0.
+- A time of −1 or less stays negative, so every entry of that peer is
+  selected, an entry at `0,0` included.
+- A time or counter of 2^53 or more, or a time of −2^53 or less, is not
+  converted: the export fails. 2^53 − 1 was accepted.
 
-| `fromVersion` | Entries selected |
-| ------------- | ---------------- |
-| Empty | All three |
-| `peer-a: 1766000000000, 0` | `localProject`, `providerSetup` |
-| `peer-a: 1766000000000, 1` | `providerSetup` |
-| `peer-a: 1765999999999, 99` | All three |
-| `peer-a: 1766000000001, 0` | `providerSetup` |
-| `peer-b: 1766000004999, 7` | All three |
-| `peer-b: 1766000005000, 0` | `dotlodyPath`, `localProject` |
-| `peer-c: 3532000000000, 0` | All three |
-| `peer-a: 1766000000000, 1` and `peer-b: 1766000005000, 0` | None |
+A vector in a JavaScript object therefore cannot name a clock beyond
+2^53 − 1, although clock text can hold one. The values between the probed
+points were not tested.
+
+Table 5 applies the rule to the example bundle above. Its entries are
+`dotlodyPath` at `1766000000000,0,peer-a`, the `null` value `localProject` at
+`1766000000000,1,peer-a`, the `providerSetup` tombstone at
+`1766000000000,3,peer-a`, and `agentConfig` at `1766000005000,0,peer,b`. Each
+vector is written as its slots, in the form `peer: time, counter`
+([E-J26](evidence.md#e-j26)).
+
+| `fromVersion` | Entries selected | Why |
+| ------------- | ---------------- | --- |
+| No slots | All four | Not filtered |
+| `peer-a: 1766000000000, 0` | `localProject`, `providerSetup`, `agentConfig` | `dotlodyPath` equals the slot; `peer,b` has no slot |
+| `peer-a: 1766000000000, 1` | `providerSetup`, `agentConfig` | Counter 3 is later than 1 |
+| `peer-a: 1766000000000, 3` | `agentConfig` | `peer-a` is covered; `peer,b` has no slot |
+| `peer-a: 1765999999999, 99` | All four | An earlier time loses, whatever the counter |
+| `peer-a: 1766000000001, 0` | `agentConfig` | A later time covers every counter |
+| `peer,b: 1766000004999, 7` | All four | `agentConfig` has a later time |
+| `peer,b: 1766000005000, 0` | `dotlodyPath`, `localProject`, `providerSetup` | `agentConfig` equals the slot |
+| `peer: 3532000000000, 0` | All four | `peer` is not the peer `peer,b` |
+| `peer-a: 1766000000000, 3` and `peer,b: 1766000005000, 0` | None | Every entry is covered |
 
 _Table 5: The entries of the example bundle that each `fromVersion` selects._
+
+No entry of that bundle has a clock of `0,0`. For that case, take a bundle
+with `zero` at `0,0,A`, `one` at `0,1,A`, the tombstone `zt` at `0,0,T`, and
+`b` at `7,0,B` ([E-J27](evidence.md#e-j27)):
+
+| `fromVersion` | Entries selected | Why |
+| ------------- | ---------------- | --- |
+| No slots | All four | Not filtered |
+| `C: 1, 0` | `one`, `b` | `A` and `T` fall back to `(0, 0)`, which `zero` and `zt` equal |
+| `A: 0, 0` | `one`, `b` | `zero` equals the slot; `zt` equals the fallback |
+| `B: 7, 0` | `one` | `b` equals the slot; `zero` and `zt` equal the fallback |
+| `A: 0, 1` | `b` | Both entries of `A` are covered; `zt` equals the fallback |
+
+_Table 6: Selection from a bundle that holds a clock of `0,0`._
 
 The rule compares one maximum for each peer, not a set of entries, which is
 the cause of [the version vector hole](#the-version-vector-hole).
@@ -378,6 +424,14 @@ Within those bounds:
 - Entries imported from other peers are not sent back, and an import by
   itself produces no live update.
 - A delete of a key that does not exist produces no live update.
+
+The bundle below is the whole of one live update, as sent. The peer `me`
+wrote `t1` and `t2` and then deleted `t1`, in one transaction
+([E-J25](evidence.md#e-j25)).
+
+```json
+{"version":0,"entries":{"[\"t1\"]":{"c":"2000,2,me"},"[\"t2\"]":{"c":"2000,1,me","d":2}}}
+```
 
 The adapter passes a version vector alongside the bytes of each batch. The
 vector is not part of the bundle ([E-J3](evidence.md#e-j3),
@@ -492,6 +546,9 @@ the other.
   package. What a later format would look like is unknown.
 - **Limits.** No maximum size, nesting depth or entry count was found or
   sought, beyond values nested 200 arrays deep being accepted.
+- **Vector slots between the probed points.** The conversions of a slot's
+  numbers were observed at the values listed in the evidence, not across the
+  whole range.
 - **Number text in keys.** How the package reads a fraction or an exponent in
   key text was sampled, not characterized. The reference gives where it was
   seen to be exact and where it was not, but no rule that predicts its result
