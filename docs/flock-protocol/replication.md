@@ -67,6 +67,374 @@ For a Flock room, `streams-crdt` uses these payloads
 - **Live update:** on a local event batch, the bundle of the replica's own
   entries newer than the last export.
 
+Both kinds of update have the format given in
+[JSON update bundles](#json-update-bundles).
+
+### JSON update bundles
+
+This section gives the format of an update closely enough to write a reader
+that applies the retained tail after a snapshot. It describes what
+`@loro-dev/flock-wasm` 0.5.0 and the Flock adapter of `@loro-dev/streams-crdt`
+0.20.0 produce and accept. Nothing here was taken from the implementation of
+either package. Each statement cites a row of the
+[evidence index](evidence.md#json-update-bundles), and each row says whether
+it rests on observed behaviour, a type declaration, or the package's
+documentation.
+
+#### Bytes of an update
+
+An update is one JSON document encoded as UTF-8. It has no byte order mark and
+no white space between tokens, and it is exactly the text that
+`JSON.stringify` gives for the object `exportJson` returns
+([E-J5](evidence.md#e-j5)). The adapter hands these bytes to the transport
+([E-J3](evidence.md#e-j3)). Whether the transport then compresses or encrypts
+them before they reach the stream was not examined; see
+[what was not established](#what-was-not-established).
+
+A snapshot is not JSON. Its first four bytes are `46 4c 4b 32`, where a bundle
+begins with `7b` ([E-J5](evidence.md#e-j5)).
+
+#### Shape of a bundle
+
+A bundle is an object with two members ([E-J1](evidence.md#e-j1),
+[E-J4](evidence.md#e-j4)):
+
+| Member | Type | Meaning |
+| ------ | ---- | ------- |
+| `version` | Number | The format marker. It is always `0`. |
+| `entries` | Object | One member for each entry. The name is the [key text](#key-text) and the value is a record. |
+
+_Table 2: The members of a bundle._
+
+A record is an object with up to three members, written in this order
+([E-J1](evidence.md#e-j1), [E-J22](evidence.md#e-j22)):
+
+| Member | Presence | Meaning |
+| ------ | -------- | ------- |
+| `c` | Always | The [clock](#clock-text), as a string. |
+| `d` | A value entry only | The value: any JSON value, including `null`. A tombstone has no `d`. |
+| `m` | Optional | The entry's metadata, an object. |
+
+_Table 3: The members of a record._
+
+The example below is a real bundle, set out on several lines for reading. Its
+three entries are a value, a `null` value, and a tombstone
+([E-J4](evidence.md#e-j4)).
+
+```json
+{
+  "version": 0,
+  "entries": {
+    "[\"dotlodyPath\"]": {
+      "c": "1766000000000,0,peer-a",
+      "d": "/home/u/.lody"
+    },
+    "[\"localProject\",\"p1\"]": {
+      "c": "1766000000000,1,peer-a",
+      "d": null
+    },
+    "[\"providerSetup\",\"s1\"]": {
+      "c": "1766000005000,0,peer-b"
+    }
+  }
+}
+```
+
+A bundle holds at most one record for a key, and that record is the entry that
+currently wins on the exporting replica. An entry that was overwritten is
+never exported ([E-J12](evidence.md#e-j12)).
+
+Entries are written in ascending order of key text, compared by code point,
+and the members of an object inside a value or inside metadata are written in
+ascending order of name ([E-J21](evidence.md#e-j21)). A reader should not
+depend on either order: member names that look like array indexes are written
+first, in numeric order, because the text comes from a JavaScript object.
+
+#### Key text
+
+The name of an entry is itself a JSON document: the key, written as an array
+with no white space. `["localProject","p1"]` is the key with those two parts.
+Because the name sits inside a JSON string, each `"` and `\` of the key text
+is escaped once more in the bundle ([E-J4](evidence.md#e-j4),
+[E-J20](evidence.md#e-j20)). A reader decodes the member name as a JSON string
+and then parses the result as JSON.
+
+A key part is a string, a finite number, or a boolean. The empty array is a
+valid key. `null`, arrays and objects are not key parts: the package refuses
+to write them, and refuses a bundle that names one
+([E-J15](evidence.md#e-j15)).
+
+Key text is not unique. The package accepts white space and `\u` escapes in a
+name and treats the result as the same key as the plain form. It also treats
+numbers by value ([E-J16](evidence.md#e-j16)):
+
+- A number whose value is a whole number is the same key part however it is
+  written: `1`, `1.0` and `1e0` are one part, and so are `0` and `-0`.
+- Whole numbers are compared exactly as integers across the signed 64-bit
+  range, so `9007199254740992` and `9007199254740993` are different parts.
+- A number is never the same part as a string or a boolean: `[1]`, `["1"]` and
+  `[true]` are three keys.
+
+On output the package writes a whole number in the signed 64-bit range as
+plain digits, and any other number in the shortest form that reads back to the
+same double, with an exponent such as `e+19` or `e-7` at the extremes
+([E-J17](evidence.md#e-j17)). A whole number written in plain digits was
+refused at 2^63 and at 2^64 − 1, and read as a double at 2^64; a reader has
+no need to produce such a key.
+
+#### Clock text
+
+`c` is three fields joined by commas: the physical time, the logical counter,
+and the peer identifier ([E-J2](evidence.md#e-j2), [E-J4](evidence.md#e-j4)).
+
+- The physical time and the counter are written as decimal digits with no
+  sign, no leading zeros, no fraction and no exponent. The package accepts
+  each from 0 to 9223372036854775807 and compares them exactly as integers,
+  so a reader must not hold them as doubles ([E-J13](evidence.md#e-j13),
+  [E-J14](evidence.md#e-j14)).
+- The peer identifier is everything after the second comma, taken as it
+  stands. It may be empty, and it may itself contain commas, spaces or
+  non-ASCII text. It is at most 127 bytes of UTF-8
+  ([E-J13](evidence.md#e-j13)).
+
+The package also reads a leading `+` or leading zeros in the two numbers, and
+writes them back in the plain form. It refuses a clock with fewer than three
+fields, with white space or a sign `-` in a number, or with a number out of
+range ([E-J13](evidence.md#e-j13)).
+
+Clocks are ordered as the [data model](data-model.md#flock-semantics) says:
+by physical time, then counter, then peer. Peers are compared by code point,
+so `9` is greater than `10` and `a` is greater than `B`
+([E-J14](evidence.md#e-j14)).
+
+#### Values, `null`, and tombstones
+
+The difference between a tombstone and a `null` value is the presence of the
+`d` member ([E-J7](evidence.md#e-j7)):
+
+| Entry | Record | `getEntry` on the writer |
+| ----- | ------ | ------------------------ |
+| Value | `{"c":"5,0,p","d":"x"}` | `data` is `"x"` |
+| `null` value | `{"c":"5,0,p","d":null}` | `data` is `null` |
+| Tombstone | `{"c":"5,0,p"}` | No `data` property |
+
+_Table 4: How a value, a `null` value, and a tombstone are written._
+
+A reader must therefore test whether `d` is present, not whether its value is
+`null`. Many JSON libraries map an absent member and a `null` member to the
+same result unless told otherwise.
+
+The package's own JSON importer does not keep the distinction. Given a record
+with `"d":null`, it stores a tombstone: afterwards `getEntry` has no `data`
+property, and the entry is exported again with no `d`. This holds for
+`importJson`, `importJsonStr`, `Flock.fromJson`, and the adapter's
+`applyRemoteUpdates`, which is the path stream updates take
+([E-J8](evidence.md#e-j8)). The package's `merge` and its binary file format
+do keep a `null` value ([E-J7](evidence.md#e-j7)). Three consequences follow:
+
+- A replica that writes `null` holds a `null` value, while every replica that
+  receives it as an update holds a tombstone with the same clock. Equal clocks
+  never replace one another ([E-J14](evidence.md#e-j14)), so the two stay
+  different.
+- A reader that keeps `null` agrees with the writer; a reader that turns it
+  into a tombstone agrees with the package's other readers. No choice agrees
+  with both. Either way no replica reads a usable value: `get` returns `null`
+  on the writer and `undefined` elsewhere.
+- A round trip through the package's importer cannot be used to test whether
+  a reader preserves `null`. The check has to compare against the bundle
+  text.
+
+A `null` nested inside an array or an object is an ordinary part of the value
+and survives import ([E-J8](evidence.md#e-j8)). Writing `undefined` as a value
+stores `null`, not a tombstone ([E-J7](evidence.md#e-j7)).
+
+Metadata is written as `m` after `d`. A plain write has no `m`. A write with
+explicit empty metadata is written with `"m":{}`, although the package's
+documentation says empty metadata is left out, so a reader must treat a
+missing `m` and an empty one alike. A delete drops the entry's metadata, but
+the package accepts and keeps `m` on a tombstone it imports
+([E-J2](evidence.md#e-j2), [E-J22](evidence.md#e-j22)).
+
+#### What `fromVersion` selects
+
+`fromVersion` is a version vector: an object that maps a peer identifier to
+`{ "physicalTime": t, "logicalCounter": c }` ([E-J1](evidence.md#e-j1)). The
+package's documentation says the export holds the entries newer than the
+vector ([E-J2](evidence.md#e-j2)). The observed rule is as follows
+([E-J9](evidence.md#e-j9)).
+
+Take an entry whose clock is time `t`, counter `c` and peer `p`:
+
+- If the vector has no slot for `p`, the entry is selected.
+- Otherwise the entry is selected only if its clock is strictly later than
+  the slot: `t` is greater than the slot's `physicalTime`, or the times are
+  equal and `c` is greater than the slot's `logicalCounter`. An entry whose
+  time and counter both equal the slot's is not selected.
+
+Each entry is compared only with the slot of its own peer; peer identifiers
+are matched as whole strings. A slot for a peer with no entries on the replica
+changes nothing. Tombstones are selected by the same rule as values. An empty
+vector, or none, selects every entry.
+
+The package treats a slot as missing if it is `null` or `undefined`, lacks
+either number, or holds a string or a negative number in place of one. A
+`physicalTime` of 100.5 behaved as 100 ([E-J10](evidence.md#e-j10)).
+
+Table 5 applies the rule to the example bundle above. Its entries are
+`dotlodyPath` at `1766000000000,0,peer-a`, `localProject` at
+`1766000000000,1,peer-a`, and the `providerSetup` tombstone at
+`1766000005000,0,peer-b`. Vectors are abbreviated to `peer: time, counter`
+([E-J26](evidence.md#e-j26)).
+
+| `fromVersion` | Entries selected |
+| ------------- | ---------------- |
+| Empty | All three |
+| `peer-a: 1766000000000, 0` | `localProject`, `providerSetup` |
+| `peer-a: 1766000000000, 1` | `providerSetup` |
+| `peer-a: 1765999999999, 99` | All three |
+| `peer-a: 1766000000001, 0` | `providerSetup` |
+| `peer-b: 1766000004999, 7` | All three |
+| `peer-b: 1766000005000, 0` | `dotlodyPath`, `localProject` |
+| `peer-c: 3532000000000, 0` | All three |
+| `peer-a: 1766000000000, 1` and `peer-b: 1766000005000, 0` | None |
+
+_Table 5: The entries of the example bundle that each `fromVersion` selects._
+
+The rule compares one maximum for each peer, not a set of entries, which is
+the cause of [the version vector hole](#the-version-vector-hole).
+
+`exportJson` has two further filters. A pruning time leaves out tombstones
+whose physical time is less than it, and the `peerId` option keeps only the
+entries whose clock names that peer ([E-J11](evidence.md#e-j11)).
+
+#### Empty and live-update bundles
+
+An empty bundle is the text below. `exportJson` returns it for a replica with
+no entries, and for a vector that already covers every entry
+([E-J6](evidence.md#e-j6)).
+
+```json
+{"version":0,"entries":{}}
+```
+
+A reader must accept an empty bundle, but the adapter does not send one: when
+nothing is selected, `exportUpdates` returns no batch at all
+([E-J6](evidence.md#e-j6)).
+
+A live-update bundle has the same format as any other. After a local change
+the adapter delivers one bundle that holds only the records written by the
+local peer since its last export ([E-J25](evidence.md#e-j25)):
+
+- A write appears as a value record, and a delete as a tombstone.
+- Changes made together, in one transaction or without a pause, arrive in one
+  bundle with one record for each key: the last write to that key.
+- Entries imported from other peers are not sent back, and an import by
+  itself produces no live update.
+- A delete of a key that does not exist produces no live update.
+
+The adapter passes a version vector alongside the bytes of each batch. The
+vector is not part of the bundle ([E-J3](evidence.md#e-j3),
+[E-J25](evidence.md#e-j25)).
+
+#### Numbers
+
+Numbers inside a value are IEEE 754 doubles, written the way JavaScript
+writes them ([E-J19](evidence.md#e-j19)):
+
+- The shortest digits that read back to the same double: `0.1`, `1.5`.
+- Plain digits for a whole number below 10^21, even past 2^53, where the
+  digits no longer name the exact value: 2^64 is written
+  `18446744073709552000`.
+- An exponent with an explicit sign from 10^21 upwards and below 10^-6:
+  `1e+21`, `1e-7`.
+- Negative zero is written `0`.
+
+There is no integer type inside a value. On input the package reads every
+number as the nearest double, so `9007199254740993` becomes
+`9007199254740992`. It drops the sign of `-0`, reads a number too small to
+represent as `0`, and reads one too large, such as `1e309`, as `null`
+([E-J18](evidence.md#e-j18)). A reader that wants the same values should
+parse numbers in a value as doubles.
+
+A bundle never contains `NaN` or an infinity, which JSON cannot express. The
+package stores a non-finite number as `null`, at any depth of the value
+([E-J2](evidence.md#e-j2), [E-J19](evidence.md#e-j19)).
+
+Numbers in key text and in clock text follow their own rules, given in
+[key text](#key-text) and [clock text](#clock-text): both hold exact 64-bit
+integers.
+
+#### Strings and escaping
+
+Strings are escaped as little as JSON allows ([E-J20](evidence.md#e-j20)):
+
+- `"` and `\` are written `\"` and `\\`.
+- The control characters U+0000 to U+001F are escaped: `\b`, `\t`, `\n`,
+  `\f` and `\r` where JSON has a short form, and otherwise `\u` with four
+  lower-case hexadecimal digits, such as `\u001f`.
+- Everything else is written as its own UTF-8 bytes. That includes `/`,
+  U+007F, U+2028, U+2029, and characters outside the Basic Multilingual
+  Plane, which are written as one four-byte sequence, not as a surrogate
+  pair.
+
+The same rules apply to member names, to values, to the peer identifier in
+`c`, and, inside the key text, to the strings of a key.
+
+A reader must still accept every escape JSON allows, since nothing prevents
+another writer from using them, and the package reads `\u0041` and `\/`
+correctly. An unpaired surrogate cannot survive: the package replaces one with
+U+FFFD when a string is stored, and reads the escape of one as U+FFFD
+([E-J20](evidence.md#e-j20)). No normalization is applied; composed and
+decomposed forms of a character stay different.
+
+#### Unknown members and malformed bundles
+
+The package ignores members it does not know, at the top level and inside a
+record, and applies the bundle as if they were absent
+([E-J23](evidence.md#e-j23)). A reader should do the same.
+
+It refuses a bundle whose `version` is not `0`, including one where `version`
+is missing or is not a whole number ([E-J23](evidence.md#e-j23)). The format
+has no other marker, so a reader should also refuse any other `version`
+instead of guessing at its meaning.
+
+A bundle is refused as a whole. If any record has a bad clock or any member
+name is not valid key text, none of its entries is applied
+([E-J23](evidence.md#e-j23)). Also refused are a missing `entries` member, a
+record with no `c`, and a payload that is empty or holds more than one JSON
+document.
+
+If a member name is repeated, the package keeps the last occurrence and
+discards the earlier one before it compares clocks
+([E-J24](evidence.md#e-j24)). The package never writes a repeated name, so
+this matters only to a reader that must match the package on malformed input.
+
+#### Applying a bundle
+
+Applying a bundle merges each record into the replica independently, by the
+rules of the [data model](data-model.md#flock-semantics). A record replaces
+the entry held for its key only if its clock is greater; with an equal clock
+the entry already held stays, whether either is a value or a tombstone
+([E-J14](evidence.md#e-j14)). Applying a bundle twice, or applying bundles in
+a different order, therefore gives the same result, which is what
+[delivery](#delivery) relies on.
+
+#### What was not established
+
+- **Transport framing.** Only the bytes the adapter exchanges with the
+  transport were observed. Whether the transport compresses, encrypts or
+  frames them before they are stored on the stream was not examined, and no
+  stream was read.
+- **Lody's writers.** The probes drove the published packages directly. They
+  did not establish which peer identifiers Lody uses, whether any Lody writer
+  stores `null` or metadata, or whether any uses a pruning time.
+- **Other versions.** Only `version` `0` was seen, from one release of each
+  package. What a later format would look like is unknown.
+- **Limits.** No maximum size, nesting depth or entry count was found or
+  sought, beyond values nested 200 arrays deep being accepted.
+- **Causes.** These are observations of behaviour. Why the importer turns
+  `null` into a tombstone, and whether that is intended, is not known.
+
 ### The cursor
 
 Each replica keeps a cursor per stream: the next offset to read, and a version

@@ -76,7 +76,9 @@ obtain this property while staying close to physical time.
 **Versions.** `version()` returns a per-peer vector of the highest clock among
 _visible_ entries; `inclusiveVersion()` also counts overwritten peers.
 `exportJson(from)` returns only entries newer than a given vector
-([E-U5](evidence.md#e-u5)). A version vector [[5]](references.md#ref-5)
+([E-U5](evidence.md#e-u5)); the format of the bundle it returns, and the exact
+comparison, are given in
+[JSON update bundles](replication.md#json-update-bundles). A version vector [[5]](references.md#ref-5)
 [[29]](references.md#ref-29) records a maximum per peer, not a set of
 entries, which matters in
 [replication](replication.md#the-version-vector-hole).
