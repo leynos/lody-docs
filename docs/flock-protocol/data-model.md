@@ -575,7 +575,14 @@ one form:
   when negative: `-9223372036854775808`, `9007199254740993`.
 - A float is written with the fewest significant digits that identify its
   binary64 value, that is, the shortest decimal that a correctly rounding
-  conversion reads back as the same value. Which form it takes depends on the
+  conversion reads back as the same value. Where more than one decimal of
+  that length reads back as the value, the package writes the one nearest to
+  the exact value: the least positive float, which is close to 4.94 × 10⁻³²⁴,
+  is written `5e-324` and not `4e-324`. These are the digits JavaScript
+  produces for the same number, and they agreed for every float compared,
+  16,495 of which had such a choice ([E-TK15](evidence.md#e-tk15)). No float
+  was met that lay exactly half-way between two such decimals, so what the
+  package does then is not known. Which form the digits take depends on the
   value itself. When its magnitude is at least 10⁻⁵ and it has a fractional
   part, it is written in positional form, such as `0.00001` or
   `4503599627370495.5`. When its magnitude is less than 10⁻⁵, it is written
@@ -685,7 +692,8 @@ as much as any other. Three consequences matter to a reader.
   member name `[1e-23]`; a store that imports that update holds a different
   key, the neighbouring float, which it writes as `[1.0000000000000001e-23]`,
   and `get([1e-23])` on it finds nothing. In the independent check, 3,925 of
-  19,879 random float keys changed in one export and import.
+  19,879 random float keys changed in one export and import
+  ([E-TK13](evidence.md#e-tk13)).
 - A float key can become an integer key, and so move across the order.
   `[4503599627370495.5]` is read as the integer 4503599627370495.
 - A whole number spelt with a fraction or an exponent can arrive as a
@@ -904,12 +912,16 @@ The boundary belongs to that call and not to the file format:
   read the results back, up to the ceilings in Table 11. A snapshot can
   therefore hold a key with a sort key longer than 512 bytes, and a reader
   must not assume otherwise.
-- The limit did not apply to a store opened from a snapshot. A store opened
-  from an `exportFileV2` file that held such a key exported again through
-  `exportFile` without error, both unchanged and after one further write. So
+- The limit did not apply to the stores that took their keys from a snapshot.
+  Five `exportFileV2` files were tried, each holding one oversized key: sort
+  keys of 513 and 2,002 bytes, a key of 4,096 parts, and keys of 1 MiB and
+  4 MiB. A store opened from each with `fromFile` exported again through
+  `exportFile` without error, both unchanged and after one further write, and
+  so did a new store that had read each file with `importFile`. So
   `exportFile` was seen to fail on an oversized key when the store was filled
-  by `put` or by `importJson`, and seen not to fail when the store was opened
-  from a snapshot. No other way of filling a store was tried.
+  by `put` or by `importJson`, and seen not to fail in those five cases of a
+  store filled from a snapshot. No other snapshot was tried this way, and no
+  other way of filling a store.
 - `exportJson` is unaffected: a key of any size tried appears in a JSON
   update.
 
