@@ -862,23 +862,25 @@ package returned._
 ### Limits
 
 No limit on a key was found in the format itself. One limit was found in a
-single export call ([E-TK11](evidence.md#e-tk11)).
+single export call, and only for stores filled in two of the ways tried
+([E-TK11](evidence.md#e-tk11)).
 
 | What was varied | Calls that accepted it | Largest size tried |
 | --------------- | ---------------------- | ------------------ |
 | Number of parts | `put`, `get`, `scanValues`, prefix scan, `exportJson`, `importJson`, `exportFileV2`, `strictFromFile` | 4,096 parts |
 | Size of one string part | The same calls | 1,048,576 bytes of UTF-8 (1 MiB) |
 | Total size of a key | The same calls | 4,194,304 bytes of UTF-8 in 64 parts (4 MiB) |
-| Sort key size, through `exportFile` | Accepted up to 512 bytes; rejected above 512 bytes | See below |
+| Sort key size, through `exportFile` on a store filled by `put` or `importJson` | Accepted up to 512 bytes; rejected above 512 bytes | See below |
 
 _Table 11: Sizes of key tried and the calls that accepted them._
 
 No call in the first three rows rejected a key, so these figures are ceilings
 of the test and not limits of the format. Nothing larger was tried.
 
-The fourth row is a real boundary. `exportFile`, the call that produces Lody's
-snapshot payload ([E-U14](evidence.md#e-u14)), failed with `key too large` when
-the store held any key whose **sort key** was longer than 512 bytes, and one
+The fourth row is a real boundary, for a store whose contents arrived by `put`
+or by `importJson`. On such a store `exportFile`, the call that produces
+Lody's snapshot payload ([E-U14](evidence.md#e-u14)), failed with
+`key too large` when any key had a **sort key** longer than 512 bytes, and one
 such key was enough to fail the export of the whole store. The measure is the
 sort key, not the text and not the number of parts: the boundary fell between
 512 and the next reachable size in each of nine shapes of key, among them a
@@ -893,15 +895,16 @@ The boundary belongs to that call and not to the file format:
   read the results back, up to the ceilings in Table 11. A snapshot can
   therefore hold a key with a sort key longer than 512 bytes, and a reader
   must not assume otherwise.
-- The limit applied to a store filled by `put` and to one filled by
-  `importJson`. A store opened from such an `exportFileV2` file exported again
-  through `exportFile` without error, both unchanged and after one further
-  write.
+- The limit did not apply to a store opened from a snapshot. A store opened
+  from an `exportFileV2` file that held such a key exported again through
+  `exportFile` without error, both unchanged and after one further write. So
+  `exportFile` fails on an oversized key only when the store was filled by
+  `put` or by `importJson`; no other way of filling a store was tried.
 - `exportJson` is unaffected: a key of any size tried appears in a JSON
   update.
 
-A JSON update can thus carry a key that the sender could not have put in a
-snapshot through `exportFile`.
+A JSON update can thus carry a key that its sender, if it was filled by
+writes or by updates, could not have put in a snapshot through `exportFile`.
 
 The JavaScript binding adds a limit of its own on integers, described under
 [number classes](#number-classes).

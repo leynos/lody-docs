@@ -73,8 +73,8 @@ Both kinds of update have the format given in
 Both payloads carry Flock keys, in different forms: a snapshot holds them in
 its key table, and an update names each entry by the JSON text of its key. The
 [tuple key encoding and ordering](data-model.md#tuple-key-encoding-and-ordering)
-section gives both forms, the order of keys, and the size of key at which
-`exportFile()` stops producing a snapshot.
+section gives both forms, the order of keys, and the size of key above which
+`exportFile()` was seen to fail on a store filled by writes or by updates.
 
 ### JSON update bundles
 

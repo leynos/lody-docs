@@ -326,8 +326,69 @@ The script reads the index of a file that holds one key. The same reading
 gives the lesser key of a file that holds two. It does not apply to larger
 files, whose index is laid out differently.
 
-The raw probe scripts and their logs are not kept in this repository. Each row
-below gives the inputs and the calls, which are enough to repeat it.
+The number tokens of [E-TK14](#e-tk14) were drawn at random. The following
+script, also original to this study, prints the same 14,500 tokens in the same
+order, so that row can be repeated exactly. The SHA-256 digest of its output,
+ending in a line feed, is
+`4e511514d173168dae96d019e8a49c2506d6856dc247f576c83b04a7475567f8`.
+
+```js
+// tokens.cjs: prints the 14,500 number tokens of E-TK14, one to a line.
+const { Flock } = require("@loro-dev/flock-wasm");
+
+let state = 0x7e57c0de;
+function random() {
+  state = (state + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const below = (n) => Math.floor(random() * n);
+function digits(n) {
+  let text = String(1 + below(9));
+  for (let i = 1; i < n; i++) text += below(10);
+  return text;
+}
+function written(x) {
+  const flock = new Flock("p");
+  flock.put([x], 1, 1000);
+  return Object.keys(flock.exportJson().entries)[0].slice(1, -1);
+}
+
+const tokens = new Set();
+const view = new DataView(new ArrayBuffer(8));
+for (let i = 0; i < 6000; i++) {
+  view.setUint32(0, below(2 ** 32));
+  view.setUint32(4, below(2 ** 32));
+  const x = view.getFloat64(0);
+  if (Number.isFinite(x)) tokens.add(written(x));
+}
+for (let i = 0; i < 3000; i++) tokens.add(written((random() - 0.5) * 10 ** (below(40) - 20)));
+for (let i = 0; i < 4000; i++) {
+  const sign = random() < 0.3 ? "-" : "";
+  const whole = digits(1 + below(20));
+  const fraction = random() < 0.6 ? `.${digits(1 + below(20))}` : "";
+  const exponent = random() < 0.6 ? `e${below(700) - 350}` : "";
+  tokens.add(sign + whole + fraction + exponent);
+}
+for (let i = 0; i < 1500; i++) {
+  const sign = random() < 0.3 ? "-" : "";
+  tokens.add(sign + digits(15 + below(8)) + ["", ".0", "e0", ".5"][below(4)]);
+}
+const chosen = `1e-23 4503599627370495.5 9007199254740991.0 9007199254740993.0 9.223372036854775e18
+  1.7976931348623157e308 1.7976931348623158e308 17976931348623158e292 2.4703282292062328e-324 5e-324
+  4.9e-324 1e-400 -1e400 0e999 1e00 1e-06 18446744073709553665 9223372036854775808
+  9223372036854775808.0 0.1 0.3 1e23 8.5e-5`;
+for (const token of chosen.split(/\s+/)) tokens.add(token);
+console.log([...tokens].join("\n"));
+```
+
+The other probe scripts, the independent checker and their logs are not kept
+in this repository. Rows E-TK3 to E-TK12 give their inputs and calls, which
+are enough to repeat them. Row E-TK13 reports an independent check over random
+samples: it gives the generator, the seeds and the shape of each sample, but
+not the checker itself, so a repeat can be expected to agree in kind and in
+rate and not in its exact totals.
 
 ### Findings
 
@@ -345,7 +406,7 @@ below gives the inputs and the calls, which are enough to repeat it.
 | <a id="e-tk10"></a>E-TK10 | `scanValues` over the 22-key store of [Table 10](data-model.md#prefix-scans-and-bounds) with 14 prefixes and 25 combinations of prefix, `start` and `end`; each prefix result compared with a filter that keeps the keys whose leading parts equal the prefix. A further store with `["a"]` written and `["a", "x"]` written then deleted | Every prefix result equalled the filter's, including the empty prefix (all 22 keys) and `["a"]` (which excluded `["a\u0000"]`, `["a\u0000", "x"]` and `["ab"]`). An omitted prefix, `{}` and no argument each returned all 22. The bounded results are those of Table 10. A bound with no `kind`, with an unknown `kind`, or given as a bare array failed with a `TypeError`. The deleted key was returned as a row with a key and no value. | Observed |
 | <a id="e-tk11"></a>E-TK11 | In a separate process for each size: `put`, `get`, `scanValues`, a prefix scan, `exportJson`, `importJson`, `exportFile` and `strictFromFile` for keys of 1 to 4,096 parts, one string of 1,024 to 1,048,576 bytes, and 16 to 64 strings of 65,536 bytes. Then a bisection of `exportFile` followed by `strictFromFile` over _n_ from 1 to 4,096 for nine shapes: one string of _n_ one-byte characters, of _n_ U+0000, of _n_ U+00E9; _n_ parts each `"p"`, `""`, `true`, `0`, `0.5` or `2**40`. Then `exportFileV2` and `strictFromFile` for sort keys of 513 and 2,002 bytes, 4,096 parts, 1 MiB and 4 MiB | Every call but `exportFile` succeeded at every size. `exportFile` failed with `key too large`; the last accepted and first rejected sort key sizes in bytes were 512 and 513 (one-byte characters, `true`, `0`), 512 and 514 (U+0000, U+00E9, `""`), 510 and 513 (`"p"`), 504 and 513 (`0.5`), and 511 and 518 (`2**40`). With one 2,000-byte key beside a small one, `exportFile`, `strictExportFile`, `validatedExportFile`, `recoverExportFile` and `exportFileDeprecatedV1` all failed, while `exportFileV2` and `exportJson` succeeded; a store filled by `importJson` failed in the same way. `exportFileV2` output was read back by `strictFromFile` and `fromFile` at every size, and a store opened from it exported through `exportFile` unchanged and after one more `put`. | Observed |
 | <a id="e-tk12"></a>E-TK12 | `put` with the keys `[new Date(0)]`, `[new String("a")]`, `[new Number(1)]`, `["\uD800"]`, `["\uDFFF"]` and `["a\uD800b"]`; `scanValues`, `get` and `exportJson` on a store holding `["a", 2**53]` | The date was stored as the string `1970-01-01T00:00:00.000Z` and the boxed values as `"a"` and `1`. `["\uD800"]` and `["\uDFFF"]` became one row, `["\uFFFD"]`, with the sort key `02 ef bf bd 00`. `scanValues` threw an error saying 9007199254740992 cannot be represented as a JavaScript number, while `get` returned the value and `exportJson` gave the member name `["a",9007199254740992]`. | Observed |
-| <a id="e-tk13"></a>E-TK13 | An independent check. A second encoder, decoder, member-name writer and reader, comparator and prefix range were written from the text of the tuple key section alone, without sight of the probes above, and compared with the package: every vector of Tables 3, 5, 6, 7, 9 and 10 and the 512-byte limit in six shapes; 4,000 random keys of mixed types and zero to six parts; 24 shuffled stores of 200 keys, with 400 pairs of keys in which at least one held an integer beyond 2⁵³; 1,020 scans over 12 stores, each predicted both from the prefix rule and from the byte range; 4,199 member names given to `importJson`; and 260 keys and 6 stores through the package's `base64` entry point. Node.js 22.23.4, seeded generators. After the draft was corrected, the check was repeated with new seeds and with the table vectors parsed from the document: 934 table and limit checks in the nine shapes of [E-TK11](#e-tk11), 5,000 keys, 24 stores with 500 pairs, 1,190 scans over 14 stores, 5,232 member names, 300 keys and 6 stores through `base64`, and the member-name text of 6,714 floats | Sort keys, decoding, member-name text, the total order by both statements of it, prefix and bounded scans, the rejections and the limit agreed with the package in every case: 19,999 of 19,999 checks on the random keys and 2,040 of 2,040 on the scans. The `base64` entry point agreed with the Node.js entry point throughout. The check found four faults in the draft, all since corrected: the conversion of number tokens ([E-TK14](#e-tk14)), which accounted for every other disagreement (24 of the 24 stores after an export and import, and 359 of 4,199 member names); the rejection of `[1.7976931348623158e308]`; a miscounted length; and an ambiguous row of Table 7. It also confirmed points the draft had left open: every whole-number token from 2⁶³ to 2⁶⁴ − 1 was rejected (2,083 values tried); `[-1e400]` was rejected; white space other than the four JSON characters, including U+000B, U+000C, U+00A0, U+2028 and U+FEFF, was rejected; each of the 32 characters below U+0020, unescaped in a string, was rejected; upper-case hexadecimal escapes and well-ordered surrogate pairs were accepted. The second pass agreed with the package on every sort key, decoding, member name, order, scan and float text (24,999 of 24,999 checks on the keys, 2,380 of 2,380 on the scans, 33,546 of 33,546 on float text) and found two further faults, also corrected: tokens at or just below the greatest finite value are rejected in some spellings (`[1.797693134862315700e308]` and `[1.7976931348623156241e308]` rejected; `[1.79769313486231570e308]`, `[17976931348623157e292]` and `[0.17976931348623157e309]` accepted), and of two member names for one key with equal clocks the one kept was the lesser text in each of ten pairs, whatever their order, including through `importJsonStr`. It also found that members of a bundle are ordered by the UTF-8 bytes of their names, that `[1e-06]` and `[1e00]` are accepted, and that a lone surrogate passed unescaped in a member name becomes U+FFFD. In a fresh sample of 14,500 tokens shaped like those of [E-TK14](#e-tk14), 2,975 differed from correct rounding. | Observed |
-| <a id="e-tk14"></a>E-TK14 | 14,500 number tokens, each imported alone as `[token]` with `importJson`, and the sort key of the resulting key read back: 8,998 member names the package itself wrote for random floats, 3,979 random decimal tokens of up to 20 digits before and after the point with exponents from −350 to 349, 1,500 whole numbers of 15 to 22 digits spelt plainly or with `.0`, `e0` or `.5`, and 23 chosen cases. Each result compared with correct rounding, and with the reading of the same text by `serde_json` 1.0.157 with default features, where a value it reports as a signed 64-bit integer is that integer, a value it reports only as unsigned is a rejection, and a float is classed by the [number class](data-model.md#number-classes) rule | 11,174 tokens agreed with correct rounding and 3,326 did not: 1,688 one unit in the last place above, 1,619 one below, 11 two above, 6 two below, and 2 rejected (`1.7976931348623158e308` and `17976931348623158e292`). 47 of 175 plain whole-number tokens outside the range −2⁶³ to 2⁶⁴ − 1 were among those misread. `1e-23` gave `21 bb 28 2d b3 40 12 b2 52`, one above the correct `…51`; `4503599627370495.5` gave the integer `1b 0f ff ff ff ff ff ff`; `9007199254740991.0` gave `1b 1f ff ff ff ff ff fe`; `2.4703282292062328e-324` gave `14`. All 14,500 agreed with the `serde_json` reading, rejections included. | Observed |
+| <a id="e-tk13"></a>E-TK13 | An independent check. A second encoder, decoder, member-name writer and reader, comparator and prefix range were written from the text of the tuple key section alone, without sight of the probes above, and compared with the package: every vector of Tables 3, 5, 6, 7, 9 and 10 and the 512-byte limit in six shapes; 4,000 random keys of mixed types and zero to six parts; 24 shuffled stores of 200 keys, with 400 pairs of keys in which at least one held an integer beyond 2⁵³; 1,020 scans over 12 stores, each predicted both from the prefix rule and from the byte range; 4,199 member names given to `importJson`; and 260 keys and 6 stores through the package's `base64` entry point. Node.js 22.23.4. Samples were drawn with the same 32-bit generator as the script above (`mulberry32`), seeded with `0x5EED0B01` for the keys, `0x5EED0C02` for the stores, `0x5EED0D03` for the scans, `0x5EED0E04` and `0x5EED0E05` for the member names and `0x5EED0F06` for `base64`. After the draft was corrected, the check was repeated with the seeds `0x2B5EED02`, `0x2C5EED03`, `0x2D5EED04`, `0x2E5EED05`, `0x2F5EED06` and `0x265EED07` in the same order, the last for float text, and with the table vectors parsed from the document: 934 table and limit checks in the nine shapes of [E-TK11](#e-tk11), 5,000 keys, 24 stores with 500 pairs, 1,190 scans over 14 stores, 5,232 member names, 300 keys and 6 stores through `base64`, and the member-name text of 6,714 floats | Sort keys, decoding, member-name text, the total order by both statements of it, prefix and bounded scans, the rejections and the limit agreed with the package in every case: 19,999 of 19,999 checks on the random keys and 2,040 of 2,040 on the scans. The `base64` entry point agreed with the Node.js entry point throughout. The check found four faults in the draft, all since corrected: the conversion of number tokens ([E-TK14](#e-tk14)), which accounted for every other disagreement (24 of the 24 stores after an export and import, and 359 of 4,199 member names); the rejection of `[1.7976931348623158e308]`; a miscounted length; and an ambiguous row of Table 7. It also confirmed points the draft had left open: every whole-number token from 2⁶³ to 2⁶⁴ − 1 was rejected (2,083 values tried); `[-1e400]` was rejected; white space other than the four JSON characters, including U+000B, U+000C, U+00A0, U+2028 and U+FEFF, was rejected; each of the 32 characters below U+0020, unescaped in a string, was rejected; upper-case hexadecimal escapes and well-ordered surrogate pairs were accepted. The second pass agreed with the package on every sort key, decoding, member name, order, scan and float text (24,999 of 24,999 checks on the keys, 2,380 of 2,380 on the scans, 33,546 of 33,546 on float text) and found two further faults, also corrected: tokens at or just below the greatest finite value are rejected in some spellings (`[1.797693134862315700e308]` and `[1.7976931348623156241e308]` rejected; `[1.79769313486231570e308]`, `[17976931348623157e292]` and `[0.17976931348623157e309]` accepted), and of two member names for one key with equal clocks the one kept was the lesser text in each of ten pairs, whatever their order, including through `importJsonStr`. It also found that members of a bundle are ordered by the UTF-8 bytes of their names, that `[1e-06]` and `[1e00]` are accepted, and that a lone surrogate passed unescaped in a member name becomes U+FFFD. In a fresh sample of 14,500 tokens shaped like those of [E-TK14](#e-tk14), 2,975 differed from correct rounding. | Observed |
+| <a id="e-tk14"></a>E-TK14 | The 14,500 number tokens that `tokens.cjs` above prints, each imported alone as `[token]` with `importJson`, and the sort key of the resulting key read back: 8,998 member names the package itself wrote for random floats, 3,979 random decimal tokens of up to 20 digits before and after the point with exponents from −350 to 349, 1,500 whole numbers of 15 to 22 digits spelt plainly or with `.0`, `e0` or `.5`, and 23 chosen cases. Each result compared with correct rounding, and with the reading of the same text by `serde_json` 1.0.157 with default features, where a value it reports as a signed 64-bit integer is that integer, a value it reports only as unsigned is a rejection, and a float is classed by the [number class](data-model.md#number-classes) rule | 11,174 tokens agreed with correct rounding and 3,326 did not: 1,688 one unit in the last place above, 1,619 one below, 11 two above, 6 two below, and 2 rejected (`1.7976931348623158e308` and `17976931348623158e292`). 47 of 175 plain whole-number tokens outside the range −2⁶³ to 2⁶⁴ − 1 were among those misread. `1e-23` gave `21 bb 28 2d b3 40 12 b2 52`, one above the correct `…51`; `4503599627370495.5` gave the integer `1b 0f ff ff ff ff ff ff`; `9007199254740991.0` gave `1b 1f ff ff ff ff ff fe`; `2.4703282292062328e-324` gave `14`. All 14,500 agreed with the `serde_json` reading, rejections included. | Observed |
 
 _Table 9: Evidence for tuple keys._
