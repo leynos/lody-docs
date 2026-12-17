@@ -250,9 +250,12 @@ stores `null`, not a tombstone ([E-J7](evidence.md#e-j7)).
 
 Metadata is written as `m` after `d`. A plain write has no `m`. A write with
 explicit empty metadata is written with `"m":{}`, although the package's
-documentation says empty metadata is left out, so a reader must treat a
-missing `m` and an empty one alike. A delete drops the entry's metadata, but
-the package accepts and keeps `m` on a tombstone it imports
+documentation says empty metadata is left out. A reader must accept both
+forms. The package keeps them apart: a record imported with `"m":{}` is
+exported with `"m":{}`, and one imported with no `m` is exported with none.
+A reader that exports again, and must produce the text the package would,
+has to record which form it read. A delete drops the entry's metadata, but the
+package accepts and keeps `m` on a tombstone it imports
 ([E-J2](evidence.md#e-j2), [E-J22](evidence.md#e-j22)).
 
 #### What `fromVersion` selects
@@ -415,9 +418,22 @@ Applying a bundle merges each record into the replica independently, by the
 rules of the [data model](data-model.md#flock-semantics). A record replaces
 the entry held for its key only if its clock is greater; with an equal clock
 the entry already held stays, whether either is a value or a tombstone
-([E-J14](evidence.md#e-j14)). Applying a bundle twice, or applying bundles in
-a different order, therefore gives the same result, which is what
-[delivery](#delivery) relies on.
+([E-J14](evidence.md#e-j14)). Applying a bundle twice therefore gives the
+same result as applying it once, which is what [delivery](#delivery) relies
+on.
+
+The order in which bundles are applied does not matter either, on one
+condition: no two records for a key carry the same clock and differ in
+content. The data model makes the same assumption when it treats merge as
+commutative. Where two such records exist, the first to arrive stays, so
+replicas that apply them in different orders end up different.
+
+The treatment of `null` can produce such a pair. A replica that turns
+`"d":null` into a tombstone and a replica that keeps the `null` hold different
+entries under one clock, and each keeps its own
+([values, `null`, and tombstones](#values-null-and-tombstones)). A record
+later exported by either replica carries that clock, and is not applied by
+the other.
 
 #### What was not established
 
