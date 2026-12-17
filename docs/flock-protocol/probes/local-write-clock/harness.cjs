@@ -31,9 +31,17 @@ const RANDOM_PEER = /^[0-9a-f]{64}$/;
 const realDateNow = Date.now;
 let wall = T0;
 
-/** Replace `Date.now()` with the controllable wall clock. */
+let wallReads = 0;
+
+/**
+ * Replace `Date.now()` with the controllable wall clock, counting each read so
+ * that a write can show whether it consulted the wall clock at all.
+ */
 function installWallClock() {
-  Date.now = () => wall;
+  Date.now = () => {
+    wallReads += 1;
+    return wall;
+  };
 }
 
 /** Set the value that the replaced `Date.now()` returns. */
@@ -161,6 +169,7 @@ function performWrite(flock, write) {
   step.wall = wall;
   step.before = before;
   let threw = null;
+  const readsBefore = wallReads;
   try {
     const args = write.now === undefined ? [] : [write.now];
     if (write.op === 'delete') {
@@ -171,6 +180,7 @@ function performWrite(flock, write) {
   } catch (error) {
     threw = errorText(error);
   }
+  step.wallReads = wallReads - readsBefore;
   const after = observe(flock, write.key);
   const changed = after.clock !== before.clock;
   step.after = after;

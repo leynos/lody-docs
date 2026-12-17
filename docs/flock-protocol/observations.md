@@ -221,9 +221,10 @@ the counter rising, until real time passes it
 ([E-W7](evidence.md#e-w7)). The daemon's server-synchronized timestamps then
 have no effect on the stored clocks, and two replicas that write concurrently
 in that period are ordered by counter and then by peer id, not by time. A
-replica that has not yet merged the far-future entry still loses to it,
-whatever it writes. The model bounds skew (abstraction A8) and does not
-explore this.
+replica that has not yet merged the far-future entry still loses to it on any
+key where its own entry has the lower clock, which is every write it offers
+at a time below the far-future one. The model bounds skew (abstraction A8)
+and does not explore this.
 
 ## O6. Ownership is a convention
 

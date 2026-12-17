@@ -91,6 +91,9 @@ async function main() {
     const replay = runReplay(Flock, 20_261_217, 4000);
     const writes = results.flatMap((entry) => entry.steps.filter((step) => 'agrees' in step));
     const disagreeing = writes.filter((step) => !step.agrees).length;
+    const wallReads = (steps) => steps.reduce((total, step) => total + step.wallReads, 0);
+    const timed = writes.filter((step) => step.now !== 'omitted');
+    const untimed = writes.filter((step) => step.now === 'omitted');
     const document = {
       probe: 'local-write-clock',
       package: description,
@@ -101,11 +104,16 @@ async function main() {
         'Date.now() is replaced before the package loads; "wall" is the value it returns.',
         '"predicted" comes from predictWrite() in the probe source, not from the package.',
         'maxPhysicalTime is a diagnostic reading of getMaxPhysicalTime().',
+        '"wallReads" counts the calls made to Date.now() while the write ran.',
       ],
       summary: {
         cases: results.length,
         localWrites: writes.length,
         writesDisagreeingWithRule: disagreeing,
+        writesWithExplicitTimestamp: timed.length,
+        wallClockReadsByWritesWithExplicitTimestamp: wallReads(timed),
+        writesWithNoTimestamp: untimed.length,
+        wallClockReadsByWritesWithNoTimestamp: wallReads(untimed),
         replayDisagreements: replay.disagreements.length,
       },
       replay,

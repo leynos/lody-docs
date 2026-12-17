@@ -121,9 +121,11 @@ probe could detect.
 - **The offered time.** This is the explicit timestamp when the caller passes
   one, and `Date.now()` otherwise. _Documented_ ([E-U3](evidence.md#e-u3)),
   _declared_ ([E-W14](evidence.md#e-w14)) and _observed_
-  ([E-W1](evidence.md#e-w1)). When a timestamp is passed, the wall clock is
-  not consulted: the same timestamp gives the same clock with the wall clock a
-  minute ahead and a minute behind. _Observed_ ([E-W2](evidence.md#e-w2)). The
+  ([E-W1](evidence.md#e-w1)). When a timestamp is passed, the wall clock
+  plays no part. None of the 206 recorded writes that passed a timestamp
+  called `Date.now()`, and the same timestamp gave the same clock with the
+  wall clock a minute ahead and a minute behind. _Observed_
+  ([E-W2](evidence.md#e-w2)). The
   fractional part of a timestamp is discarded, a timestamp above
   2^63 − 1 is treated as 2^63 − 1, and a timestamp that is
   not a finite number is refused with a `TypeError` before anything changes.
@@ -200,7 +202,9 @@ In Table 1, `T` is 1,700,000,000,000 ms, `F` is `T` + 315,360,000,000 ms (ten
 365-day years later), and the writer's peer id is `peer-a`. Each row is a
 recorded case, or a set of them, in the
 [probe results](probes/results-local-write-clock.json); the last column names
-them. A `delete` in place of the `put` receives the same clock in every row.
+them. Where a row replaces an existing value, a `delete` of that value
+receives the same clock as the `put`. A `delete` of a key that holds no value
+[stores nothing](#writes-that-change-nothing).
 
 | Situation | Highest clock before | Offered time | Clock received | Cases |
 | --------- | -------------------- | ------------ | -------------- | ----- |
@@ -229,9 +233,10 @@ entries stored at that moment, so consecutive writes at one offered time count
 upwards whether they touch one key or several. Grouping does not change this.
 Inside `txn()`, and between `autoDebounceCommit()` and `commit()`, each entry
 is readable with its final clock as soon as its call returns, and the commit
-only delivers the pending events as one batch. A wall clock that advances in
-the middle of a group starts the counter again at 0 from that write onwards.
-_Observed_ ([E-W4](evidence.md#e-w4)).
+only delivers the pending events as one batch. A write in the middle of a
+group whose offered time is above `highTime` starts the counter again at 0, as
+the rule says; a wall clock that advances but stays at or below `highTime`
+does not. _Observed_ ([E-W4](evidence.md#e-w4), [E-W7](evidence.md#e-w7)).
 
 A `txn()` whose callback throws is the exception. Its writes are removed, the
 highest clock falls back to what the remaining entries give, and the next
@@ -305,8 +310,9 @@ seed's peer id made no difference.
 
 #### Writes that change nothing
 
-Three writes store nothing and leave the highest clock as it was, so the next
-write receives the clock they would have taken:
+Three writes store nothing and leave the highest clock as it was. They take
+no clock: the next write is allocated exactly as if they had not been made.
+They are:
 
 - a `delete` of a key that was never written;
 - a `delete` of a key that already holds a tombstone;
