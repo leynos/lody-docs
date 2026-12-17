@@ -222,9 +222,10 @@ the counter rising, until real time passes it
 have no effect on the stored clocks, and two replicas that write concurrently
 in that period are ordered by counter and then by peer id, not by time. A
 replica that has not yet merged the far-future entry still loses to it on any
-key where its own entry has the lower clock, which is every write it offers
-at a time below the far-future one. The model bounds skew (abstraction A8)
-and does not explore this.
+key where its own entry has the lower clock. That is the usual case for a
+replica whose own highest clock is below the far-future one, since its writes
+offered at ordinary times then stay below it. The model bounds skew
+(abstraction A8) and does not explore this.
 
 ## O6. Ownership is a convention
 
