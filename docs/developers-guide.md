@@ -147,8 +147,12 @@ cannot run from this repository. Only the Python probe builder is linted.
 `docs/flock-protocol/probes/local-write-clock.cjs` records which clock
 `@loro-dev/flock-wasm` 0.5.0 gives a local write, for the
 [local write clock](flock-protocol/data-model.md#local-write-clock) section.
-Its output is `results-local-write-clock.json`, beside it. Biome formats and
-lints the probe.
+Its output is `results-local-write-clock.json`, beside it. The entry point
+runs the cases and prints the results; its modules are in
+`local-write-clock/`: `rule.cjs` states the allocation rule without loading
+the package, `harness.cjs` controls the wall clock and records each write,
+the `cases-*.cjs` files define the cases, and `replay.cjs` runs a seeded
+history. Biome formats and lints them all.
 
 The probe is black-box by design. The package is published under
 `AGPL-3.0-only`, and the documents describe its behaviour for an independent

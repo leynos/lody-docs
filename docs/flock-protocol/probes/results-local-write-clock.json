@@ -230,6 +230,75 @@
       ]
     },
     {
+      "id": "T-FRACTION",
+      "title": "a fractional timestamp",
+      "steps": [
+        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":1700000000000.9,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"1700000000000,1,peer-a","value":"one","getEntry":"1700000000000,1,peer-a"},"outcome":"written","predicted":"1700000000000,1,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":1700000000001.9,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,1,peer-a","value":"one","getEntry":"1700000000000,1,peer-a"},"after":{"state":"value","clock":"1700000000001,0,peer-a","value":"two","getEntry":"1700000000001,0,peer-a"},"outcome":"written","predicted":"1700000000001,0,peer-a","agrees":true,"maxPhysicalTime":1700000000001},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"three","now":1700000000001.1,"wall":1700000000000,"before":{"state":"value","clock":"1700000000001,0,peer-a","value":"two","getEntry":"1700000000001,0,peer-a"},"after":{"state":"value","clock":"1700000000001,1,peer-a","value":"three","getEntry":"1700000000001,1,peer-a"},"outcome":"written","predicted":"1700000000001,1,peer-a","agrees":true,"maxPhysicalTime":1700000000001}
+      ]
+    },
+    {
+      "id": "T-FRESH-ZERO",
+      "title": "timestamp 0 on an empty replica",
+      "steps": [
+        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":0,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"outcome":"written","predicted":"0,1,peer-a","agrees":true,"maxPhysicalTime":0},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":0,"wall":1700000000000,"before":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"after":{"state":"value","clock":"0,2,peer-a","value":"two","getEntry":"0,2,peer-a"},"outcome":"written","predicted":"0,2,peer-a","agrees":true,"maxPhysicalTime":0}
+      ]
+    },
+    {
+      "id": "T-FRESH-NEGATIVE",
+      "title": "a negative timestamp on an empty replica",
+      "steps": [
+        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":-5,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"outcome":"written","predicted":"0,1,peer-a","agrees":true,"maxPhysicalTime":0},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":1,"wall":1700000000000,"before":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"after":{"state":"value","clock":"1,0,peer-a","value":"two","getEntry":"1,0,peer-a"},"outcome":"written","predicted":"1,0,peer-a","agrees":true,"maxPhysicalTime":1}
+      ]
+    },
+    {
+      "id": "T-FRESH-FRACTION",
+      "title": "a timestamp below 1 on an empty replica",
+      "steps": [
+        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":0.9,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"outcome":"written","predicted":"0,1,peer-a","agrees":true,"maxPhysicalTime":0}
+      ]
+    },
+    {
+      "id": "T-NOT-FINITE",
+      "title": "timestamps that are not finite numbers",
+      "steps": [
+        {"event":"put","now":"NaN","threw":"TypeError: now must be a finite number","entry":{"state":"missing","clock":null,"getEntry":null}},
+        {"event":"put","now":"Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"missing","clock":null,"getEntry":null}},
+        {"event":"put","now":"-Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"missing","clock":null,"getEntry":null}}
+      ]
+    },
+    {
+      "id": "T-MAX-SAFE-INTEGER",
+      "title": "timestamp 2^53 - 1, the largest safe integer",
+      "steps": [
+        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":9007199254740991,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"9007199254740991,0,peer-a","value":"one","getEntry":"9007199254740991,0,peer-a"},"outcome":"written","predicted":"9007199254740991,0,peer-a","agrees":true,"maxPhysicalTime":9007199254740991},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":9007199254740991,"wall":1700000000000,"before":{"state":"value","clock":"9007199254740991,0,peer-a","value":"one","getEntry":"9007199254740991,0,peer-a"},"after":{"state":"value","clock":"9007199254740991,1,peer-a","value":"two","getEntry":"9007199254740991,1,peer-a"},"outcome":"written","predicted":"9007199254740991,1,peer-a","agrees":true,"maxPhysicalTime":9007199254740991}
+      ]
+    },
+    {
+      "id": "T-ABOVE-SAFE-INTEGER",
+      "title": "timestamp 2^53, beyond the safe integers",
+      "steps": [
+        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":9007199254740992,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"9007199254740992,0,peer-a","value":"one","getEntry":{"threw":"Error: Serialize failed: Error: 9007199254740992 can't be represented as a JavaScript number"}},"outcome":"written","predicted":"9007199254740992,0,peer-a","agrees":true,"maxPhysicalTime":9007199254740992},
+        {"replica":"peer-a","op":"put","key":["other"],"value":"two","now":"omitted","wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"9007199254740992,1,peer-a","value":"two","getEntry":{"threw":"Error: Serialize failed: Error: 9007199254740992 can't be represented as a JavaScript number"}},"outcome":"written","predicted":"9007199254740992,1,peer-a","agrees":true,"maxPhysicalTime":9007199254740992}
+      ]
+    },
+    {
+      "id": "T-ENORMOUS",
+      "title": "timestamp 1e300",
+      "steps": [
+        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":1e+300,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"9223372036854775807,0,peer-a","value":"one","getEntry":{"threw":"Error: Serialize failed: Error: 9223372036854775807 can't be represented as a JavaScript number"}},"outcome":"written","predicted":"9223372036854775807,0,peer-a","agrees":true,"maxPhysicalTime":9223372036854776000},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":1e+300,"wall":1700000000000,"before":{"state":"value","clock":"9223372036854775807,0,peer-a","value":"one","getEntry":{"threw":"Error: Serialize failed: Error: 9223372036854775807 can't be represented as a JavaScript number"}},"after":{"state":"value","clock":"9223372036854775807,1,peer-a","value":"two","getEntry":{"threw":"Error: Serialize failed: Error: 9223372036854775807 can't be represented as a JavaScript number"}},"outcome":"written","predicted":"9223372036854775807,1,peer-a","agrees":true,"maxPhysicalTime":9223372036854776000}
+      ]
+    },
+    {
       "id": "B-SAME-KEY",
       "title": "three writes to one key within one millisecond",
       "steps": [
@@ -550,6 +619,39 @@
       ]
     },
     {
+      "id": "M-LOWER-PUT",
+      "title": "a lower-timestamp put merges over the old row elsewhere",
+      "steps": [
+        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
+        {"event":"importJson","into":"peer-z","from":"peer-a","maxPhysicalTime":1700000000000},
+        {"replica":"peer-a","op":"put","key":["target"],"value":"new","now":1699999999995,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"1700000000000,1,peer-a","value":"new","getEntry":"1700000000000,1,peer-a"},"outcome":"written","predicted":"1700000000000,1,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
+        {"event":"importJson","into":"peer-z","from":"peer-a","maxPhysicalTime":1700000000000},
+        {"event":"the witness after merging the replacement","replica":"peer-z","key":["target"],"entry":{"state":"value","clock":"1700000000000,1,peer-a","value":"new","getEntry":"1700000000000,1,peer-a"}}
+      ]
+    },
+    {
+      "id": "M-LOWER-DELETE",
+      "title": "a lower-timestamp delete merges over the old row elsewhere",
+      "steps": [
+        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
+        {"event":"importJson","into":"peer-z","from":"peer-a","maxPhysicalTime":1700000000000},
+        {"replica":"peer-a","op":"delete","key":["target"],"now":1699999999995,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"tombstone","clock":"1700000000000,1,peer-a","getEntry":"1700000000000,1,peer-a"},"outcome":"written","predicted":"1700000000000,1,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
+        {"event":"importJson","into":"peer-z","from":"peer-a","maxPhysicalTime":1700000000000},
+        {"event":"the witness after merging the tombstone","replica":"peer-z","key":["target"],"entry":{"state":"tombstone","clock":"1700000000000,1,peer-a","getEntry":"1700000000000,1,peer-a"}}
+      ]
+    },
+    {
+      "id": "M-FAST-CLIENT",
+      "title": "an on-time write over a row from a fast device clock",
+      "steps": [
+        {"replica":"zz-client","op":"put","key":["target"],"value":"client","now":"omitted","wall":2015360000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"2015360000000,0,zz-client","value":"client","getEntry":"2015360000000,0,zz-client"},"outcome":"written","predicted":"2015360000000,0,zz-client","agrees":true,"maxPhysicalTime":2015360000000},
+        {"event":"importJson","into":"aa-daemon","from":"zz-client","maxPhysicalTime":2015360000000},
+        {"replica":"aa-daemon","op":"put","key":["target"],"value":"daemon","now":1700000000000,"wall":1700000000000,"before":{"state":"value","clock":"2015360000000,0,zz-client","value":"client","getEntry":"2015360000000,0,zz-client"},"after":{"state":"value","clock":"2015360000000,1,aa-daemon","value":"daemon","getEntry":"2015360000000,1,aa-daemon"},"outcome":"written","predicted":"2015360000000,1,aa-daemon","agrees":true,"maxPhysicalTime":2015360000000},
+        {"event":"importJson","into":"zz-client","from":"aa-daemon","maxPhysicalTime":2015360000000},
+        {"event":"the client after merging the daemon's write","replica":"zz-client","key":["target"],"entry":{"state":"value","clock":"2015360000000,1,aa-daemon","value":"daemon","getEntry":"2015360000000,1,aa-daemon"}}
+      ]
+    },
+    {
       "id": "O-COUNTER-2^31-1-REMOTE",
       "title": "highest counter seeded at 2^31 - 1 by peer-r",
       "steps": [
@@ -711,108 +813,6 @@
         {"event":"importJson","clockText":"9223372036854775808,0,peer-r","threw":"Error: invalid clock string","entry":{"state":"missing","clock":null,"getEntry":null}},
         {"event":"importJson","clockText":"-1,0,peer-r","threw":"Error: invalid clock string","entry":{"state":"missing","clock":null,"getEntry":null}},
         {"event":"importJson","clockText":"1700000000000.5,0,peer-r","threw":"Error: invalid clock string","entry":{"state":"missing","clock":null,"getEntry":null}}
-      ]
-    },
-    {
-      "id": "T-FRACTION",
-      "title": "a fractional timestamp",
-      "steps": [
-        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":1700000000000.9,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"1700000000000,1,peer-a","value":"one","getEntry":"1700000000000,1,peer-a"},"outcome":"written","predicted":"1700000000000,1,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":1700000000001.9,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,1,peer-a","value":"one","getEntry":"1700000000000,1,peer-a"},"after":{"state":"value","clock":"1700000000001,0,peer-a","value":"two","getEntry":"1700000000001,0,peer-a"},"outcome":"written","predicted":"1700000000001,0,peer-a","agrees":true,"maxPhysicalTime":1700000000001},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"three","now":1700000000001.1,"wall":1700000000000,"before":{"state":"value","clock":"1700000000001,0,peer-a","value":"two","getEntry":"1700000000001,0,peer-a"},"after":{"state":"value","clock":"1700000000001,1,peer-a","value":"three","getEntry":"1700000000001,1,peer-a"},"outcome":"written","predicted":"1700000000001,1,peer-a","agrees":true,"maxPhysicalTime":1700000000001}
-      ]
-    },
-    {
-      "id": "T-FRESH-ZERO",
-      "title": "timestamp 0 on an empty replica",
-      "steps": [
-        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":0,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"outcome":"written","predicted":"0,1,peer-a","agrees":true,"maxPhysicalTime":0},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":0,"wall":1700000000000,"before":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"after":{"state":"value","clock":"0,2,peer-a","value":"two","getEntry":"0,2,peer-a"},"outcome":"written","predicted":"0,2,peer-a","agrees":true,"maxPhysicalTime":0}
-      ]
-    },
-    {
-      "id": "T-FRESH-NEGATIVE",
-      "title": "a negative timestamp on an empty replica",
-      "steps": [
-        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":-5,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"outcome":"written","predicted":"0,1,peer-a","agrees":true,"maxPhysicalTime":0},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":1,"wall":1700000000000,"before":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"after":{"state":"value","clock":"1,0,peer-a","value":"two","getEntry":"1,0,peer-a"},"outcome":"written","predicted":"1,0,peer-a","agrees":true,"maxPhysicalTime":1}
-      ]
-    },
-    {
-      "id": "T-FRESH-FRACTION",
-      "title": "a timestamp below 1 on an empty replica",
-      "steps": [
-        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":0.9,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"0,1,peer-a","value":"one","getEntry":"0,1,peer-a"},"outcome":"written","predicted":"0,1,peer-a","agrees":true,"maxPhysicalTime":0}
-      ]
-    },
-    {
-      "id": "T-NOT-FINITE",
-      "title": "timestamps that are not finite numbers",
-      "steps": [
-        {"event":"put","now":"NaN","threw":"TypeError: now must be a finite number","entry":{"state":"missing","clock":null,"getEntry":null}},
-        {"event":"put","now":"Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"missing","clock":null,"getEntry":null}},
-        {"event":"put","now":"-Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"missing","clock":null,"getEntry":null}}
-      ]
-    },
-    {
-      "id": "T-MAX-SAFE-INTEGER",
-      "title": "timestamp 2^53 - 1, the largest safe integer",
-      "steps": [
-        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":9007199254740991,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"9007199254740991,0,peer-a","value":"one","getEntry":"9007199254740991,0,peer-a"},"outcome":"written","predicted":"9007199254740991,0,peer-a","agrees":true,"maxPhysicalTime":9007199254740991},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":9007199254740991,"wall":1700000000000,"before":{"state":"value","clock":"9007199254740991,0,peer-a","value":"one","getEntry":"9007199254740991,0,peer-a"},"after":{"state":"value","clock":"9007199254740991,1,peer-a","value":"two","getEntry":"9007199254740991,1,peer-a"},"outcome":"written","predicted":"9007199254740991,1,peer-a","agrees":true,"maxPhysicalTime":9007199254740991}
-      ]
-    },
-    {
-      "id": "T-ABOVE-SAFE-INTEGER",
-      "title": "timestamp 2^53, beyond the safe integers",
-      "steps": [
-        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":9007199254740992,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"9007199254740992,0,peer-a","value":"one","getEntry":{"threw":"Error: Serialize failed: Error: 9007199254740992 can't be represented as a JavaScript number"}},"outcome":"written","predicted":"9007199254740992,0,peer-a","agrees":true,"maxPhysicalTime":9007199254740992},
-        {"replica":"peer-a","op":"put","key":["other"],"value":"two","now":"omitted","wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"9007199254740992,1,peer-a","value":"two","getEntry":{"threw":"Error: Serialize failed: Error: 9007199254740992 can't be represented as a JavaScript number"}},"outcome":"written","predicted":"9007199254740992,1,peer-a","agrees":true,"maxPhysicalTime":9007199254740992}
-      ]
-    },
-    {
-      "id": "T-ENORMOUS",
-      "title": "timestamp 1e300",
-      "steps": [
-        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"one","now":1e+300,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"9223372036854775807,0,peer-a","value":"one","getEntry":{"threw":"Error: Serialize failed: Error: 9223372036854775807 can't be represented as a JavaScript number"}},"outcome":"written","predicted":"9223372036854775807,0,peer-a","agrees":true,"maxPhysicalTime":9223372036854776000},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"two","now":1e+300,"wall":1700000000000,"before":{"state":"value","clock":"9223372036854775807,0,peer-a","value":"one","getEntry":{"threw":"Error: Serialize failed: Error: 9223372036854775807 can't be represented as a JavaScript number"}},"after":{"state":"value","clock":"9223372036854775807,1,peer-a","value":"two","getEntry":{"threw":"Error: Serialize failed: Error: 9223372036854775807 can't be represented as a JavaScript number"}},"outcome":"written","predicted":"9223372036854775807,1,peer-a","agrees":true,"maxPhysicalTime":9223372036854776000}
-      ]
-    },
-    {
-      "id": "M-LOWER-PUT",
-      "title": "a lower-timestamp put merges over the old row elsewhere",
-      "steps": [
-        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
-        {"event":"importJson","into":"peer-z","from":"peer-a","maxPhysicalTime":1700000000000},
-        {"replica":"peer-a","op":"put","key":["target"],"value":"new","now":1699999999995,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"value","clock":"1700000000000,1,peer-a","value":"new","getEntry":"1700000000000,1,peer-a"},"outcome":"written","predicted":"1700000000000,1,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
-        {"event":"importJson","into":"peer-z","from":"peer-a","maxPhysicalTime":1700000000000},
-        {"event":"the witness after merging the replacement","replica":"peer-z","key":["target"],"entry":{"state":"value","clock":"1700000000000,1,peer-a","value":"new","getEntry":"1700000000000,1,peer-a"}}
-      ]
-    },
-    {
-      "id": "M-LOWER-DELETE",
-      "title": "a lower-timestamp delete merges over the old row elsewhere",
-      "steps": [
-        {"replica":"peer-a","op":"put","key":["target"],"value":"old","now":1700000000000,"wall":1700000000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"outcome":"written","predicted":"1700000000000,0,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
-        {"event":"importJson","into":"peer-z","from":"peer-a","maxPhysicalTime":1700000000000},
-        {"replica":"peer-a","op":"delete","key":["target"],"now":1699999999995,"wall":1700000000000,"before":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"after":{"state":"tombstone","clock":"1700000000000,1,peer-a","getEntry":"1700000000000,1,peer-a"},"outcome":"written","predicted":"1700000000000,1,peer-a","agrees":true,"maxPhysicalTime":1700000000000},
-        {"event":"importJson","into":"peer-z","from":"peer-a","maxPhysicalTime":1700000000000},
-        {"event":"the witness after merging the tombstone","replica":"peer-z","key":["target"],"entry":{"state":"tombstone","clock":"1700000000000,1,peer-a","getEntry":"1700000000000,1,peer-a"}}
-      ]
-    },
-    {
-      "id": "M-FAST-CLIENT",
-      "title": "an on-time write over a row from a fast device clock",
-      "steps": [
-        {"replica":"zz-client","op":"put","key":["target"],"value":"client","now":"omitted","wall":2015360000000,"before":{"state":"missing","clock":null,"getEntry":null},"after":{"state":"value","clock":"2015360000000,0,zz-client","value":"client","getEntry":"2015360000000,0,zz-client"},"outcome":"written","predicted":"2015360000000,0,zz-client","agrees":true,"maxPhysicalTime":2015360000000},
-        {"event":"importJson","into":"aa-daemon","from":"zz-client","maxPhysicalTime":2015360000000},
-        {"replica":"aa-daemon","op":"put","key":["target"],"value":"daemon","now":1700000000000,"wall":1700000000000,"before":{"state":"value","clock":"2015360000000,0,zz-client","value":"client","getEntry":"2015360000000,0,zz-client"},"after":{"state":"value","clock":"2015360000000,1,aa-daemon","value":"daemon","getEntry":"2015360000000,1,aa-daemon"},"outcome":"written","predicted":"2015360000000,1,aa-daemon","agrees":true,"maxPhysicalTime":2015360000000},
-        {"event":"importJson","into":"zz-client","from":"aa-daemon","maxPhysicalTime":2015360000000},
-        {"event":"the client after merging the daemon's write","replica":"zz-client","key":["target"],"entry":{"state":"value","clock":"2015360000000,1,aa-daemon","value":"daemon","getEntry":"2015360000000,1,aa-daemon"}}
       ]
     }
   ]

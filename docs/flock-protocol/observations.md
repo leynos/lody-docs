@@ -185,12 +185,14 @@ Sources: [E-S15](evidence.md#e-s15), [E-K14](evidence.md#e-k14),
 [E-D12](evidence.md#e-d12), [E-U3](evidence.md#e-u3).
 
 The time a write offers is not always the `physicalTime` its entry is stored
-with. Flock gives a local write the greater of the offered time and the highest
-`physicalTime` among the entries the replica already stores, on any key, and
-breaks a tie with the next counter
+with. When a local write stores a new value or tombstone, Flock gives it the
+greater of the offered time and the highest `physicalTime` among the entries
+the replica already stores, on any key, and breaks a tie with the next counter.
+A write that would change nothing stores no entry and takes no clock
 ([data model](data-model.md#local-write-clock), [E-W2](evidence.md#e-w2),
-[E-W3](evidence.md#e-w3)). An offered time therefore decides the stored time
-only when it is ahead of everything the replica holds.
+[E-W3](evidence.md#e-w3), [E-W6](evidence.md#e-w6)). An offered time
+therefore decides the stored time only when it is ahead of everything the
+replica holds.
 
 Flock compares `physicalTime` first ([E-U1](evidence.md#e-u1)), so a device
 whose clock is ahead wins conflicts over genuinely later writes from replicas
@@ -274,13 +276,16 @@ stream_, which is enforced by the Streams gateway and is outside this study.
 1. _Answered for `@loro-dev/flock-wasm` 0.5.0._ Does Flock guarantee
    assumption A1 when a caller passes an explicit timestamp lower than the
    stored entry's `physicalTime`? The daemon passes explicit timestamps on
-   most writes. In every observed case it does. Such a write keeps the highest
-   `physicalTime` among the entries the replica stores and takes the next
-   `logicalCounter`, so its clock is greater than the entry it supersedes and
-   than every other entry on the replica; a second replica holding the old
-   row adopts it ([E-W2](evidence.md#e-w2), [E-W12](evidence.md#e-w12)). The
-   one exception is a refusal, not a lower clock: when the counter at that
-   `physicalTime` has reached 2^63 − 1, the write throws and stores nothing
+   most writes. In every observed case it does. Such a write, when it stores
+   a new value or tombstone, keeps the highest `physicalTime` among the
+   entries the replica stores and takes the next `logicalCounter`, so its
+   clock is greater than the entry it supersedes and than every other entry
+   on the replica; a second replica holding the old row adopts it
+   ([E-W2](evidence.md#e-w2), [E-W12](evidence.md#e-w12)). A write that would
+   change nothing, such as a `put` of the value already stored, supersedes
+   no entry and takes no clock ([E-W6](evidence.md#e-w6)). The one exception
+   is a refusal, not a lower clock: when the counter at that `physicalTime`
+   has reached 2^63 − 1, the write throws and stores nothing
    ([E-W9](evidence.md#e-w9)). The
    [data model](data-model.md#local-write-clock) gives the full rule. This is
    observed behaviour of one release, not a guarantee stated by the package.

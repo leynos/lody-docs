@@ -287,9 +287,11 @@ range above that key's clock. The measured rule agrees with A1 but is not the
 same rule. A measured clock exceeds every entry on the replica, not only the
 one it supersedes, so it can rise by more than the models' bounded step, and
 writes to different keys on one replica are not independent as they are in the
-models. Two measured behaviours lie outside the models altogether. A write is
-refused when the counter at one `physicalTime` has reached 2^63 − 1
-([E-W9](evidence.md#e-w9)), which no feasible run reaches. And a replica that
+models. Two measured behaviours lie outside the models altogether. A write
+offered at or below the replica's highest `physicalTime` is refused when the
+counter at that time has reached 2^63 − 1 ([E-W9](evidence.md#e-w9)); a write
+offered above it still succeeds. No feasible sequence of local writes reaches
+that counter, but an imported entry can carry it. And a replica that
 has merged an entry far in the future stores its later writes at that
 `physicalTime` ([E-W7](evidence.md#e-w7)), which is skew beyond the bound of
 A8. No model was changed or re-run for these observations.

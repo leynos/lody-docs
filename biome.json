@@ -7,7 +7,7 @@
       "*.json",
       "docs/cloud-api/http.json",
       "docs/cloud-api/supplemental.json",
-      "docs/flock-protocol/probes/*.cjs",
+      "docs/flock-protocol/probes/**/*.cjs",
       "!package-lock.json"
     ]
   },
