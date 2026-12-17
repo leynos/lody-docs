@@ -9,7 +9,15 @@ or tombstone marker, optional metadata, and a clock, and can reject a file
 that is damaged or that it does not understand.
 
 The page describes the bytes only. It says nothing about how a snapshot
-reaches a reader, and it does not depend on any particular reader.
+reaches a reader, and it does not depend on any particular reader. The file
+begins at the byte `46` of its magic and ends with its last table: any
+framing, compression, or encryption that a stream transport applies to that
+payload lies outside it and was not examined. The only compression that
+belongs to the snapshot is the [per-column kind](#compression) described
+below. The updates a stream retains after a snapshot are not part of the
+file either; they are
+[JSON update bundles](replication.md#json-update-bundles), each beginning
+with the byte `7b`.
 
 ## How the findings were established
 
@@ -34,19 +42,24 @@ inputs and outputs.
 _Table 1: The basis tags attached to each finding._
 
 Four checks support the layout as a whole. A reader written only from these
-observations, sharing no code with the package, decoded 1,500 randomly
-generated documents holding 423,231 entries and agreed with the package's own
-JSON export on every key, metadata map, and clock, and on every value once
-numbers were compared to 14 significant digits; the package's own reading of
-a number can differ from the stored text in the last place
-([E-F24](evidence.md#e-f24), [E-F25](evidence.md#e-f25)). Files assembled by
-hand from the rules below were accepted by the package's strictest loader
-([E-F19](evidence.md#e-f19)). The same document always produced the same
-bytes ([E-F18](evidence.md#e-f18)). Finally, a second reader was written from
-a draft of this page alone, with no access to the package, the probes, or the
-first reader; it decoded 71 files the package wrote and three assembled by
-hand, and rejected 26 malformed ones with the expected verdict
-([E-F28](evidence.md#e-f28)).
+observations, sharing no code with the package, decoded 1,500 generated
+documents holding 803,315 entries and agreed with the package's own JSON
+export on every key, metadata map, and clock, and on every value; where a
+number differed, it differed only in its last place, which is how the
+package's own reading of a number can differ from the stored text
+([E-F24](evidence.md#e-f24), [E-F25](evidence.md#e-f25)). The
+[generator](#reproducing-the-probes) of those documents is given below, so
+the run can be repeated. Files assembled by hand from the rules below were
+accepted by every loader the package has ([E-F19](evidence.md#e-f19)). The
+same document always produced the same bytes ([E-F18](evidence.md#e-f18)).
+Finally, readers were written from this page alone, with no access to the
+package, the probes, or the first reader. One, written from a draft, decoded
+71 files the package wrote and three assembled by hand, and rejected 26
+malformed ones with the expected verdict ([E-F28](evidence.md#e-f28)).
+Another, written from the page as it stood later, decoded all 1,500
+generated documents and gave the recommended verdict for each of 95
+hand-made files; the points its author found unclear were then probed and
+the page amended ([E-F30](evidence.md#e-f30)).
 
 ## Notation
 
@@ -71,7 +84,11 @@ Observed: the fixed-width fields ([E-F5](evidence.md#e-f5),
 signed and unsigned variable-length forms ([E-F15](evidence.md#e-f15)). The
 package rejects a `uvar` or an `svar` that is longer than necessary, and a
 bitmap with a padding bit set ([E-F21](evidence.md#e-f21),
-[E-F27](evidence.md#e-f27)). Every value observed fits in 64 bits.
+[E-F27](evidence.md#e-f27)). Every value observed fits in 64 bits. A file
+with a longer `uvar` or `svar` was not tried; a reader should treat one as
+corrupt, and likewise a list whose differences carry a value below zero
+where the list holds counters or row numbers, or outside the signed 64-bit
+range where it holds times.
 
 Two list encodings recur:
 
@@ -127,7 +144,9 @@ Observed ([E-F4](evidence.md#e-f4), [E-F5](evidence.md#e-f5),
 - **Table count.** Every file the package wrote held no table (an empty
   document) or exactly one, including a document of 200,000 entries. The
   package's loaders accept a hand-made file of several tables whose keys do
-  not overlap, and return the union of their entries. Observed
+  not overlap, and return the union of their entries. Where two tables hold
+  one key, its strict loaders reject the file and its other loaders keep the
+  entry of the earlier table, whatever the clocks. Observed
   ([E-F19](evidence.md#e-f19)). When, if ever, the package writes more than
   one table is not established.
 
@@ -409,7 +428,8 @@ significant bit comes first. A width of zero means every value is zero and no
 bytes follow. Observed ([E-F9](evidence.md#e-f9),
 [E-F15](evidence.md#e-f15)). The package rejects the tag `0x02`
 ([E-F21](evidence.md#e-f21)), a width of 65, and a set bit beyond the last
-value in the final byte ([E-F27](evidence.md#e-f27)).
+value in the final byte ([E-F27](evidence.md#e-f27)). A reader should treat
+a width above 64 as corrupt.
 
 ### Compression
 
@@ -451,14 +471,18 @@ _Table 4: Key part tags._
 Observed ([E-F12](evidence.md#e-f12)), with these details:
 
 - An integer uses the fewest bytes that hold its magnitude, from one to eight.
-  The package rejects an integer part with a redundant leading byte
-  ([E-F27](evidence.md#e-f27)).
+  The package rejects an integer part with a redundant leading byte, of
+  either sign ([E-F27](evidence.md#e-f27)).
+- The tags can express integers beyond the signed 64-bit range, up to
+  2^64 - 1 under `0x1c`. The package writes none, and a file holding one
+  cannot be read back ([E-F27](evidence.md#e-f27)); a reader should treat
+  such a part as corrupt.
 - A number that is a whole value from −2^63 up to, but not including, 2^63
   is written as an integer, including `3.0`, negative zero and −2^63 itself.
   Any other number is written as a floating-point part; 2^63 itself is. The
-  package's loader nonetheless accepts a floating-point part that holds a
-  whole value
-  ([E-F27](evidence.md#e-f27)).
+  package's loaders nonetheless accept a floating-point part that holds a
+  whole value, and its recover loaders then report that key with an integer
+  part ([E-F27](evidence.md#e-f27)).
 - The package writes only string, number, and boolean parts. Its `put`
   refuses `null`, arrays, and objects as key parts, and its strict loader
   rejects the tags `0x00` and `0x05`. No encoding for those types is
@@ -492,14 +516,18 @@ identifier, matching the declared entry clock type
 - _Physical time_ is a signed 64-bit integer. The package's write interface
   produced only values from 0 to 2^63 - 1: it drops the fraction of a
   fractional timestamp and replaces a negative one with zero. Its loaders
-  accept a negative physical time in a file. Observed
+  disagree about a negative physical time in a file: `fromFile`,
+  `strictFromFile`, `importFile` and `recoverImportFile` load it, and
+  `strictImportFile` and `recoverFromFile` reject it. Observed
   ([E-F16](evidence.md#e-f16), [E-F26](evidence.md#e-f26)).
 - _Logical counter_ is an unsigned integer from 0 to 2^63 - 1; the package
   rejects 2^63. Observed ([E-F26](evidence.md#e-f26)).
 - _Peer identifier_ is text. The package's write interface requires fewer
   than 128 bytes ([E-F3](evidence.md#e-f3)), and accepts the empty string. Its
-  loaders accept a longer identifier in a file. Observed
-  ([E-F26](evidence.md#e-f26)).
+  loaders divide over an identifier of 128 bytes in a file exactly as they
+  do over a negative physical time. Observed ([E-F26](evidence.md#e-f26)).
+  Since the package writes neither, a reader loses nothing by rejecting both
+  as corrupt, and this page leaves that choice to the reader.
 
 ## Peers and version metadata
 
@@ -515,10 +543,19 @@ Three consequences follow. Observed ([E-F17](evidence.md#e-f17)).
   The peers section holds only the physical-time half of that maximum.
 - **The information that distinguishes `inclusiveVersion()` is not in the
   file.** In the package, that vector also counts clocks a peer issued for
-  entries since overwritten ([E-F2](evidence.md#e-f2)). After a document is
-  exported and reloaded, by any of the package's loaders, the vector that
-  `inclusiveVersion()` returns equals the one `version()` returns, and the
-  overwritten peers and clocks are gone from it.
+  entries since overwritten ([E-F2](evidence.md#e-f2)). After one test
+  document was exported and loaded into a new document, by each of the six
+  loaders the declarations list, the vector that `inclusiveVersion()`
+  returned equalled the one `version()` returned, and the overwritten peer
+  was gone from it.
+
+Loading into a document that already holds entries merges the file's entries
+with them by clock, and the file again contributes only what it carries.
+After such an import the visible vector covered the entries that won. The
+inclusive vector kept the importing document's own overwritten peers, and
+gained the clock of a file entry that lost to a newer local one; it did not
+gain the peer that had been overwritten in the exporting document before the
+export. Observed ([E-F29](evidence.md#e-f29)).
 
 A reader that bootstraps from a snapshot therefore knows the visible state
 exactly, and cannot learn from the snapshot alone how far any peer's clock
@@ -721,9 +758,10 @@ failure.
     between the rows of different tables; a reader that needs one sorts by
     key bytes.
 
-The package's strict loader makes further checks, listed in Table 12. A
-reader that makes them too will reject every file the strict loader rejects
-for these reasons. Observed ([E-F21](evidence.md#e-f21)).
+The package's two strict loaders, `strictFromFile` and `strictImportFile`,
+make further checks, listed in Table 12. A reader that makes them too will
+reject every file that both reject for these reasons. Observed
+([E-F21](evidence.md#e-f21), [E-F27](evidence.md#e-f27)).
 
 | Check | Where |
 | ----- | ----- |
@@ -731,6 +769,8 @@ for these reasons. Observed ([E-F21](evidence.md#e-f21)).
 | Unused bits are zero | Every bitmap and bit-packed integer column |
 | Strings are valid UTF-8, and no run repeats zero times | String columns |
 | Integer key parts use the fewest bytes | Key parts |
+| Each column, each run of physical times, and each reference list fills its stated length exactly | Records, clocks and clock references sections |
+| Clock groups appear in ascending peer index | Clocks section |
 | A compressed column decompresses to exactly its stated length | String and optional bytes columns |
 | The row counts of the records, clock references and clocks sections are equal, and not zero | Table |
 | Groups cover exactly the stated number of rows | Records section |
@@ -744,39 +784,55 @@ for these reasons. Observed ([E-F21](evidence.md#e-f21)).
 | Each reference group's first row equals the rows before it | Clock references section |
 | Logical counters are below 2^63 | Clocks section |
 | The clock named for a row names that row in return | Both reference directions |
-| No key appears in two tables; both hand-made files that broke this were rejected | File |
+| No key, compared as key bytes, appears in two tables; both hand-made files that broke this were rejected | File |
 
 _Table 12: Further checks the package's strict loader makes._
 
-The strict loader does not check that a value is valid UTF-8 or valid JSON,
+`strictFromFile` does not check that a value is valid UTF-8 or valid JSON,
 or that metadata is a JSON object; such an entry surfaces only when it is
-read ([E-F21](evidence.md#e-f21), [E-F27](evidence.md#e-f27)). A reader
-should check all three as it decodes.
+read. `strictImportFile` rejects all three
+([E-F21](evidence.md#e-f21), [E-F27](evidence.md#e-f27)). No loader, strict
+or not, throws for an integer key part outside the signed 64-bit range, such
+as 2^63 or 2^64 - 1 under the tag `0x1c`: each opens the file, and reading
+then yields an empty result ([E-F27](evidence.md#e-f27)). A reader should
+make all four checks as it decodes, and treat a failure as corrupt.
 
 ## Rejecting a file
 
 ### What the package does
 
-The package offers several loaders, and they differ sharply in what they
-verify. Observed ([E-F20](evidence.md#e-f20), [E-F21](evidence.md#e-f21)),
-and consistent with the documented contrast between a lazy and a strict open
-([E-F3](evidence.md#e-f3)).
+The package offers six loaders, and they differ sharply in what they
+verify. Observed ([E-F20](evidence.md#e-f20), [E-F21](evidence.md#e-f21),
+[E-F26](evidence.md#e-f26), [E-F27](evidence.md#e-f27)), and consistent with
+the documented contrast between a lazy and a strict open
+([E-F3](evidence.md#e-f3)). The file names in Table 13 are rows of the
+[hand-made files](evidence.md#hand-made-snapshot-files) table, which gives
+each file's bytes and the response of every loader to it.
 
-| Input | `strictFromFile`, `strictImportFile` | `fromFile` | `importFile` |
-| ----- | ------------------------------------ | ---------- | ------------ |
-| Fewer than 4 bytes, or a magic that is neither `FLK2` nor a readable legacy file | Throws | Throws | Throws |
-| `FLK2`, then truncated or with a wrong directory checksum | Throws | Throws | Returns normally with an empty document and a console warning |
-| Wrong table checksum, or a changed byte inside a table | Throws | Opens; reading yields an empty result and a console warning | Returns normally with an empty document and a console warning |
-| Valid checksums, but a broken structure from Table 12 | Throws | Usually opens; reading yields an empty result and a console warning | Not tested |
-| Unused bytes after the last table, or before a table | Accepts | Accepts | Accepts |
+| Input | `strictFromFile` | `strictImportFile` | `fromFile` | `importFile` | `recoverFromFile`, `recoverImportFile` |
+| ----- | ---------------- | ------------------ | ---------- | ------------ | -------------------------------------- |
+| Fewer than 4 bytes, or a magic other than `FLK2` ([L1](evidence.md#h-l1) to L7) | Throws | Throws | Throws | Throws | Throw |
+| `FLK2`, then truncated or with a wrong directory checksum ([L8](evidence.md#h-l8) to L14) | Throws | Throws | Throws | Returns an empty document, with a console warning | Return an empty document and report one skipped item |
+| Wrong table checksum, or a changed byte inside a table ([L15](evidence.md#h-l15), L16) | Throws | Throws | Opens; reading yields an empty result and a console warning | As above | As above |
+| Valid checksums, but a broken structure from Table 12 ([S1](evidence.md#h-s1) to S25, S29, S30, [G6](evidence.md#h-g6) to G14, G17 to G20) | Throws | Throws | Opens; reading yields an empty result and a console warning | As above | As above |
+| Valid checksums, but peers out of order, a peer's time below its clock, a counter of 2^63, a damaged peers or clocks section, clock groups out of peer order, or a descriptor fault ([S26](evidence.md#h-s26), S27, S31, [G1](evidence.md#h-g1) to G3, G21, [T5](evidence.md#h-t5) to T8) | Throws | Throws | Throws | Throws | Throw |
+| Two entries with one clock ([S28](evidence.md#h-s28)) | Throws | Throws | Loads both | Loads both | Load both, and move one counter on |
+| One key in two tables ([P2](evidence.md#h-p2), P3) | Throws | Throws | Loads the earlier table's entry | As `fromFile` | As `fromFile` |
+| A value that is not UTF-8 or not JSON, or metadata that is not an object ([S32](evidence.md#h-s32), S33, [G15](evidence.md#h-g15)) | Opens; reading yields an empty result and a console warning | Throws | As `strictFromFile` | Returns an empty document, with a console warning | Return an empty document and report one skipped item |
+| An integer key part outside the signed 64-bit range ([G22](evidence.md#h-g22), G23) | Opens; reading yields an empty result and a console warning | Returns an empty document, with a console warning | As `strictFromFile` | As `strictImportFile` | Return an empty document and report one skipped item |
+| A negative physical time, or a peer identifier of 128 bytes ([V13](evidence.md#h-v13), V14, V16) | Accepts | Throws | Accepts | Accepts | `recoverFromFile` throws; `recoverImportFile` accepts |
+| Unused bytes after the last table, or before a table ([T1](evidence.md#h-t1), T2) | Accepts | Accepts | Accepts | Accepts | Accept |
 
 _Table 13: How the package's loaders respond to damaged input._
 
 Two points matter to anyone comparing a reader with the package:
 
-- `importFile` and `fromFile` can turn a damaged snapshot into an empty or
-  partial document without throwing. Only the strict loaders are a sound
-  reference for what must be rejected.
+- `importFile`, `fromFile` and the recover loaders can turn a damaged
+  snapshot into an empty or partial document without throwing. Only the
+  strict loaders are a sound reference for what must be rejected, and of the
+  two `strictImportFile` is the stricter: it rejected every file that any
+  other loader rejected. Even it lets an out-of-range integer key part
+  through.
 - The package does not separate "unsupported" from "corrupt". It reports an
   unrecognized codec name or tag in the same way as a damaged byte, and it
   hands any file that does not start with `FLK2` to its legacy parser, which
@@ -794,6 +850,12 @@ verified bytes is therefore more likely the work of a writer this page does
 not cover than of damage, and anything else more likely damage. The verdicts
 in Table 14 name the likelier reading, not a proven one.
 
+The rows of Table 14 apply in order, and the first that matches gives the
+verdict. A reader should verify the directory and every table's bounds and
+checksum before it interprets any table, so that the verdict does not depend
+on which table holds the fault. "Unknown member" covers a member at any depth
+of the descriptor.
+
 | Condition | Verdict |
 | --------- | ------- |
 | The file starts with `FLOK` | Unsupported: the legacy format (see [format versions](#format-versions)) |
@@ -803,6 +865,7 @@ in Table 14 name the likelier reading, not a proven one.
 | Checksums verify, and the descriptor has an unknown member or codec name | Unsupported |
 | Checksums verify, and a column has an unknown tag, first byte, or mode, a key part has an unknown tag, or `flags` has an unknown bit | Unsupported |
 | Checksums verify, and the descriptor lacks a member this page requires | Corrupt |
+| Checksums verify, and a column uses a form this page defines in a place that does not allow it, as a key length column in the differences form does | Corrupt |
 | Checksums verify, and any other check fails | Corrupt |
 
 _Table 14: A recommended classification of rejected files._
@@ -837,13 +900,14 @@ older than 0.4.4 may be in that format.
 
 | Quantity | Range | Basis |
 | -------- | ----- | ----- |
-| File and table size | Below 4 GiB, since offsets and lengths are `u32le` | Observed ([E-F5](evidence.md#e-f5)) |
+| Directory length, table offset, table length | Each below 2^32: a `u32le` field | Observed ([E-F5](evidence.md#e-f5)) |
+| Whole file | No bound established. A table's offset and length are separate fields, so the fields alone do not keep their sum below 2^32, and no file of that size was written or loaded | Not established |
 | Table count | A `uvar`; 130 tables were accepted | Observed ([E-F19](evidence.md#e-f19)) |
 | Rows per record group or reference group | 1 to 1,024 as written | Observed ([E-F14](evidence.md#e-f14)) |
 | Clocks per clock group | 1 to 4,096 as written | Observed ([E-F14](evidence.md#e-f14)) |
-| Physical time | Signed 64-bit; 0 to 2^63 - 1 as written | Observed ([E-F26](evidence.md#e-f26)) |
+| Physical time | Signed 64-bit; 0 to 2^63 - 1 as written; a negative value loads in four loaders of six | Observed ([E-F16](evidence.md#e-f16), [E-F26](evidence.md#e-f26)) |
 | Logical counter | 0 to 2^63 - 1 | Observed ([E-F26](evidence.md#e-f26)) |
-| Peer identifier | Fewer than 128 bytes as written | Documented ([E-F3](evidence.md#e-f3)); observed ([E-F26](evidence.md#e-f26)) |
+| Peer identifier | Fewer than 128 bytes as written; 128 bytes load in four loaders of six | Documented ([E-F3](evidence.md#e-f3)); observed ([E-F26](evidence.md#e-f26)) |
 | Key parts | 0 to at least 9 | Observed ([E-F9](evidence.md#e-f9)) |
 
 _Table 16: Limits and ranges._
@@ -864,6 +928,12 @@ file.
 - Whether the group size limits are fixed, and whether larger groups or
   groups of no rows load.
 - Whether tables, sections, or columns may overlap one another.
+- Whether a file of 4 GiB or more can be written or loaded.
+- How the package treats a descriptor that repeats a member name, one that
+  names more key columns than any key uses, or bytes that follow a Zstandard
+  frame inside a column's stated length.
+- Why `strictImportFile` and `recoverFromFile` reject a negative physical
+  time and a 128-byte peer identifier that the other loaders accept.
 - The Zstandard parameters the package uses, beyond the fact that its frames
   decode with a stock decoder and no dictionary.
 - Any encoding for `null`, array, or object key parts.
@@ -919,14 +989,86 @@ g.importJson({
 
 Probes of malformed input assembled files by hand from the layouts on this
 page, changed one field, recomputed both checksums, and passed the bytes to
-`Flock.strictFromFile` and the other loaders. The probe scripts, the random
-seeds, the two independent readers and the hand-made and malformed files are
-not part of this repository, so the harness above reproduces the annotated
-example and nothing more. Where a row of the evidence index gives its
-operations in full, as most rows that probe the package's own exports do,
-that probe can be repeated by hand and its bytes or errors compared. A row
-that only summarizes its inputs can be repeated in kind, not input for
-input. A probe that used a hand-made file can be repeated only by assembling
-such a file anew from the layouts on this page, and the randomized runs
-([E-F24](evidence.md#e-f24), [E-F28](evidence.md#e-f28)) cannot be repeated
-input for input.
+every loader. The
+[hand-made files](evidence.md#hand-made-snapshot-files) table records each
+such file exactly: the package export it starts from, the bytes removed and
+inserted, the length and SHA-256 of the result, and what each of the six
+loaders did with it. Anyone can rebuild a file from its row and repeat the
+probe.
+
+The randomized runs ([E-F24](evidence.md#e-f24),
+[E-F30](evidence.md#e-f30)) used the generator below. Document `s` is
+`generate(Flock, s)`; the generator draws every choice from a fixed
+pseudo-random sequence seeded with `s`, so the same seed gives the same
+document and the same export.
+
+```js
+function generate(Flock, seed) {
+  let s = seed >>> 0;
+  const rnd = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const int = (n) => Math.floor(rnd() * n);
+  const pick = (a) => a[int(a.length)];
+  const strs = ["a", "b", "user", "users", "item", "", "é", "x\u0000y",
+    "long".repeat(20), "k"];
+  const part = () => {
+    const r = rnd();
+    if (r < 0.55) return pick(strs) + (rnd() < 0.5 ? int(50) : "");
+    if (r < 0.8) return int(2000) - 1000;
+    if (r < 0.9) return rnd() * 1e6 - 5e5;
+    if (r < 0.95) return rnd() < 0.5;
+    return int(2 ** 40);
+  };
+  const value = () => {
+    const r = rnd();
+    if (r < 0.2) return int(1000);
+    if (r < 0.4) return pick(strs).repeat(int(30));
+    if (r < 0.5) return null;
+    if (r < 0.6) return rnd() < 0.5;
+    if (r < 0.8) return { a: int(10), b: [pick(strs), null, rnd()] };
+    if (r < 0.9) return rnd() * 1e9;
+    return [int(5), { z: pick(strs) }];
+  };
+  const peers = ["p", "q", "peer-" + int(5), "é" + int(3)];
+  if (int(4) === 0) {
+    for (let i = 0; i < 60; i++) {
+      peers.push("device-" + i + "-" + "ab".repeat(int(20)));
+    }
+  }
+  const flock = new Flock(pick(peers));
+  const ops = pick([1, 3, 10, 40, 200, 1500, 3000]);
+  const shape = int(4);
+  let t = pick([0, 50, 1000, 8000, 1000 + int(1e6), int(1e6) * 1e6,
+    1765000000000 + int(1e9)]);
+  for (let i = 0; i < ops; i++) {
+    if (rnd() < 0.1) flock.setPeerId(pick(peers));
+    let key;
+    if (shape === 0) key = [pick(strs) + int(ops)];
+    else if (shape === 1) key = [pick(strs), int(ops)];
+    else if (shape === 2) key = Array.from({ length: int(5) }, part);
+    else key = [pick(["a", "b"]), pick(strs) + int(ops), int(3)];
+    t += pick([0, 0, 1, 5, -3, 1000, 64, 70, 8192]);
+    const r = rnd();
+    if (r < 0.15) flock.delete(key, t);
+    else if (r < 0.3) {
+      const metadata = { m: int(9), s: pick(strs) };
+      flock.putWithMeta(key, value(), { metadata, now: t });
+    } else flock.put(key, value(), t);
+  }
+  return flock;
+}
+```
+
+A reader is checked by decoding `generate(Flock, s).exportFile()` and
+comparing the result with that document's `exportJson()`. The SHA-256 of the
+1,500 exports for seeds 1 to 1500, concatenated in order, is in
+[E-F24](evidence.md#e-f24).
+
+The probe scripts, the independent readers and the files themselves are not
+part of this repository. A few early rows of the evidence index summarize an
+input instead of listing it; those probes can be repeated in kind, not input
+for input.

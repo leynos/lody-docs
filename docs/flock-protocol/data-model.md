@@ -17,8 +17,9 @@ JSON-serializable value ([E-U1](evidence.md#e-u1)), but the published build
 accepts only strings, finite numbers and booleans
 ([E-TK3](evidence.md#e-tk3)). The accepted parts, the encoded forms of a key,
 the order of keys and the bounds of a prefix scan are specified under
-[tuple key encoding and ordering](#tuple-key-encoding-and-ordering). A value is
-any JSON value ([E-U1](evidence.md#e-u1)).
+[tuple key encoding and ordering](#tuple-key-encoding-and-ordering); the
+[snapshot format](snapshot-format.md#key-part-encoding) gives the bytes of
+each kind of part. A value is any JSON value ([E-U1](evidence.md#e-u1)).
 
 **Clocks and conflict resolution.** Every entry carries a clock
 `(physicalTime, logicalCounter, peerId)`. When two replicas hold different
