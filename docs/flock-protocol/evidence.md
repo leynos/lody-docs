@@ -1260,6 +1260,12 @@ uses different values from the tables above:
   read.
 - **Documented**: the cited lines of the package's `README.md` were read.
 
+Rows with the basis Declared or Documented cite the file and its line numbers
+and restate the point in original words. They deliberately do not quote the
+source: the package is published under `AGPL-3.0-only`, and this page keeps
+its text out of the repository. The decisive wording is at the cited lines of
+the versioned file.
+
 Every probe ran against `@loro-dev/flock-wasm` 0.5.0 under Node.js 22.23.4 on
 Linux x86-64, unless a row names another version. In the **Probe** column,
 `put(k, v, t)` and `del(k, t)` stand for `flock.put(k, v, t)` and
@@ -1271,7 +1277,7 @@ layouts in the snapshot format page, with both checksums recomputed, and
 passed to `Flock.strictFromFile` unless another loader is named. Bytes are
 hexadecimal. The
 [snapshot format](snapshot-format.md#reproducing-the-probes) page gives a
-runnable harness.
+runnable harness for the annotated example.
 
 | Id | Probe or source | Shows | Basis |
 | -- | --------------- | ----- | ----- |

@@ -36,14 +36,17 @@ _Table 1: The basis tags attached to each finding._
 Four checks support the layout as a whole. A reader written only from these
 observations, sharing no code with the package, decoded 1,500 randomly
 generated documents holding 423,231 entries and agreed with the package's own
-JSON export on every key, value, metadata map, and clock
-([E-F24](evidence.md#e-f24)). Files assembled by hand from the rules below
-were accepted by the package's strictest loader
+JSON export on every key, metadata map, and clock, and on every value once
+numbers were compared to 14 significant digits; the package's own reading of
+a number can differ from the stored text in the last place
+([E-F24](evidence.md#e-f24), [E-F25](evidence.md#e-f25)). Files assembled by
+hand from the rules below were accepted by the package's strictest loader
 ([E-F19](evidence.md#e-f19)). The same document always produced the same
 bytes ([E-F18](evidence.md#e-f18)). Finally, a second reader was written from
 a draft of this page alone, with no access to the package, the probes, or the
-first reader; it decoded 74 files the package wrote and rejected 26 malformed
-ones with the expected verdict ([E-F28](evidence.md#e-f28)).
+first reader; it decoded 71 files the package wrote and three assembled by
+hand, and rejected 26 malformed ones with the expected verdict
+([E-F28](evidence.md#e-f28)).
 
 ## Notation
 
@@ -418,12 +421,14 @@ package rejects a frame that decompresses to any other length. Observed
 ([E-F13](evidence.md#e-f13), [E-F21](evidence.md#e-f21)); that columns use
 Zstandard is also documented ([E-F3](evidence.md#e-f3)).
 
-The package compresses a column when that makes it smaller, even for a value
-of 40 bytes, and likewise picks the shortest of the forms above for strings
-and integers. A reader must accept every form in any column that allows it:
-the package's loaders accept a file that uses only the plain forms. Observed
-([E-F13](evidence.md#e-f13), [E-F19](evidence.md#e-f19)). The rule the
-package uses to choose is not established, and a reader does not need it.
+In the files probed, the package compressed a column whenever that made it
+smaller, even for a single value of 40 bytes, and each string or integer
+column used a form no longer than the alternatives. Those are observations
+of particular files, not a rule: how the package chooses a form is not
+established, and a reader does not need to know. A reader must accept every
+form in any column that allows it: the package's loaders accept a file that
+uses only the plain forms. Observed ([E-F13](evidence.md#e-f13),
+[E-F19](evidence.md#e-f19)).
 
 ## Key part encoding
 
@@ -448,10 +453,11 @@ Observed ([E-F12](evidence.md#e-f12)), with these details:
 - An integer uses the fewest bytes that hold its magnitude, from one to eight.
   The package rejects an integer part with a redundant leading byte
   ([E-F27](evidence.md#e-f27)).
-- A number that is a whole value of magnitude below 2^63 is written as an
-  integer, including `3.0` and negative zero. Any other number is written as
-  a floating-point part; 2^63 itself is. The package's loader nonetheless
-  accepts a floating-point part that holds a whole value
+- A number that is a whole value from −2^63 up to, but not including, 2^63
+  is written as an integer, including `3.0`, negative zero and −2^63 itself.
+  Any other number is written as a floating-point part; 2^63 itself is. The
+  package's loader nonetheless accepts a floating-point part that holds a
+  whole value
   ([E-F27](evidence.md#e-f27)).
 - The package writes only string, number, and boolean parts. Its `put`
   refuses `null`, arrays, and objects as key parts, and its strict loader
@@ -781,9 +787,12 @@ Two points matter to anyone comparing a reader with the package:
 Since the package draws no such line, the rule below is a recommendation
 built on what the checksums make possible. It is not an observed behaviour.
 
-A checksum that verifies shows the bytes are as the writer left them. An
-unknown construct inside verified bytes therefore points to a writer this
-page does not cover, and anything else points to damage.
+A checksum that verifies makes accidental damage unlikely; it cannot rule
+out damage that happens to preserve the checksum, nor a file altered
+deliberately with its checksums recomputed. An unknown construct inside
+verified bytes is therefore more likely the work of a writer this page does
+not cover than of damage, and anything else more likely damage. The verdicts
+in Table 14 name the likelier reading, not a proven one.
 
 | Condition | Verdict |
 | --------- | ------- |
@@ -910,5 +919,12 @@ g.importJson({
 
 Probes of malformed input assembled files by hand from the layouts on this
 page, changed one field, recomputed both checksums, and passed the bytes to
-`Flock.strictFromFile` and the other loaders. The probe scripts, the
-independent reader and the malformed files are not part of this repository.
+`Flock.strictFromFile` and the other loaders. The probe scripts, the random
+seeds, the two independent readers and the hand-made and malformed files are
+not part of this repository, so the harness above reproduces the annotated
+example and nothing more. The other rows of the evidence index state their
+operations and the bytes or errors they produced, which is enough to repeat
+a probe of the package's own exports by hand; a probe that used a hand-made
+file can be repeated only by assembling such a file anew from the layouts on
+this page, and the randomized runs ([E-F24](evidence.md#e-f24),
+[E-F28](evidence.md#e-f28)) cannot be repeated input for input.
