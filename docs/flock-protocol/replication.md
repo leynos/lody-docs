@@ -70,6 +70,12 @@ For a Flock room, `streams-crdt` uses these payloads
 Both kinds of update have the format given in
 [JSON update bundles](#json-update-bundles).
 
+Both payloads carry Flock keys, in different forms: a snapshot holds them in
+its key table, and an update names each entry by the JSON text of its key. The
+[tuple key encoding and ordering](data-model.md#tuple-key-encoding-and-ordering)
+section gives both forms, the order of keys, and the size of key at which
+`exportFile()` stops producing a snapshot.
+
 ### JSON update bundles
 
 This section gives the format of an update closely enough to write a reader

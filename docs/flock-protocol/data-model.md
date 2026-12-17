@@ -1,7 +1,7 @@
 # Data model
 
-This page describes what a Flock is, how Lody names its Flock documents, and
-the key schema of the Machine Flock.
+This page describes what a Flock is, how Lody names its Flock documents, the
+key schema of the Machine Flock, and how a Flock key is encoded and ordered.
 
 ## Flock semantics
 
@@ -10,9 +10,14 @@ construction that Shapiro et al. catalogue as the LWW-register and
 LWW-element-set [[1]](references.md#ref-1) [[2]](references.md#ref-2). The
 facts below come from the `@loro-dev/flock-wasm` 0.5.0 package.
 
-**Keys and values.** A key is an array of JSON-serializable parts, encoded so
-that keys sort and can be scanned by prefix. A value is any JSON value
-([E-U1](evidence.md#e-u1)).
+**Keys and values.** A key is a tuple: an array of parts, encoded so that keys
+sort and can be scanned by prefix. The package describes a part as any
+JSON-serializable value ([E-U1](evidence.md#e-u1)), but the published build
+accepts only strings, finite numbers and booleans
+([E-TK3](evidence.md#e-tk3)). The accepted parts, the encoded forms of a key,
+the order of keys and the bounds of a prefix scan are specified under
+[tuple key encoding and ordering](#tuple-key-encoding-and-ordering). A value is
+any JSON value ([E-U1](evidence.md#e-u1)).
 
 **Clocks and conflict resolution.** Every entry carries a clock
 `(physicalTime, logicalCounter, peerId)`. When two replicas hold different
@@ -202,3 +207,645 @@ the stream can write any row. Ownership is a convention that readers uphold:
   never from caller-supplied fields ([E-P16](evidence.md#e-p16)).
 - Setup rows must never contain authorization URLs, codes or tokens, because a
   row reaches every member's client ([E-P12](evidence.md#e-p12)).
+
+## Tuple key encoding and ordering
+
+This section specifies Flock keys closely enough for an independent reader to
+encode a key, decode an encoded key, order any two keys and bound a prefix
+scan. It describes `@loro-dev/flock-wasm` 0.5.0 and nothing later.
+
+Every rule here was established by running the published package and comparing
+its inputs with its outputs, by reading its type declarations, or by reading
+its README. No upstream source was read, and the WebAssembly binary was not
+inspected. Each rule cites a row of the
+[tuple key evidence](evidence.md#tuple-keys), whose Basis column says which of
+the three it rests on: **Observed** behaviour, a type **Declared** by the
+package, or a statement **Documented** in its README. Where the three disagree,
+the observed behaviour is what a reader will meet, and the disagreement is
+stated. What could not be established is listed under
+[what was not established](#what-was-not-established).
+
+A key has three encoded forms, and a reader of Lody's Flock payloads meets all
+of them:
+
+- the **sort key**, a byte string that defines the order of keys and appears
+  in the index of a binary snapshot;
+- the **member name**, the JSON text that names an entry in a JSON update; and
+- the **column values** that hold the parts of a key inside a binary snapshot.
+
+In the examples below a key is written as a JSON array. A character that does
+not print is written as `\uXXXX`, or as `\u{XXXXX}` above U+FFFF, and bytes are
+written in hexadecimal.
+
+### Accepted parts
+
+A key is a tuple of zero or more parts. The empty tuple is a valid key. Each
+part is a string, a number or a boolean; nothing else is accepted
+([E-TK3](evidence.md#e-tk3)).
+
+| Part | Accepted | Notes |
+| ---- | -------- | ----- |
+| String | Yes | Any sequence of Unicode scalar values, including the empty string and U+0000 |
+| Number | Yes, if finite | Stored as an integer or as a float; see [number classes](#number-classes) |
+| Boolean | Yes | `false` and `true` |
+| `null` | No | `put` and `delete` fail with `invalid key`; a scan bound or prefix fails with a message naming the three supported types |
+| Nested array or object | No | Rejected in the same way as `null`, whether empty or not |
+| `NaN`, `Infinity`, `-Infinity` | No | The JavaScript binding throws a `TypeError` before the key reaches the store |
+| `undefined`, a hole in a sparse array, `bigint`, function, symbol | No | Rejected by the binding in the same way |
+| A key that is not an array | No | `TypeError`; a string, a number, `null` and an array-like object were tried |
+
+_Table 3: Key parts accepted and rejected by the published package._
+
+The type declaration is wider than this: it declares a key part to be any JSON
+value, including `null`, arrays and objects
+([E-TK1](evidence.md#e-tk1)), and the README describes parts as
+JSON-serializable ([E-TK2](evidence.md#e-tk2)). Neither matches the published
+build, which rejects those three kinds. `get` is the one call that does not
+report the rejection: given an unacceptable key it returns `undefined`, as it
+does for a key that is absent.
+
+The JavaScript binding converts some inputs before the store sees them
+([E-TK12](evidence.md#e-tk12)). These conversions belong to the binding, not to
+the format, and a native reader never meets their inputs:
+
+- A lone surrogate code unit in a string becomes U+FFFD. Two strings that
+  differ only in a lone surrogate therefore name the same key.
+- An object with a `toJSON` method, such as a `Date`, and a boxed string or
+  number are replaced by their JSON form and then judged as that form.
+- Negative zero becomes the integer zero.
+
+Strings are not normalized. The precomposed `"é"` and the decomposed
+`"é"` are different keys, and the string `"1"`, the number `1` and the
+boolean `true` are three different parts ([E-TK6](evidence.md#e-tk6)).
+
+### Number classes
+
+A number part belongs to one of two classes, and the class decides both its
+bytes and its place in the order ([E-TK4](evidence.md#e-tk4)).
+
+- An **integer** is a whole number _n_ with −2⁶³ ≤ _n_ <
+  2⁶³. It is held exactly, as a signed 64-bit integer.
+- A **float** is any other finite number: one with a fractional part, or one
+  whose magnitude puts it outside the integer range. It is held as an IEEE 754
+  binary64 value.
+
+The class follows from the value alone, not from how the number was spelt. A
+JavaScript number is a binary64 value, so a write from JavaScript can produce
+only those integers that binary64 represents: every whole number up to
+2⁵³ in magnitude, and progressively fewer beyond it. A JSON update
+can carry any integer in the range, because the member name spells it in
+decimal.
+
+Three consequences follow:
+
+- There is no float zero and no negative zero. Both `0` and `-0` are the
+  integer zero.
+- No float is a whole number inside the integer range, so the least positive
+  whole float is 2⁶³ and every float nearer zero has a fractional
+  part.
+- A number does not keep its numeric neighbours.
+  [All integers sort before all floats](#total-order), so `2` sorts before
+  `1.5`.
+
+The binding cannot return a key that holds an integer outside the range
+−(2⁵³ − 1) to 2⁵³ − 1: `scan` and `scanValues` throw
+when such a key is in the result, although `get`, `exportJson` and
+`exportFile` still handle it ([E-TK12](evidence.md#e-tk12)). This is a limit of
+the binding. A native reader that holds integers as signed 64-bit values has no
+such limit and must expect the full range.
+
+### The sort key
+
+The sort key of a key is the concatenation of the encodings of its parts, in
+order. Nothing precedes the first part, separates two parts or follows the
+last, and no count of parts is stored. The sort key of the empty tuple is the
+empty byte string ([E-TK5](evidence.md#e-tk5)).
+
+Each part starts with a one-byte tag that fixes its type and, with the bytes
+that follow, its length.
+
+| Part | Tag | Bytes after the tag |
+| ---- | --- | ------------------- |
+| String | `02` | The UTF-8 bytes of the string, with each `00` byte written as `00 ff`, then one `00` byte to end the string |
+| Negative integer needing _n_ bytes | `14` − _n_, so `0c` to `13` | _n_ bytes, big-endian, holding 256ⁿ − 1 − \|_v_\| |
+| Integer zero | `14` | None |
+| Positive integer needing _n_ bytes | `14` + _n_, so `15` to `1c` | _n_ bytes, big-endian, holding _v_ |
+| Float | `21` | Eight bytes: the binary64 value, big-endian, transformed as described below |
+| `false` | `26` | None |
+| `true` | `27` | None |
+
+_Table 4: The encoding of each part in a sort key. Tags are in hexadecimal._
+
+**Integers.** For an integer _v_ other than zero, _n_ is the smallest number of
+bytes, from one to eight, that holds the magnitude \|_v_\| as an unsigned
+number. A positive integer is written as that magnitude. A negative integer is
+written as the magnitude with every bit inverted, which is the same as
+256ⁿ − 1 − \|_v_\|. So `1` is `15 01`, `256` is `16 01 00`, `-1` is
+`13 fe`, `-255` is `13 00`, `-256` is `12 fe ff`, and −2⁶³ is `0c`
+followed by `7f ff ff ff ff ff ff ff`.
+
+**Floats.** Take the eight bytes of the binary64 value, most significant byte
+first. If the value is positive, invert the sign bit, which is the top bit of
+the first byte. If it is negative, invert all 64 bits. So `1.5`, which is
+`3f f8 00 00 00 00 00 00`, becomes `21 bf f8 00 00 00 00 00 00`, and `-0.5`,
+which is `bf e0 00 00 00 00 00 00`, becomes `21 40 1f ff ff ff ff ff ff`.
+
+**Strings.** The bytes are UTF-8. A zero byte inside the string is followed by
+`ff`, so that the unescaped `00` that ends the string can be told apart from
+it. `"a\u0000b"` is `02 61 00 ff 62 00`.
+
+To **encode** a key, write the encoding of each part in turn.
+
+To **decode** a sort key, repeat the following until no bytes remain; an empty
+input is the empty tuple.
+
+1. Read one tag byte.
+2. If the tag is `02`, read bytes until a `00` that is not followed by `ff`.
+   That `00` ends the string and is consumed. Within the string, replace each
+   `00 ff` pair by `00`, and decode the result as UTF-8.
+3. If the tag is `14`, the part is the integer zero.
+4. If the tag is from `15` to `1c`, read _n_ = tag − `14` bytes as a
+   big-endian unsigned number. That number is the integer.
+5. If the tag is from `0c` to `13`, read _n_ = `14` − tag bytes as a
+   big-endian unsigned number _u_. The integer is _u_ − (256ⁿ − 1).
+6. If the tag is `21`, read eight bytes. If the top bit of the first byte is
+   set, clear it; otherwise invert all 64 bits. The result is the binary64
+   value, most significant byte first.
+7. If the tag is `26` or `27`, the part is `false` or `true`.
+8. Any other tag, or an input that ends inside a part, is not a key the
+   published package was seen to write. A reader should reject it.
+
+The published package was never seen to write a part in more than one way: an
+integer always uses the fewest bytes, and a number in the integer range is
+never written as a float. Whether the package _accepts_ other spellings from a
+snapshot could not be tested; see
+[what was not established](#what-was-not-established).
+
+For the part types Flock accepts, these tags and byte layouts are the same as
+those of the FoundationDB tuple layer, whose
+[type code list](https://github.com/apple/foundationdb/blob/8d7fadc5f900d98602b0086b98672f28feeb646f/design/tuple.md)
+is public. That is an observation about the bytes
+([E-TK5](evidence.md#e-tk5)), not a statement by the Flock authors, and Flock
+does not accept the other types that list defines.
+
+| Key | Member name | Sort key |
+| --- | ----------- | -------- |
+| `[]` | `[]` | No bytes |
+| `[""]` | `[""]` | `02 00` |
+| `["a"]` | `["a"]` | `02 61 00` |
+| `["machine", "ab"]` | `["machine","ab"]` | `02 6d 61 63 68 69 6e 65 00 02 61 62 00` |
+| `["a\u0000b"]` | `["a\u0000b"]` | `02 61 00 ff 62 00` |
+| `["q\"\\\u000A"]` | `["q\"\\\n"]` | `02 71 22 5c 0a 00` |
+| `["é"]` | The character itself, unescaped | `02 c3 a9 00` |
+| `["é"]` | The two characters themselves, unescaped | `02 65 cc 81 00` |
+| `[""]` | The character itself, unescaped | `02 ee 80 80 00` |
+| `["\u{10000}"]` | The character itself, unescaped | `02 f0 90 80 80 00` |
+| `[0]` | `[0]` | `14` |
+| `[-0]` | `[0]` | `14` |
+| `[1]` | `[1]` | `15 01` |
+| `[-1]` | `[-1]` | `13 fe` |
+| `[255]` | `[255]` | `15 ff` |
+| `[256]` | `[256]` | `16 01 00` |
+| `[-255]` | `[-255]` | `13 00` |
+| `[-256]` | `[-256]` | `12 fe ff` |
+| `[65536]` | `[65536]` | `17 01 00 00` |
+| `[9007199254740992]` | `[9007199254740992]` | `1b 20 00 00 00 00 00 00` |
+| `[9223372036854774784]` | `[9223372036854774784]` | `1c 7f ff ff ff ff ff fc 00` |
+| `[-9223372036854775808]` | `[-9223372036854775808]` | `0c 7f ff ff ff ff ff ff ff` |
+| `[0.5]` | `[0.5]` | `21 bf e0 00 00 00 00 00 00` |
+| `[-0.5]` | `[-0.5]` | `21 40 1f ff ff ff ff ff ff` |
+| `[1.5]` | `[1.5]` | `21 bf f8 00 00 00 00 00 00` |
+| `[0.000001]` | `[1e-6]` | `21 be b0 c6 f7 a0 b5 ed 8d` |
+| `[5e-324]` | `[5e-324]` | `21 80 00 00 00 00 00 00 01` |
+| `[9223372036854775808]` | `[9.223372036854776e+18]` | `21 c3 e0 00 00 00 00 00 00` |
+| `[-9223372036854777856]` | `[-9.223372036854778e+18]` | `21 3c 1f ff ff ff ff ff fe` |
+| `[1.7976931348623157e308]` | `[1.7976931348623157e+308]` | `21 ff ef ff ff ff ff ff ff` |
+| `[-1.7976931348623157e308]` | `[-1.7976931348623157e+308]` | `21 00 10 00 00 00 00 00 00` |
+| `[false]` | `[false]` | `26` |
+| `[true]` | `[true]` | `27` |
+| `["user", 42, true]` | `["user",42,true]` | `02 75 73 65 72 00 15 2a 27` |
+| `[true, "a", 2.5]` | `[true,"a",2.5]` | `27 02 61 00 21 c0 04 00 00 00 00 00 00` |
+
+_Table 5: Worked keys with the member name and the sort key the published
+package produced for each._
+
+Sources: [E-TK5](evidence.md#e-tk5), [E-TK7](evidence.md#e-tk7). The key
+2⁶³, `[9223372036854775808]`, is a float because it lies outside the
+integer range, and `[9223372036854774784]` is the largest integer that a
+JavaScript number can supply.
+
+### Total order
+
+Key _A_ sorts before key _B_ when the sort key of _A_ is less than the sort key
+of _B_, comparing the two byte strings one unsigned byte at a time from the
+start, and treating a byte string that is a proper prefix of another as the
+lesser ([E-TK6](evidence.md#e-tk6)). Two keys are equal exactly when their sort
+keys are equal. Because the encoding is a function of the key and can be
+decoded, this is a total order on keys.
+
+The same order can be stated without the bytes. Compare the two keys part by
+part from the first.
+
+1. **Between types.** A string sorts before an integer, an integer before a
+   float, a float before `false`, and `false` before `true`.
+2. **Between strings.** Compare the UTF-8 bytes, which is the same as comparing
+   Unicode code points. This differs from comparing UTF-16 code units:
+   `""` sorts before `"\u{10000}"`, although the surrogate pair that
+   spells the latter starts with the lesser code unit. A string that is a
+   proper prefix of another sorts first, so `""` is the least string. No
+   normalization or case folding is applied.
+3. **Between integers.** Numeric order.
+4. **Between floats.** Numeric order.
+5. **Between an integer and a float.** The integer first, whatever the two
+   values. `[10]` sorts before `[-0.5]`, and −2⁶³ as an integer
+   sorts before −2⁶⁴, which is a float.
+6. **Between keys of different lengths.** If every part of the shorter key
+   equals the corresponding part of the longer, the shorter key sorts first.
+   The empty tuple is therefore the least key.
+
+Rule 6 has one consequence that a comparison of strings alone would get wrong.
+`["a"]` sorts before `["a", x]` for every part _x_, and every such key sorts
+before `["a\u0000"]`: a key that extends the _tuple_ sorts before a key that
+extends the _string_. In bytes, the part that follows `02 61 00` starts with a
+tag no greater than `27`, while the escaped zero continues with `ff`.
+
+| Rank | Key | Sort key |
+| ---- | --- | -------- |
+| 1 | `[]` | No bytes |
+| 2 | `[""]` | `02 00` |
+| 3 | `["", ""]` | `02 00 02 00` |
+| 4 | `["\u0000"]` | `02 00 ff 00` |
+| 5 | `["10"]` | `02 31 30 00` |
+| 6 | `["9"]` | `02 39 00` |
+| 7 | `["A"]` | `02 41 00` |
+| 8 | `["a"]` | `02 61 00` |
+| 9 | `["a", ""]` | `02 61 00 02 00` |
+| 10 | `["a", "b"]` | `02 61 00 02 62 00` |
+| 11 | `["a", 0]` | `02 61 00 14` |
+| 12 | `["a", false]` | `02 61 00 26` |
+| 13 | `["a\u0000"]` | `02 61 00 ff 00` |
+| 14 | `["a\u0001"]` | `02 61 01 00` |
+| 15 | `["a!"]` | `02 61 21 00` |
+| 16 | `["b"]` | `02 62 00` |
+| 17 | `["é"]` | `02 65 cc 81 00` |
+| 18 | `["é"]` | `02 c3 a9 00` |
+| 19 | `[""]` | `02 ee 80 80 00` |
+| 20 | `["￿"]` | `02 ef bf bf 00` |
+| 21 | `["\u{10000}"]` | `02 f0 90 80 80 00` |
+| 22 | `[-256]` | `12 fe ff` |
+| 23 | `[-255]` | `13 00` |
+| 24 | `[-10]` | `13 f5` |
+| 25 | `[-1]` | `13 fe` |
+| 26 | `[0]` | `14` |
+| 27 | `[1]` | `15 01` |
+| 28 | `[1, "a"]` | `15 01 02 61 00` |
+| 29 | `[1, 2]` | `15 01 15 02` |
+| 30 | `[1, true]` | `15 01 27` |
+| 31 | `[2]` | `15 02` |
+| 32 | `[10]` | `15 0a` |
+| 33 | `[255]` | `15 ff` |
+| 34 | `[256]` | `16 01 00` |
+| 35 | `[9007199254740991]` | `1b 1f ff ff ff ff ff ff` |
+| 36 | `[-1e300]` | `21 01 c8 1b c3 77 ff 8a 63` |
+| 37 | `[-18446744073709551616]` | `21 3c 0f ff ff ff ff ff ff` |
+| 38 | `[-0.5]` | `21 40 1f ff ff ff ff ff ff` |
+| 39 | `[-5e-324]` | `21 7f ff ff ff ff ff ff fe` |
+| 40 | `[5e-324]` | `21 80 00 00 00 00 00 00 01` |
+| 41 | `[0.5]` | `21 bf e0 00 00 00 00 00 00` |
+| 42 | `[9223372036854775808]` | `21 c3 e0 00 00 00 00 00 00` |
+| 43 | `[1e300]` | `21 fe 37 e4 3c 88 00 75 9c` |
+| 44 | `[false]` | `26` |
+| 45 | `[false, "z"]` | `26 02 7a 00` |
+| 46 | `[true]` | `27` |
+| 47 | `[true, "a"]` | `27 02 61 00` |
+
+_Table 6: Forty-seven keys in ascending order, as one scan of the published
+package returned them whatever the order of insertion._
+
+This order is the _logical_ order of keys. Three other orders are distinct from
+it and must not be confused with it:
+
+- The order of **clocks**, described under [Flock semantics](#flock-semantics),
+  decides which entry wins for one key. It says nothing about the order of
+  keys.
+- The order of **members** in a JSON update is not the key order. In the
+  bundles the package produced, members appeared in the order of their
+  member-name text: `["a",""]` came before `["a"]`, because a comma is a lesser
+  character than a closing bracket, and every string-led key came before every
+  number-led key only because `"` is a lesser character than a digit or a
+  minus sign ([E-TK7](evidence.md#e-tk7)). A reader must sort the keys it
+  decodes and must not rely on the order of members, which JSON does not
+  define.
+- The **physical layout** of a snapshot splits a key across columns and may
+  compress them, as described under
+  [keys in a binary snapshot](#keys-in-a-binary-snapshot). Rows are stored in
+  key order, but the bytes of a column are not sort keys and do not compare
+  like them.
+
+### Keys in a JSON update
+
+A JSON update is the bundle that `exportJson` returns. Its `entries` object has
+one member for each entry, and the member's name is the key
+([E-TK1](evidence.md#e-tk1), [E-TK7](evidence.md#e-tk7)). The rest of the
+bundle is outside this section.
+
+The member name is the key written as a JSON array. The package writes it in
+one form:
+
+- No white space anywhere: the parts are separated by a single comma, and the
+  empty tuple is `[]`.
+- A string is in double quotes. Inside it, `"` is written `\"`, `\` is written
+  `\\`, and the control characters U+0008, U+0009, U+000A, U+000C and U+000D
+  are written `\b`, `\t`, `\n`, `\f` and `\r`. Every other character below
+  U+0020 is written as `\u00` and two lower-case hexadecimal digits. Every
+  other character is written as itself, including U+007F, U+2028, U+2029 and
+  characters above U+FFFF, which are not written as surrogate escapes.
+- An integer is written in decimal with every digit exact, with a leading `-`
+  when negative: `-9223372036854775808`, `9007199254740993`.
+- A float is written with the fewest significant digits that read back as the
+  same binary64 value. When its magnitude is at least 10⁻⁵ and it
+  has a fractional part, it is written in positional form, such as `0.00001`
+  or `4503599627370495.5`. When its magnitude is less than 10⁻⁵, it
+  is written with a negative exponent, such as `1e-6` or `9.5e-6`. A float at
+  or beyond 2⁶³ in magnitude is written with a signed positive
+  exponent, such as `1e+19` or `9.223372036854776e+18`. The exponent carries
+  no leading zero. This is not the text that JavaScript's `JSON.stringify`
+  produces, which writes `0.000001` and `100000000000000000000` for the keys
+  that Flock writes as `1e-6` and `1e+20`.
+- A boolean is `false` or `true`.
+
+When the bundle is serialized, the member name is itself a JSON string, so its
+quotes and backslashes are escaped a second time. The key `["a\u0000b"]` has
+the member name `["a\u0000b"]`, eleven characters long with a six-character
+escape in the middle, and it appears in the serialized bundle as
+`"[\"a\\u0000b\"]"`.
+
+To **decode** a member name, first undo the escaping of the JSON string that
+holds it, then parse the result as a JSON array and classify each element. The
+package is more tolerant on input than it is on output
+([E-TK8](evidence.md#e-tk8)), and a reader should accept what it accepts:
+
+| Member name | Result |
+| ----------- | ------ |
+| `[1]`, `[1.0]`, `[1e0]`, `[1E0]`, `[10e-1]`, `[0.1e1]`, `[ 1 ]` | The integer 1 |
+| `[-0]`, `[-0.0]`, `[0.0]`, `[1e-400]` | The integer 0 |
+| `[1e2]`, `[1.0e+2]` | The integer 100 |
+| `[9007199254740993]` | That integer exactly, although binary64 cannot hold it |
+| `[9223372036854775807]`, `[-9223372036854775808]` | The greatest and least integers |
+| `[4611686018427387904.0]` | The integer 2⁶² |
+| `[-9223372036854775809]` | The integer −2⁶³: the token rounds to that binary64 value |
+| `[18446744073709551616]`, `[1e19]`, `[9223372036854775807.0]` | Floats: 2⁶⁴, 10¹⁹ and 2⁶³ |
+| `[5e-1]` | The float 0.5 |
+| `["a"]`, `["\/"]`, `["😀"]` | The strings `a`, `/` and U+1F600 |
+| `[ "a" , 1 ]`, with white space before or after the array as well | The key `["a", 1]` |
+| `[9223372036854775808]`, `[18446744073709551615]` | Rejected |
+| `[1e400]`, `[01]`, `[.5]`, `[+1]`, `[1.]`, `[NaN]`, `[TRUE]` | Rejected |
+| `[null]`, `[[1]]`, `[{}]` | Rejected |
+| `["a",]`, `["a"`, `["a"]x`, `"a"`, `1`, `{}`, the empty string | Rejected |
+| `["\uD800"]`, a string holding an unescaped tab | Rejected |
+
+_Table 7: Member names given to `importJson` and what the published package
+made of each._
+
+The rules behind the table are these.
+
+- The text must be one JSON array in the strict grammar of JSON, optionally
+  surrounded by white space. Anything else is rejected, and the whole import
+  fails.
+- A string element is unescaped as JSON requires. A surrogate escape that is
+  not half of a pair is rejected.
+- A number token with no fraction and no exponent that lies in the integer
+  range is that integer, exactly.
+- Any other number token is read as a binary64 value. If that value is a whole
+  number in the integer range, the part is that integer; otherwise it is a
+  float. A token too small to represent reads as zero. A token too large to
+  represent is rejected.
+- A whole-number token from 2⁶³ to 2⁶⁴ − 1 with no
+  fraction and no exponent is rejected, while a greater one is accepted as a
+  float. Both ends of that range were tried, and no value between them.
+
+Several member names can therefore name one key. The package never writes two
+such names in one bundle. When a hand-made bundle held both `[1]` and `[1.0]`
+with equal clocks, the import succeeded and left the value of the later member
+([E-TK8](evidence.md#e-tk8)); a reader should not rely on that.
+
+### Keys in a binary snapshot
+
+A binary snapshot is the file that `exportFile` returns. It begins with the
+four bytes `FLK2`, and for every store tried it was identical, byte for byte,
+to the output of `exportFileV2` ([E-TK9](evidence.md#e-tk9)). The container as
+a whole is outside this section. What follows is where the bytes of a key are
+found inside it and what they mean.
+
+The file carries a JSON description of its tables. Two members of that
+description concern keys: `key_plan`, whose `key_column_codecs` array names one
+codec for each position of a key up to the longest key in the file, and
+`records_by_key`, which gives the offset and length of the table that holds the
+keys. A key appears in that table in two forms.
+
+**Index bounds.** The table starts with an index that gives the least and the
+greatest key of a block of rows. Each bound is a length followed by the
+complete [sort key](#the-sort-key) of that key. In a file that holds one key,
+both bounds are that key.
+
+**Columns.** The parts of the keys are stored by position: one column for the
+first part of every key, one for the second, and so on. A row has a value in a
+column only if its key is long enough, and the number of parts in each row's
+key is stored separately. A key is rebuilt by taking that many values, one from
+each of the leading columns. The empty tuple takes none, and a file whose only
+key is the empty tuple has no key columns.
+
+| Codec | Used for a position when | Each value holds |
+| ----- | ------------------------ | ---------------- |
+| `string` | Every key that reaches the position has a string there | The UTF-8 bytes of the string alone: no tag, no `00 ff` escaping and no closing `00` |
+| `flock_key_part` | At least one key has a number or a boolean there | The sort-key encoding of that one part, from [Table 4](#the-sort-key), including its tag; a string in such a column is written `02`, escaped bytes, `00` |
+
+_Table 8: The two key column codecs observed and what a value in each holds._
+
+Each value is preceded by its length, so a `string` value needs no terminator.
+The length is a variable-length number: seven bits to a byte, least significant
+group first, with the top bit set on every byte but the last.
+
+The following table shows the key bytes in a snapshot of four keys, `["a"]`,
+`["a", "b"]`, `["a", 7]` and `["b"]`. Its `key_column_codecs` is
+`["string","flock_key_part"]`.
+
+| Bytes | Meaning |
+| ----- | ------- |
+| `03 02 61 00` | Lower index bound: three bytes, the sort key of `["a"]` |
+| `03 02 62 00` | Upper index bound: three bytes, the sort key of `["b"]` |
+| `01 61`, `01 62` | First column, `string`: the values `a` and `b`, each one byte long, with a repeat count after each (three and one) |
+| `03 02 62 00` | Second column, `flock_key_part`, row `["a", "b"]`: three bytes, the string `b` with its tag and terminator |
+| `02 15 07` | Second column, row `["a", 7]`: two bytes, the integer 7 |
+
+_Table 9: Where the bytes of four keys sit in one small snapshot._
+
+The framing around these values is part of the container and is deliberately
+not specified here. Three things about it were observed and are stated only as
+warnings ([E-TK9](evidence.md#e-tk9)). A `string` column may store a run of
+equal values once with a repeat count, as above. A `string` column may be
+compressed, in which case its bytes begin with the Zstandard frame magic
+`28 b5 2f fd` and no key text is visible in the file. A `flock_key_part` column
+begins with a bitmap of the rows that have a value in it. A reader therefore
+cannot find keys by searching a snapshot for their bytes.
+
+Rows are stored in ascending key order, whatever the order of the writes.
+
+### Prefix scans and bounds
+
+A scan returns entries in ascending key order. It takes an optional prefix and
+optional start and end bounds ([E-TK1](evidence.md#e-tk1),
+[E-TK10](evidence.md#e-tk10)).
+
+**Prefix.** A prefix is itself a tuple, _P_. A key _K_ matches when _K_ has at
+least as many parts as _P_ and each part of _P_ equals the part of _K_ at the
+same position. The key equal to _P_ matches. The match is by whole parts: the
+prefix `["a"]` matches `["a"]` and `["a", "b"]`, and matches neither `["ab"]`
+nor `["a\u0000"]`.
+
+The matching keys are contiguous in the key order, so a reader can bound a
+prefix scan by two byte strings. With _S_ the sort key of _P_:
+
+- the lower bound is _S_, inclusive; and
+- the upper bound is _S_ followed by the single byte `ff`, exclusive.
+
+A key matches exactly when its sort key lies in that range. The upper bound
+works because, in the sort key of a matching key, _S_ is followed either by
+nothing or by a tag, and no tag is as great as `ff`; and it excludes the one
+kind of key that starts with the bytes _S_ without matching, a string
+continued by an escaped zero, because that continuation starts with `ff` and
+has more bytes after it. A plain test that the sort key starts with _S_ is
+therefore not enough: the sort key of `["a\u0000"]` starts with the sort key of
+`["a"]`. The byte range is derived from the encoding in this section, and it
+agreed with every scan observed.
+
+**Empty prefix.** The empty prefix matches every key, including the empty
+tuple. Its range runs from the empty byte string, inclusive, to the single byte
+`ff`, exclusive, which is above every key. A scan with an empty prefix, with no
+prefix and with no options at all returned the same rows.
+
+**Bounds.** Each of `start` and `end` is unbounded, or names a key and is
+inclusive or exclusive. Bounds are compared in the
+[total order](#total-order). An omitted bound is unbounded. The bound key need
+not be present in the store.
+
+**Prefix with bounds.** The result is the intersection: a key is returned when
+it matches the prefix and also lies within both bounds. A bound outside the
+prefix's range is not an error. It leaves the prefix range untouched if it lies
+on the far side, and empties the result if it excludes the range. A start that
+lies after the end gives an empty result, as does a pair of exclusive bounds on
+the same key.
+
+A prefix and a bound key are validated as keys are: a part that is not a
+string, a finite number or a boolean is rejected
+([Table 3](#accepted-parts)). A bound whose kind is missing or is not one of
+the three is rejected.
+
+A scan also returns deleted keys. A tombstone appears as a row with a key and
+no value, in its place in the order ([E-TK10](evidence.md#e-tk10)).
+
+The examples in the following table were run against a store holding these
+keys, listed in key order: `[]`, `["a"]`, `["a", ""]`, `["a", "b"]`,
+`["a", "b", "c"]`, `["a", 1]`, `["a", true]`, `["a\u0000"]`,
+`["a\u0000", "x"]`, `["ab"]`, `["ab", "c"]`, `["b"]`, `["\u{10FFFF}"]`,
+`["\u{10FFFF}", "z"]`, `[1]`, `[1, "x"]`, `[10]`, `[1.5]`, `[false]`, `[true]`,
+`[true, 1]` and `[true, true]`.
+
+| Scan | Byte range, where one applies | Keys returned |
+| ---- | ----------------------------- | ------------- |
+| Prefix `[]` | From no bytes to `ff` | All twenty-two |
+| Prefix `["a"]` | From `02 61 00` to `02 61 00 ff` | `["a"]`, `["a", ""]`, `["a", "b"]`, `["a", "b", "c"]`, `["a", 1]`, `["a", true]` |
+| Prefix `["a", "b"]` | From `02 61 00 02 62 00` to `02 61 00 02 62 00 ff` | `["a", "b"]`, `["a", "b", "c"]` |
+| Prefix `["a\u0000"]` | From `02 61 00 ff 00` to `02 61 00 ff 00 ff` | `["a\u0000"]`, `["a\u0000", "x"]` |
+| Prefix `["ab"]` | From `02 61 62 00` to `02 61 62 00 ff` | `["ab"]`, `["ab", "c"]` |
+| Prefix `["zz"]` | From `02 7a 7a 00` to `02 7a 7a 00 ff` | None |
+| Prefix `[1]` | From `15 01` to `15 01 ff` | `[1]`, `[1, "x"]` |
+| Prefix `[0]` | From `14` to `14 ff` | None |
+| Prefix `[true]` | From `27` to `27 ff` | `[true]`, `[true, 1]`, `[true, true]` |
+| Prefix `["a", "b", "c", "d"]` | One part longer than any stored key | None |
+| End inclusive `["a"]` | Not applicable | `[]`, `["a"]` |
+| End exclusive `["a"]` | Not applicable | `[]` |
+| End exclusive `[]` | Not applicable | None |
+| Start exclusive `[]` | Not applicable | Every key but `[]` |
+| Start inclusive `["a", "b"]`, end exclusive `["b"]` | Not applicable | `["a", "b"]`, `["a", "b", "c"]`, `["a", 1]`, `["a", true]`, `["a\u0000"]`, `["a\u0000", "x"]`, `["ab"]`, `["ab", "c"]` |
+| Start inclusive `["a", "zzz"]`, a key not in the store | Not applicable | `["a", 1]` and every later key |
+| Start inclusive `[1.5]`, end inclusive `[true]` | Not applicable | `[1.5]`, `[false]`, `[true]` |
+| Start inclusive `["b"]`, end inclusive `["a"]` | Not applicable | None |
+| Prefix `["a"]`, start exclusive `["a"]` | Not applicable | `["a", ""]`, `["a", "b"]`, `["a", "b", "c"]`, `["a", 1]`, `["a", true]` |
+| Prefix `["a"]`, start inclusive `["a", "b"]`, end exclusive `["a", 1]` | Not applicable | `["a", "b"]`, `["a", "b", "c"]` |
+| Prefix `["a"]`, end inclusive `["a", "b"]` | Not applicable | `["a"]`, `["a", ""]`, `["a", "b"]` |
+| Prefix `["a"]`, start inclusive `[]`, end inclusive `[true]` | Not applicable | The six keys of prefix `["a"]` |
+| Prefix `["a"]`, start inclusive `["b"]` | Not applicable | None |
+| Prefix `["a"]`, end exclusive `[]` | Not applicable | None |
+
+_Table 10: Prefix and bounded scans over one store, with the keys the published
+package returned._
+
+### Limits
+
+No limit on a key was found in the format itself. One limit was found in a
+single export call ([E-TK11](evidence.md#e-tk11)).
+
+| What was varied | Calls that accepted it | Largest size tried |
+| --------------- | ---------------------- | ------------------ |
+| Number of parts | `put`, `get`, `scanValues`, prefix scan, `exportJson`, `importJson`, `exportFileV2`, `strictFromFile` | 4,096 parts |
+| Size of one string part | The same calls | 1,048,576 bytes of UTF-8 (1 MiB) |
+| Total size of a key | The same calls | 4,194,304 bytes of UTF-8 in 64 parts (4 MiB) |
+| Sort key size, through `exportFile` | Accepted up to 512 bytes; rejected from 513 bytes | See below |
+
+_Table 11: Sizes of key tried and the calls that accepted them._
+
+No call in the first three rows rejected a key, so these figures are ceilings
+of the test and not limits of the format. Nothing larger was tried.
+
+The fourth row is a real boundary. `exportFile`, the call that produces Lody's
+snapshot payload ([E-U14](evidence.md#e-u14)), failed with `key too large` when
+the store held any key whose **sort key** was longer than 512 bytes, and one
+such key was enough to fail the export of the whole store. The measure is the
+sort key, not the text and not the number of parts: the boundary fell between
+512 and the next reachable size in each of nine shapes of key, among them a
+string of 510 one-byte characters (accepted, 512 bytes) against 511 (rejected,
+513 bytes), 255 zero characters (accepted, 512 bytes, because each is escaped
+to two) against 256, and 512 `true` parts against 513.
+
+The boundary belongs to that call and not to the file format:
+
+- `exportFileV2` exported the same stores without error, and `strictFromFile`
+  read the results back, up to the ceilings in Table 11. A snapshot can
+  therefore hold a key with a sort key longer than 512 bytes, and a reader
+  must not assume otherwise.
+- The limit applied to a store filled by `put` and to one filled by
+  `importJson`. A store opened from such an `exportFileV2` file exported again
+  through `exportFile` without error, both unchanged and after one further
+  write.
+- `exportJson` is unaffected: a key of any size tried appears in a JSON
+  update.
+
+A JSON update can thus carry a key that the sender could not have put in a
+snapshot through `exportFile`.
+
+The JavaScript binding adds a limit of its own on integers, described under
+[number classes](#number-classes).
+
+### What was not established
+
+- **Other tags and other spellings in a snapshot.** The public interface offers
+  no way to make the package read a sort key of its caller's choosing, so it is
+  not known what the package does with a tag outside Table 4, with an integer
+  written in more bytes than it needs, with a float that holds a whole number
+  in the integer range, a zero, an infinity or a NaN, or with string bytes that
+  are not UTF-8. The package was never seen to write any of them.
+- **Limits above the ceilings.** Whether a key of more than 4,096 parts, a
+  string part of more than 1 MiB or a key of more than 4 MiB is accepted was
+  not tried.
+- **The snapshot container.** The framing of the key table, including its
+  index, its length directory, its run-length and compressed forms and its
+  bitmaps, was observed only in small files and is not specified here. Whether
+  a third key column codec exists was not established; two were seen.
+- **The float text between 2⁵³ and 2⁶³.** No float exists
+  in that range of magnitudes, because every binary64 value there is a whole
+  number in the integer range. The magnitude at which the package would switch
+  a float from positional to exponent form therefore cannot be observed.
+- **Integer tokens between the two rejected values.** Only the two ends of the
+  range from 2⁶³ to 2⁶⁴ − 1 were given to `importJson`.
+- **Other versions.** Every statement here is about 0.5.0.

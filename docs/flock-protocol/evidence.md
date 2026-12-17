@@ -15,6 +15,14 @@ The **Basis** column says how each row was established:
 - **Reported**: reported by a research pass and not independently re-read.
   Treat the line numbers as approximate.
 
+The rows under [tuple keys](#tuple-keys) were established without reading any
+upstream implementation, and use three further labels:
+
+- **Observed**: behaviour seen by calling the public interface of the
+  published package and comparing inputs with outputs.
+- **Declared**: read from a type declaration file in the published package.
+- **Documented**: read from the README in the published package.
+
 ## Keys and rows
 
 | Id | Location | Shows | Basis |
@@ -230,3 +238,108 @@ The rows use this shorthand:
 | <a id="e-j35"></a>E-J35 | `f = F("w")`; `f.put(["n", x], x, 5)`; `W(f, {})`, for `x` in turn: `2**64`, `2**63`, `1e19`, `1e21`, `2**53 + 2`, `0.000001`, `1e-5`, `1.5`, `-0` | Key text and value for the same number: `1.8446744073709552e+19` and `18446744073709552000`; `9.223372036854776e+18` and `9223372036854776000`; `1e+19` and `10000000000000000000`; `1e+21` and `1e+21`; `9007199254740994` and `9007199254740994`; `1e-6` and `0.000001`; `0.00001` and `0.00001`; `1.5` and `1.5`; `0` and `0`. For 2^64 the wire text is `{"version":0,"entries":{"[\"n\",1.8446744073709552e+19]":{"c":"5,0,w","d":18446744073709552000}}}`. | Observed |
 
 _Table 8: Evidence for the JSON update bundle._
+
+## Tuple keys
+
+These rows support the
+[tuple key encoding and ordering](data-model.md#tuple-key-encoding-and-ordering)
+section. They come from black-box observation of
+`@loro-dev/flock-wasm` 0.5.0, from its type declarations and from its README.
+No implementation file of the package was read, and its WebAssembly binary was
+not disassembled.
+
+### How the observations were made
+
+The package tarball was fetched from the npm registry and unpacked without
+running any install script. Its SHA-512 digest matched the integrity value the
+registry publishes for 0.5.0,
+`sha512-gfjAXSd/OewCCH1wVnOhmFdXD40p0ZPGHfGW/tIxBvqO+qcvtdH37QTYWi4PQdKXMHHH7jfGXX4Oitguf+0pkg==`.
+
+```sh
+curl -fsS -o flock-wasm-0.5.0.tgz \
+  https://registry.npmjs.org/@loro-dev/flock-wasm/-/flock-wasm-0.5.0.tgz
+echo "sha512-$(openssl dgst -sha512 -binary flock-wasm-0.5.0.tgz | base64 -w0)"
+mkdir -p node_modules/@loro-dev/flock-wasm
+tar -xzf flock-wasm-0.5.0.tgz -C node_modules/@loro-dev/flock-wasm \
+  --strip-components=1
+```
+
+Every observation used Node.js 22.23.4 on Linux and the package's Node.js entry
+point, `nodejs/index.js`, which is what `require("@loro-dev/flock-wasm")`
+resolves to. Each probe built a new `Flock` with a fixed peer id, wrote with
+explicit timestamps starting at 1000, and used small distinct values to tell
+rows apart, so that a run is repeatable.
+
+Three outputs of the package served as oracles:
+
+- **The member name** of a key is the name of its member in
+  `exportJson().entries`.
+- **The sort key** of a key is the lower index bound of the key table in the
+  snapshot of a store holding that key alone. The snapshot's own JSON
+  description gives the table's position.
+- **The order** of keys is the order of rows from `scanValues()`. For two keys
+  that the binding cannot return, the lesser is the lower index bound of the
+  snapshot of a store holding both.
+
+The following script prints the first two for one key. It is original to this
+study. Run beside the unpacked package, `node probe.cjs` prints
+`["user",42,true] 027573657200152a27`, and `node probe.cjs '["a\u0000b"]'`
+prints `["a\u0000b"] 026100ff6200`.
+
+```js
+// probe.cjs: prints the member name and the sort key of one key.
+const { Flock } = require("@loro-dev/flock-wasm");
+
+function store(key) {
+  const flock = new Flock("p");
+  flock.put(key, 1, 1000);
+  return flock;
+}
+
+function memberName(key) {
+  return Object.keys(store(key).exportJson().entries)[0];
+}
+
+// In a snapshot of one key, the key table starts with four bytes, then the
+// length of the lower index bound, then that bound: the sort key.
+function sortKeyHex(key) {
+  const file = Buffer.from(store(key).exportFile());
+  const body = file.readUInt32LE(13);
+  const metaLength = file.readUInt32LE(body);
+  const meta = JSON.parse(file.subarray(body + 4, body + 4 + metaLength).toString("utf8"));
+  const table = file.subarray(body + meta.records_by_key.offset);
+  let at = 4;
+  let length = 0;
+  for (let shift = 0; ; shift += 7) {
+    const byte = table[at++];
+    length |= (byte & 0x7f) << shift;
+    if ((byte & 0x80) === 0) break;
+  }
+  return table.subarray(at, at + length).toString("hex");
+}
+
+const key = JSON.parse(process.argv[2] ?? '["user",42,true]');
+console.log(memberName(key), sortKeyHex(key));
+```
+
+The raw probe scripts and their logs are not kept in this repository. Each row
+below gives the inputs and the calls, which are enough to repeat it.
+
+### Findings
+
+| Id | Probe | Outcome | Basis |
+| -- | ----- | ------- | ----- |
+| <a id="e-tk1"></a>E-TK1 | [`@loro-dev/flock-wasm@0.5.0` `nodejs/index.d.ts`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/nodejs/index.d.ts) lines 21–23, 31, 38–41, 114–128 | `KeyPart` is declared equal to `Value`, a recursive JSON value that includes `null`, arrays and objects. A bundle's `entries` is a record keyed by string. A scan bound is `inclusive` or `exclusive` with a key, or `unbounded`; scan options take `start`, `end` and `prefix`. The declaration file under `base64/` is identical. | Declared |
+| <a id="e-tk2"></a>E-TK2 | [`@loro-dev/flock-wasm@0.5.0` `README.md`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/README.md) lines 65, 68, 498–513, 560–570, 958–959 | Keys are described as arrays of JSON-serializable parts in an order-preserving binary encoding; keys, bounds and prefixes are said to be validated strictly, with non-JSON values rejected; scans are said to return rows sorted by key; `exportFile` is said to write a file with the `FLK2` magic. The README does not give the encoding, the order between types, or any size limit. | Documented |
+| <a id="e-tk3"></a>E-TK3 | `put(key, "v", 1000)`, then `get`, `delete`, `scanValues({ prefix: key })` and `scanValues({ start: { kind: "inclusive", key } })` on new stores, for 47 keys covering every row of [Table 3](data-model.md#accepted-parts) | The empty tuple, strings, finite numbers and booleans were accepted by every call. `[null]`, `[["a"]]`, `[[]]`, `[{"a":1}]` and `[{}]` failed `put` and `delete` with `invalid key`, and failed as a prefix or bound with a message naming number, string and boolean as the only supported types. `NaN`, both infinities, `undefined`, a sparse array, `1n`, a function and a symbol failed with a `TypeError` saying the value is not JSON-serializable. A string, a number, `null`, `undefined` and an array-like object given as the key failed with a `TypeError` saying the key must be an array. `get` returned `undefined` for every rejected key. | Observed |
+| <a id="e-tk4"></a>E-TK4 | Member name and sort key for 44 numbers written with `put`, among them `0`, `-0`, `2**53 - 1`, `2**53`, `2**53 + 2`, `2**62`, `2**63 - 1024`, `2**63`, `2**63 + 2048`, `2**64`, `-(2**63)`, `-(2**63) - 2048`, `1e15` to `1e19`, `5e-324` and `Number.MAX_VALUE` | Every whole number from −2⁶³ up to but not including 2⁶³ had a decimal member name with every digit exact (`2**62` gave `4611686018427387904`) and a sort key with a tag from `0c` to `1c`. Every other number had a tag of `21`. `-0` gave the member name `[0]` and the sort key `14`, and a later write to `[0]` replaced it. | Observed |
+| <a id="e-tk5"></a>E-TK5 | Sort key, by the method above, of each key in [Table 5](data-model.md#the-sort-key) and of `[-257]`, `[65535]`, `[0.1]`, `[1e21]`, `["a", "b"]`, `["a", ""]` and `["a\u0000"]` | The bytes in Table 5. `[-257]` gave `12 fe fe`, `[65535]` gave `16 ff ff`, `[0.1]` gave `21 bf b9 99 99 99 99 99 9a`, `[1e21]` gave `21 c4 4b 1a e4 d6 e2 ef 50`, `["a", "b"]` gave `02 61 00 02 62 00`, `["a", ""]` gave `02 61 00 02 00` and `["a\u0000"]` gave `02 61 00 ff 00`. For these part types the bytes equal those of the FoundationDB tuple layer type codes `02`, `0c` to `1c`, `21`, `26` and `27`. | Observed |
+| <a id="e-tk6"></a>E-TK6 | The 47 keys of [Table 6](data-model.md#total-order) written to three stores in three different shuffled orders, then `scanValues()`; the same store exported with `exportFile` and reopened with `strictFromFile`, and exported with `exportJson` and imported into a new store; and the lesser of eight pairs involving integers beyond 2⁵³, such as `[2**62]` against `[0.5]`, `["a"]` and `[false]`, and `[-(2**63)]` against `[-(2**64)]` | All three stores, the reopened snapshot and the imported bundle returned the order of Table 6. In each pair the lesser key was the one with the lesser sort key: `[2**62]` before `[0.5]` and `[false]` and after `["a"]`, and the integer `[-(2**63)]` before the float `[-(2**64)]`. A store given `[1]`, `["1"]`, `["é"]`, `["é"]` and `[true]` held five rows. | Observed |
+| <a id="e-tk7"></a>E-TK7 | Member name of a one-part key for each UTF-16 code unit from U+0000 to U+024F and for U+2028, U+2029, U+D7FF, U+E000, U+FEFF, U+FFFD and U+FFFF; of 28 floats from `5e-324` to `1e300`; of `["a", 1, true, "b c", -2.5, false]`; and the order of member names in the bundle of the Table 6 store | Only `"`, `\` and the characters below U+0020 were escaped, in the forms the [member name rules](data-model.md#keys-in-a-json-update) give; every other character was written as itself. `0.00001` and `0.000012345678901234568` were positional; `0.0000099`, `9.999e-6`, `0.000001` and `1.5e-10` gave `9.9e-6`, `9.999e-6`, `1e-6` and `1.5e-10`; `1e19`, `1e20`, `2**63` and `1.25e25` gave `1e+19`, `1e+20`, `9.223372036854776e+18` and `1.25e+25`. The six-part key gave `["a",1,true,"b c",-2.5,false]`. The bundle's members began `["",""]`, `[""]`, `["10"]`, `["9"]`, `["A"]`, `["\u0000"]`, `["a!"]`, `["a",""]`, `["a","b"]`, `["a",0]`, `["a",false]`, `["a"]`, which is the order of the member-name text and not the key order. | Observed |
+| <a id="e-tk8"></a>E-TK8 | `importJson({ version: 0, entries: { [name]: { c: "1000,0,peer-a", d: 1 } } })` into a new store for 70 hand-written member names, among them every name in [Table 7](data-model.md#keys-in-a-json-update); then the store's member name and sort key. Also one bundle holding `[1]` and `[1.0]` with equal clocks and different values | The results in Table 7. Rejected names failed the import with an error saying the key is not array JSON. `[9007199254740993]` gave the sort key `1b 20 00 00 00 00 00 01`; `[-9223372036854775809]` gave `0c 7f ff ff ff ff ff ff ff`; `[-9223372036854777856]` gave the float `21 3c 1f ff ff ff ff ff fe`. The two-member bundle imported without error, left one row named `[1]`, and `get([1])` returned the value of the `[1.0]` member. | Observed |
+| <a id="e-tk9"></a>E-TK9 | `exportFile()` of stores holding one key, for 26 keys, and of 23 stores holding two to seventeen keys with shared prefixes, mixed types, repeated parts, differing lengths and strings of 130 to 200 bytes; compared with `exportFileV2()`; the `records_by_key` table located from the file's JSON description | Every file began `FLK2` and equalled the `exportFileV2()` output. `key_column_codecs` was `[]` for the empty tuple alone, `"string"` for a position holding only strings and `"flock_key_part"` for a position holding any number or boolean. Values were as [Table 8](data-model.md#keys-in-a-binary-snapshot) describes, each after a variable-length length (`ca 01` for 202). The four-key store of [Table 9](data-model.md#keys-in-a-binary-snapshot) gave the table bytes `04 01 00 04 03 02 61 00 03 02 62 00 00 03 03 09 0c 09 15 0a 01 02 69 00 01 02 01 61 03 01 62 01 01 06 03 02 62 00 02 15 07`, followed by the values. Stores written as `["b"]` then `["a"]` and as `["a"]` then `["b"]` gave the same key bytes. A column of equal strings was stored once with a count; columns of long strings began with `28 b5 2f fd`. | Observed |
+| <a id="e-tk10"></a>E-TK10 | `scanValues` over the 22-key store of [Table 10](data-model.md#prefix-scans-and-bounds) with 14 prefixes and 25 combinations of prefix, `start` and `end`; each prefix result compared with a filter that keeps the keys whose leading parts equal the prefix. A further store with `["a"]` written and `["a", "x"]` written then deleted | Every prefix result equalled the filter's, including the empty prefix (all 22 keys) and `["a"]` (which excluded `["a\u0000"]`, `["a\u0000", "x"]` and `["ab"]`). An omitted prefix, `{}` and no argument each returned all 22. The bounded results are those of Table 10. A bound with no `kind`, with an unknown `kind`, or given as a bare array failed with a `TypeError`. The deleted key was returned as a row with a key and no value. | Observed |
+| <a id="e-tk11"></a>E-TK11 | In a separate process for each size: `put`, `get`, `scanValues`, a prefix scan, `exportJson`, `importJson`, `exportFile` and `strictFromFile` for keys of 1 to 4,096 parts, one string of 1,024 to 1,048,576 bytes, and 16 to 64 strings of 65,536 bytes. Then a bisection of `exportFile` followed by `strictFromFile` over _n_ from 1 to 4,096 for nine shapes: one string of _n_ one-byte characters, of _n_ U+0000, of _n_ U+00E9; _n_ parts each `"p"`, `""`, `true`, `0`, `0.5` or `2**40`. Then `exportFileV2` and `strictFromFile` for sort keys of 513 and 2,002 bytes, 4,096 parts, 1 MiB and 4 MiB | Every call but `exportFile` succeeded at every size. `exportFile` failed with `key too large`; the last accepted and first rejected sort key sizes in bytes were 512 and 513 (one-byte characters, `true`, `0`), 512 and 514 (U+0000, U+00E9, `""`), 510 and 513 (`"p"`), 504 and 513 (`0.5`), and 511 and 518 (`2**40`). With one 2,000-byte key beside a small one, `exportFile`, `strictExportFile`, `validatedExportFile`, `recoverExportFile` and `exportFileDeprecatedV1` all failed, while `exportFileV2` and `exportJson` succeeded; a store filled by `importJson` failed in the same way. `exportFileV2` output was read back by `strictFromFile` and `fromFile` at every size, and a store opened from it exported through `exportFile` unchanged and after one more `put`. | Observed |
+| <a id="e-tk12"></a>E-TK12 | `put` with the keys `[new Date(0)]`, `[new String("a")]`, `[new Number(1)]`, `["\uD800"]`, `["\uDFFF"]` and `["a\uD800b"]`; `scanValues`, `get` and `exportJson` on a store holding `["a", 2**53]` | The date was stored as the string `1970-01-01T00:00:00.000Z` and the boxed values as `"a"` and `1`. `["\uD800"]` and `["\uDFFF"]` became one row, `["�"]`, with the sort key `02 ef bf bd 00`. `scanValues` threw an error saying 9007199254740992 cannot be represented as a JavaScript number, while `get` returned the value and `exportJson` gave the member name `["a",9007199254740992]`. | Observed |
+
+_Table 9: Evidence for tuple keys._
