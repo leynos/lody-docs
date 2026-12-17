@@ -347,12 +347,12 @@ are these ([E-J33](evidence.md#e-j33)):
 
 - A fraction is dropped, towards zero: a time of 100.9 behaves as 100, and a
   time of −0.5 as 0.
-- A negative counter behaves as 0.
+- A negative counter behaves as 0, whatever its size: −1, −2^53 and −10^30
+  all did, and none was refused.
 - A time of −1 or less stays negative, so every entry of that peer is
   selected, an entry at `0,0` included.
 - A time or counter of 2^53 or more, or a time of −2^53 or less, is not
-  converted: the export fails. 2^53 − 1 was accepted. A counter of −2^53 or
-  less was not tried.
+  converted: the export fails. 2^53 − 1 was accepted.
 
 A vector in a JavaScript object therefore cannot name a clock beyond
 2^53 − 1, although clock text can hold one. The values between the probed
@@ -527,11 +527,19 @@ record, and applies the bundle as if they were absent
 ([E-J23](evidence.md#e-j23)). A reader should do the same.
 
 That rule covers the bundle and its records, not what they carry. Everything
-inside `d` and inside `m` is application content and is kept whole: nested
-objects and arrays, nested `null`, and members that happen to share a name
-with the format's own, such as `version`, `entries`, `c`, `d` or `m`
-([E-J34](evidence.md#e-j34)). A reader must not drop or reinterpret any of
-it.
+inside `d` and inside `m` is application content, and its members and
+structure are kept: nested objects and arrays, nested `null`, and members
+that happen to share a name with the format's own, such as `version`,
+`entries`, `c`, `d` or `m` ([E-J34](evidence.md#e-j34)). A reader must not
+drop a member of it or read one as part of the format.
+
+Kept does not mean byte for byte. The conversions this reference gives for
+[numbers](#numbers) and [strings](#strings-and-escaping) apply at every depth
+of `d` and `m`: the package reads a nested `9007199254740993` as
+`9007199254740992`, `-0.0` as `0`, `1e309` as `null`, and an unpaired
+surrogate as U+FFFD, keeps the last of a repeated member name, and writes
+members back in its own order ([E-J34](evidence.md#e-j34),
+[E-J21](evidence.md#e-j21)).
 
 It refuses a bundle whose `version` is not `0`, including one where `version`
 is missing or is not a whole number ([E-J23](evidence.md#e-j23)). The format
@@ -585,6 +593,15 @@ the other.
   package. What a later format would look like is unknown.
 - **Limits.** No maximum size, nesting depth or entry count was found or
   sought, beyond values nested 200 arrays deep being accepted.
+- **Committed tests.** Nothing in this repository tests these rules. The
+  published packages are the only oracle for them, and they are kept out of
+  the checkout, so every rule here rests on the probe evidence alone. An
+  implementation of a reader should carry its own tests. The selection rule
+  suits a property test: generate bundles and vectors, and check the result
+  against the pseudocode, including the `(0, 0)` fallback and the refusal at
+  2^53. The rows of Tables 5 and 6 serve as fixed examples for it, and the
+  cases of [E-J13](evidence.md#e-j13), [E-J16](evidence.md#e-j16) and
+  [E-J18](evidence.md#e-j18) for the parsing of clocks, keys and numbers.
 - **Vector slots between the probed points.** The conversions of a slot's
   numbers were observed at the values listed in the evidence, not across the
   whole range.
