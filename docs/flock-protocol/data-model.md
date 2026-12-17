@@ -641,9 +641,10 @@ names.
   U+0020.
 - A number token with no fraction and no exponent that lies in the integer
   range is that integer, exactly.
-- A number token with no fraction and no exponent from 2⁶³ to 2⁶⁴ − 1 is
-  rejected. Both ends of that range and some two thousand values inside it
-  were tried.
+- A number token with no fraction and no exponent from 2⁶³ to 2⁶⁴ − 1 was
+  rejected in every case tried: both ends of that range and some two thousand
+  values inside it. That the whole range is rejected is an inference from
+  those cases.
 - Any other number token is converted to a binary64 value. If that value is a
   whole number in the integer range, the part is that integer; otherwise it is
   a float. So a token below −2⁶³, a token above 2⁶⁴ − 1, and every token with a
@@ -898,8 +899,9 @@ The boundary belongs to that call and not to the file format:
 - The limit did not apply to a store opened from a snapshot. A store opened
   from an `exportFileV2` file that held such a key exported again through
   `exportFile` without error, both unchanged and after one further write. So
-  `exportFile` fails on an oversized key only when the store was filled by
-  `put` or by `importJson`; no other way of filling a store was tried.
+  `exportFile` was seen to fail on an oversized key when the store was filled
+  by `put` or by `importJson`, and seen not to fail when the store was opened
+  from a snapshot. No other way of filling a store was tried.
 - `exportJson` is unaffected: a key of any size tried appears in a JSON
   update.
 
