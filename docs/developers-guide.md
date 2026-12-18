@@ -40,7 +40,7 @@ Every gate is a `Makefile` target. `make help` lists them.
 | `cloud-api-check` | The generated cloud API files match what the generator produces from the pinned Lody source                                                           |
 | `evidence-check`  | Every checked row of the architecture and Loro evidence indexes still matches the pinned Lody source                                                  |
 | `openapi`         | `openapi.yaml` is a valid OpenAPI document                                                                                                            |
-| `test`            | The evidence checker, the model runner, and the cloud API generator's `--check` mode reject what they should (pytest through `uv`, and `node --test`) |
+| `test`            | The checkers and the cloud API generator reject what they should, and the Flock write clock rule holds (pytest through `uv`, and `node --test`)       |
 | `lint`            | All of the above, in that order                                                                                                                       |
 | `tlc`             | Each safety model holds, and each ablation and observation still produces its counterexample (about two minutes)                                      |
 | `tlc-liveness`    | Each liveness property holds (about ten minutes on 32 cores)                                                                                          |
@@ -184,6 +184,19 @@ When a case is added or changed, run the probe, replace the result file with
 the new output, and update the rows of the
 [Flock evidence index](flock-protocol/evidence.md#local-write-clock) that cite
 the affected cases.
+
+`make test` covers the parts of the probe that need no package. The rule
+module never loads `@loro-dev/flock-wasm`, so
+`tests/flock-local-write-clock-rule.test.mjs` tests it on the worked cases of
+the data model, and `tests/flock-local-write-clock-properties.test.mjs` checks
+its properties over seeded random replicas and writes, drawn by
+`tests/flock-local-write-clock-helpers.mjs`. The properties use a seeded
+generator, not a property-testing library, because the repository's package
+manifest is kept to its documentation tooling.
+`tests/flock-local-write-clock-results.test.mjs` checks that the summary in
+the committed results follows from the recorded cases, and that each recorded
+write is consistent with the rule. These tests cannot show what the package
+does; only a probe run can.
 
 ## 6. The evidence indexes
 
