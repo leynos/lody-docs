@@ -1120,11 +1120,13 @@ probe could detect.
   plays no part. None of the 206 recorded writes that passed a timestamp
   called `Date.now()`, and the same timestamp gave the same clock with the
   wall clock a minute ahead and a minute behind. _Observed_
-  ([E-W2](evidence.md#e-w2)). The
-  fractional part of a timestamp is discarded, a timestamp above
-  2^63 − 1 is treated as 2^63 − 1, and a timestamp that is
-  not a finite number is refused with a `TypeError` before anything changes.
-  _Observed_ ([E-W11](evidence.md#e-w11)).
+  ([E-W2](evidence.md#e-w2)). A timestamp that is not a finite number is
+  refused with a `TypeError` before anything changes. Otherwise the
+  fractional part of the timestamp is discarded, and a timestamp above
+  2^63 − 1 is treated as 2^63 − 1. _Observed_
+  ([E-W11](evidence.md#e-w11)). In the rest of this section, _the offered
+  time_ means the whole number that results, so a timestamp of 100.9 offers
+  100.
 - **The replica's current peer id**, which becomes the clock's `peerId`.
   _Observed_ ([E-W3](evidence.md#e-w3)).
 
@@ -1145,6 +1147,8 @@ The same rule as steps, for an implementer:
 
 ```plaintext
 offered := the explicit timestamp, or Date.now() when none is passed
+if offered is not a finite number:
+    fail with a TypeError, changing nothing
 offered := the integer part of offered, capped at 2^63 - 1
 (highTime, highCounter) := the greatest (physicalTime, logicalCounter)
                            among the stored entries, or (0, 0) if none
@@ -1237,8 +1241,12 @@ does not. _Observed_ ([E-W4](evidence.md#e-w4), [E-W7](evidence.md#e-w7)).
 
 A `txn()` whose callback throws is the exception. Its writes are removed, the
 highest clock falls back to what the remaining entries give, and the next
-write receives a clock that was already given out inside the failed
-transaction. _Observed_ ([E-W5](evidence.md#e-w5)). The entries that held
+write is allocated from that. It can therefore receive a clock that was
+already given out inside the failed transaction: in the recorded case, the
+next write at the same offered time did. _Observed_
+([E-W5](evidence.md#e-w5)). By the rule, a write offered above the remaining
+`highTime` would instead receive its offered time and counter 0; that was not
+probed after a failed transaction. The entries that held
 those clocks no longer exist, so no two stored entries share a clock unless
 one was copied out from inside the callback; that last case is _inferred_ and
 was not probed. The type declaration says
