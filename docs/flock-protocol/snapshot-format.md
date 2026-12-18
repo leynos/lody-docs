@@ -57,7 +57,7 @@ package, the probes, or the first reader. One, written from a draft, decoded
 71 files the package wrote and three assembled by hand, and rejected 26
 malformed ones with the expected verdict ([E-F28](evidence.md#e-f28)).
 Another, written from the page as it stood later, decoded all 1,500
-generated documents and gave the recommended verdict for each of 95
+generated documents and gave the verdict then recommended for each of 95
 hand-made files; the points its author found unclear were then probed and
 the page amended ([E-F30](evidence.md#e-f30)).
 
@@ -840,22 +840,35 @@ Two points matter to anyone comparing a reader with the package:
   two `strictImportFile` is the stricter: it rejected every file that any
   other loader rejected. Even it lets an out-of-range integer key part
   through.
-- The package does not separate "unsupported" from "corrupt". It reports an
+- The package separates none of "unsupported", "unrecognized", and
+  "corrupt". It reports an
   unrecognized codec name or tag in the same way as a damaged byte, and it
   hands any file that does not start with `FLK2` to its legacy parser, which
   fails with a generic error. Observed ([E-F20](evidence.md#e-f20)).
 
-### Telling unsupported from corrupt
+### Classifying a rejected file
 
 Since the package draws no such line, the rule below is a recommendation
-built on what the checksums make possible. It is not an observed behaviour.
+built on what the magic and the checksums make possible. It is not an
+observed behaviour. A reader should report three failures separately:
+
+- **Unsupported**: the input is recognized as a Flock snapshot, in a format
+  or with a construct that this page does not define.
+- **Unrecognized**: the input begins with neither known magic, so nothing
+  identifies it as a snapshot. The verdict makes no claim about the cause.
+  The input may be a later format under a new magic, a snapshot damaged in
+  its first four bytes, or something else, and the bytes give no way to tell
+  these apart.
+- **Corrupt**: the input begins as the format on this page does, and then
+  breaks one of its rules.
 
 A checksum that verifies makes accidental damage unlikely; it cannot rule
 out damage that happens to preserve the checksum, nor a file altered
 deliberately with its checksums recomputed. An unknown construct inside
 verified bytes is therefore more likely the work of a writer this page does
 not cover than of damage, and anything else more likely damage. The verdicts
-in Table 14 name the likelier reading, not a proven one.
+"unsupported" and "corrupt" in Table 14 name the likelier reading, not a
+proven one.
 
 The rows of Table 14 apply in order, and the first that matches gives the
 verdict. A reader should verify the directory and every table's bounds and
@@ -865,8 +878,10 @@ of the descriptor.
 
 | Condition | Verdict |
 | --------- | ------- |
+| Fewer than 4 bytes | Unrecognized |
 | The file starts with `FLOK` | Unsupported: the legacy format (see [format versions](#format-versions)) |
-| Fewer than 12 bytes, or any other magic | Corrupt, or not a snapshot |
+| The first four bytes are neither `FLK2` nor `FLOK` | Unrecognized |
+| The file starts with `FLK2` and has fewer than 12 bytes | Corrupt |
 | The directory or a table runs past the end of the file | Corrupt |
 | A checksum does not verify | Corrupt |
 | Checksums verify, and the descriptor has an unknown member or codec name | Unsupported |
@@ -879,7 +894,10 @@ _Table 14: A recommended classification of rejected files._
 
 Whether a later format would keep the `FLK2` magic and add descriptor members
 or column tags, or would change the magic, is not established. No file with a
-third magic was seen.
+third magic was seen. An unknown magic therefore has a verdict of its own,
+and a reader must not report it as either of the other two. The package
+throws the same error for each of the six files that Table 14 classes as
+unrecognized ([L1](evidence.md#h-l1) to L6; [E-F20](evidence.md#e-f20)).
 
 ## Format versions
 
@@ -1076,6 +1094,7 @@ comparing the result with that document's `exportJson()`. The SHA-256 of the
 [E-F24](evidence.md#e-f24).
 
 The probe scripts, the independent readers and the files themselves are not
-part of this repository. A few early rows of the evidence index summarize an
-input instead of listing it; those probes can be repeated in kind, not input
-for input.
+part of this repository. Each row of the evidence index states its input in
+full, with one exception that the index marks: the first run of the second
+reader ([E-F28](evidence.md#e-f28)), whose files were not kept and on which
+no finding rests.
