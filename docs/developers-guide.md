@@ -179,7 +179,9 @@ other version. It replaces `Date.now()` before loading the package, runs each
 case on fresh replicas, and reopens saved replicas in a child process. It also
 states the allocation rule independently, in `predictWrite`, and compares every
 recorded clock with it. The exit status is 1 if any write or any step of the
-replay disagrees, and 2 if the run itself fails, for example because the
+replay disagrees, or if another recorded expectation does not hold (a step
+with `holds`, such as the refusal of a timestamp that is not finite), and 2 if
+the run itself fails, for example because the
 package is missing or is another version. A write that stores an entry and
 then throws counts as a disagreement. Two runs produce identical files, apart
 from the Node.js version when that differs.

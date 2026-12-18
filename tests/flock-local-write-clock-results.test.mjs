@@ -57,6 +57,15 @@ describe('the recorded summary', () => {
     assert.equal(reads(timed), 0, 'a write with a timestamp never read the wall clock');
   });
 
+  it('counts the other recorded expectations, all of which hold', () => {
+    const expectations = results.cases.flatMap((/** @type {{ steps: object[] }} */ entry) =>
+      entry.steps.filter((step) => 'holds' in step),
+    );
+    assert.equal(results.summary.otherExpectations, expectations.length);
+    assert.ok(expectations.every((/** @type {{ holds: boolean }} */ step) => step.holds));
+    assert.equal(results.summary.otherExpectationsNotHeld, 0);
+  });
+
   it('accounts for every replayed operation', () => {
     const { counts, operations, disagreements } = results.replay;
     const total = Object.values(counts).reduce((sum, count) => sum + Number(count), 0);
@@ -86,6 +95,7 @@ describe('the recorded refusals of a timestamp that is not finite', () => {
     for (const step of steps) {
       assert.match(step.threw, /^TypeError/);
       assert.equal(step.wholeExportUnchanged, true);
+      assert.equal(step.holds, true);
       assert.equal(step.entry.clock, `${results.constants.T0},0,peer-a`);
     }
   });

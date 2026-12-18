@@ -30,9 +30,10 @@ function storedClock(fault, predicted) {
 /**
  * Build a stand-in replica class.
  *
- * @param {'none' | 'skips-a-counter' | 'throws-after-storing'} [fault] how the
- *   stand-in departs from the rule: it stores a counter one too high, or it
- *   stores the right clock and then throws
+ * @param {'none' | 'skips-a-counter' | 'throws-after-storing' | 'accepts-any-timestamp'} [fault]
+ *   how the stand-in departs from the rule: it stores a counter one too high,
+ *   it stores the right clock and then throws, or it treats a timestamp that
+ *   is not finite as time 0
  */
 export function createFakeFlock(fault = 'none') {
   return class FakeFlock {
@@ -117,6 +118,12 @@ export function createFakeFlock(fault = 'none') {
 
     /** @param {{ op: string, key: unknown[], value?: unknown, now?: number }} write */
     #write(write) {
+      if (write.now !== undefined && !Number.isFinite(write.now)) {
+        if (fault !== 'accepts-any-timestamp') {
+          throw new TypeError('the timestamp is not a finite number');
+        }
+        write.now = 0;
+      }
       const wallTime = write.now === undefined ? Date.now() : 0;
       const predicted = predictWrite(this.entries, write, wallTime, this.peer);
       if (predicted === 'rejected') {

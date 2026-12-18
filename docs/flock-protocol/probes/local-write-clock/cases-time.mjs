@@ -52,7 +52,7 @@ function addTimeCases(add) {
   ];
   for (const [tag, words, now] of explicitCases) {
     for (const [wallTag, wallTime] of independentWalls) {
-      const suffix = `explicit timestamp ${words} the superseded entry's (${wallTag.toLowerCase()})`;
+      const suffix = `explicit timestamp ${words} the superseded entry's (${String(wallTag).toLowerCase()})`;
       add(`X-${tag}-PUT-${wallTag}`, `put, ${suffix}`, (c) => {
         const flock = c.base();
         c.put(flock, TARGET, 'new', now, wallTime);
@@ -151,12 +151,15 @@ function addTimeCases(add) {
         } catch (error) {
           threw = errorText(error);
         }
+        const wholeExportUnchanged = canonical(flock.exportJson()) === before;
         c.note({
           event: op,
           now: String(now),
           threw,
           entry: observe(flock, TARGET),
-          wholeExportUnchanged: canonical(flock.exportJson()) === before,
+          wholeExportUnchanged,
+          // The expectation the report counts: a TypeError, and no change.
+          holds: wholeExportUnchanged && String(threw).startsWith('TypeError'),
         });
       }
     }

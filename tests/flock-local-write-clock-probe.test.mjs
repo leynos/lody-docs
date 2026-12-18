@@ -23,6 +23,7 @@ import {
   T0,
   TARGET,
 } from '../docs/flock-protocol/probes/local-write-clock/harness.mjs';
+import { addTimeCases } from '../docs/flock-protocol/probes/local-write-clock/cases-time.mjs';
 import { runReplay } from '../docs/flock-protocol/probes/local-write-clock/replay.mjs';
 import {
   exitStatus,
@@ -195,6 +196,8 @@ describe('summarize and exitStatus', () => {
       writesWithNoTimestamp: 1,
       wallClockReadsByWritesWithNoTimestamp: 1,
       replayDisagreements: 0,
+      otherExpectations: 0,
+      otherExpectationsNotHeld: 0,
     });
     assert.equal(exitStatus(summary), 0);
   });
@@ -216,6 +219,45 @@ describe('summarize and exitStatus', () => {
     const summary = summarize(results('none'), replay);
     assert.equal(summary.writesDisagreeingWithRule, 0);
     assert.equal(summary.replayDisagreements, 1);
+    assert.equal(exitStatus(summary), 1);
+  });
+});
+
+describe('the case for timestamps that are not finite', () => {
+  /** @type {{ id: string, title: string, run: (context: any) => void }[]} */
+  const cases = [];
+  addTimeCases((/** @type {string} */ id, /** @type {string} */ title, /** @type {any} */ run) =>
+    cases.push({ id, title, run }),
+  );
+  const notFinite = cases.filter((entry) => entry.id === 'T-NOT-FINITE');
+  const run = (/** @type {Parameters<typeof createFakeFlock>[0]} */ fault) =>
+    notFinite.map(({ id, title, run: body }) => ({ id, title, steps: record(fault, body) }));
+
+  it('holds for a replica that refuses them with a TypeError and changes nothing', () => {
+    const results = run('none');
+    assert.equal(results[0].steps.length, 6);
+    assert.ok(results[0].steps.every((step) => step.holds && step.wholeExportUnchanged));
+    const summary = summarize(results, CLEAN_REPLAY);
+    assert.equal(summary.otherExpectations, 6);
+    assert.equal(summary.otherExpectationsNotHeld, 0);
+    assert.equal(exitStatus(summary), 0);
+  });
+
+  it('gives exit status 1 for a replica that accepts them', () => {
+    const results = run('accepts-any-timestamp');
+    const summary = summarize(results, CLEAN_REPLAY);
+    assert.equal(summary.writesDisagreeingWithRule, 0);
+    assert.ok(summary.otherExpectationsNotHeld > 0);
+    assert.equal(exitStatus(summary), 1);
+    assert.ok(results[0].steps.some((step) => step.threw === null && !step.wholeExportUnchanged));
+  });
+
+  it('gives exit status 1 when the call throws something other than a TypeError', () => {
+    const steps = [{ event: 'put', threw: 'RangeError: no', wholeExportUnchanged: true }].map(
+      (step) => ({ ...step, holds: step.threw.startsWith('TypeError') }),
+    );
+    const summary = summarize([{ id: 'X', title: 'x', steps }], CLEAN_REPLAY);
+    assert.equal(summary.otherExpectationsNotHeld, 1);
     assert.equal(exitStatus(summary), 1);
   });
 });

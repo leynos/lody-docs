@@ -96,6 +96,10 @@ function changesNothing(existing, write) {
  * @returns `'no-op'`, `'rejected'`, or the clock text the write receives
  */
 function predictWrite(entries, write, wallTime, peer) {
+  // A timestamp that is not a finite number is refused before anything else.
+  if (write.now !== undefined && !Number.isFinite(write.now)) {
+    return 'rejected';
+  }
   // The clock is worked out first: at the counter limit even a write that
   // would otherwise change nothing is rejected.
   const clock = nextClock(highestClock(entries), offeredTime(write.now, wallTime));

@@ -11,6 +11,14 @@ function recordedWrites(results) {
   return results.flatMap((entry) => entry.steps.filter((step) => 'agrees' in step));
 }
 
+/**
+ * Every recorded expectation that is not a local write: the steps that carry
+ * `holds`, which says whether what was observed is what the documents state.
+ */
+function recordedExpectations(results) {
+  return results.flatMap((entry) => entry.steps.filter((step) => 'holds' in step));
+}
+
 /** Count the wall clock reads that a list of recorded writes made. */
 function wallReadsOf(steps) {
   return steps.reduce((total, step) => total + step.wallReads, 0);
@@ -26,6 +34,7 @@ function summarize(results, replay) {
   const writes = recordedWrites(results);
   const timed = writes.filter((step) => step.now !== 'omitted');
   const untimed = writes.filter((step) => step.now === 'omitted');
+  const expectations = recordedExpectations(results);
   return {
     cases: results.length,
     localWrites: writes.length,
@@ -35,12 +44,21 @@ function summarize(results, replay) {
     writesWithNoTimestamp: untimed.length,
     wallClockReadsByWritesWithNoTimestamp: wallReadsOf(untimed),
     replayDisagreements: replay.disagreements.length,
+    otherExpectations: expectations.length,
+    otherExpectationsNotHeld: expectations.filter((step) => !step.holds).length,
   };
 }
 
-/** The exit status for a summary: 1 when any observation disagrees with the rule. */
+/**
+ * The exit status for a summary: 1 when any write or replayed operation
+ * disagrees with the rule, or any other recorded expectation does not hold.
+ */
 function exitStatus(summary) {
-  return summary.writesDisagreeingWithRule > 0 || summary.replayDisagreements > 0 ? 1 : 0;
+  const failures =
+    summary.writesDisagreeingWithRule +
+    summary.replayDisagreements +
+    summary.otherExpectationsNotHeld;
+  return failures > 0 ? 1 : 0;
 }
 
 /** Render the results with one recorded step per line. */

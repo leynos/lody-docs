@@ -148,6 +148,13 @@ describe('predictWrite: writes that store nothing', () => {
     assert.equal(predictWrite(entries, write, T, 'peer-a'), `${T},1,peer-a`);
   });
 
+  it('rejects a timestamp that is not a finite number', () => {
+    for (const now of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      assert.equal(predictWrite(base(), put(now), T, 'peer-a'), 'rejected');
+      assert.equal(predictWrite({}, { op: 'delete', key: TARGET, now }, T, 'peer-a'), 'rejected');
+    }
+  });
+
   it('rejects a write at the counter limit, even one that would change nothing', () => {
     const entries = entriesOf([[TARGET, `${T},${COUNTER_MAX},peer-a`, 'old']]);
     assert.equal(predictWrite(entries, put(T), T, 'peer-a'), 'rejected');
