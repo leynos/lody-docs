@@ -663,7 +663,9 @@ names.
 - Any other number token is converted to a binary64 value. If that value is a
   whole number in the integer range, the part is that integer; otherwise it is
   a float. So a token below −2⁶³, a token above 2⁶⁴ − 1, and every token with a
-  fraction or an exponent takes this route, whatever its value.
+  fraction or an exponent takes this route, whatever its value. The conversion
+  is the package's own and is set out under
+  [reading a number token](#reading-a-number-token).
 - A token too small in magnitude to represent converts to zero, and so to the
   integer zero. The boundary is not the correctly rounded one:
   `[2.4703282292062328e-324]` converts to zero, although the nearest binary64
@@ -676,10 +678,86 @@ names.
   greatest float, is accepted, and so are `[17976931348623157e292]` and
   `[0.17976931348623157e309]`; but `[1.797693134862315700e308]`, which names
   the same number with two more digits, is rejected, and so was a token as low
-  as `[1.7976931348623156241e308]`. A reader that must match the package
-  cannot settle these cases from this document. The same holds, with a leading
-  `-`, at the negative end.
+  as `[1.7976931348623156241e308]`. The procedure below gives each of these
+  outcomes. The same holds, with a leading `-`, at the negative end.
 - An exponent may be spelt with leading zeros, as in `[1e-06]` and `[1e00]`.
+
+<a id="reading-a-number-token"></a>**Reading a number token.** The procedure
+that follows gave the package's result for every number token it was compared
+on: 88,634 tokens made for the purpose and the 14,500 of
+[E-TK14](evidence.md#e-tk14), rejections included
+([E-TK16](evidence.md#e-tk16)). It was fitted to what the package returned. It
+is not an account of how the package is built, and a token unlike those tried
+may behave otherwise.
+
+The procedure reads the characters of the token from left to right and keeps
+three things: whether the token is negative, a whole number _m_ that starts at
+zero and never exceeds 2⁶⁴ − 1, and a power of ten _e_ that starts at zero. A
+token that does not have the form the steps describe is rejected.
+
+1. **Sign.** A leading `-` makes the token negative. A leading `+` is not
+   allowed.
+2. **Whole part.** The whole part is a single `0`, or a digit from `1` to `9`
+   followed by any number of digits. Take its digits in turn. While
+   10 × _m_ + digit does not exceed 2⁶⁴ − 1, replace _m_ by that sum. The first
+   digit for which the sum would exceed 2⁶⁴ − 1 is discarded, and so is every
+   later digit of the whole part, whatever its value; each discarded digit
+   adds one to _e_.
+3. **Fraction.** If a `.` follows, at least one digit must follow it. Take the
+   digits in turn, applying the test afresh even if the whole part lost
+   digits. While 10 × _m_ + digit does not exceed 2⁶⁴ − 1, replace _m_ by that
+   sum and take one from _e_. The first digit for which the sum would exceed
+   2⁶⁴ − 1 is discarded, and so is every later digit of the fraction; these
+   leave _e_ alone.
+4. **Exponent.** If `e` or `E` follows, then an optional `+` or `-` and at
+   least one digit must follow, and nothing may follow the digits. Let _x_ be
+   the whole number the digits spell; leading zeros are allowed. If _x_
+   exceeds 2³¹ − 1, the token is rejected when _m_ is not zero and the exponent
+   has no `-`, and is otherwise the integer zero; in either case the procedure
+   ends here. If not, add _x_ to _e_, or subtract it when the exponent has a
+   `-`.
+5. **Plain whole numbers.** If the token had no fraction and no exponent, and
+   no digit was discarded, no binary64 arithmetic is done on a token that is
+   not negative: it is the integer _m_ when _m_ is below 2⁶³, and is rejected
+   otherwise. A negative token is the integer −_m_ when _m_ is at most 2⁶³.
+   When _m_ is greater, _m_ is converted to the nearest binary64 value, the
+   result is negated, and step 7 decides the class.
+6. **Scaling.** For every other token, convert _m_ to the nearest binary64
+   value _f_. Then apply the first of these that fits:
+   - If _e_ is from 0 to 308, multiply _f_ by the binary64 value nearest to
+     10 to the power _e_. If the product is infinite, the token is rejected.
+   - If _e_ is from −308 to −1, divide _f_ by the binary64 value nearest to
+     10 to the power −_e_.
+   - If _f_ is zero, the result is zero.
+   - If _e_ is above 308, the token is rejected.
+   - Otherwise _e_ is below −308: divide _f_ by the binary64 value nearest to
+     10³⁰⁸, add 308 to _e_, and apply this step again from its first case.
+7. **Class.** Give the result the sign of the token. If it is a whole number
+   in the integer range, the part is that integer, and negative zero is the
+   integer zero. Otherwise the part is that float.
+
+Every conversion, multiplication and division in steps 5 and 6 is a single
+binary64 operation that rounds to the nearest value, and to the even one of two
+equally near. Nothing is carried at a greater precision between operations.
+The inexactness the next paragraph describes comes from two places: digits
+beyond the capacity of _m_ are dropped without rounding, and the result of the
+one multiplication or division is rounded after _m_ and the power of ten have
+each been rounded already.
+
+Three tokens show the procedure at work:
+
+- `1e-23` has _m_ = 1 and _e_ = −23. The binary64 value nearest to 10²³ is
+  a little less than 10²³, so 1 divided by it rounds to the float next above
+  the one nearest to 10⁻²³. The package writes that float as
+  `1.0000000000000001e-23`.
+- `9007199254740991.0` has _m_ = 90071992547409910 and _e_ = −1. The nearest
+  binary64 value to _m_ is 90071992547409904, and a tenth of that rounds to
+  9007199254740990, a whole number in the integer range. The part is the
+  integer 9007199254740990.
+- `18446744073709551616`, which is 2⁶⁴, loses its last digit in step 2, leaving
+  _m_ = 1844674407370955161 and _e_ = 1. Step 6 converts _m_ and multiplies by
+  ten, which gives the float 2⁶⁴. Had the token been `18446744073709551619`,
+  the result would have been the same float.
 
 **The conversion is not correctly rounded.** The binary64 value that
 `importJson` gives a number token is often not the nearest one
@@ -707,13 +785,14 @@ keys are not exposed to it.
 
 A reader has to choose which neighbour to agree with. One that rounds correctly
 holds the key the _sender_ holds. One that reproduces the published conversion
-holds the key every published _receiver_ holds. This document cannot give the
-published conversion as a rule, because it was observed only through its
-results. One aid is recorded for an implementer: the JSON parser of the Rust
-`serde_json` crate, version 1.0.157 with its default features, read all 14,500
-tokens to the same key as `importJson` did, rejections included. That is an
-agreement between two sets of outputs over a finite sample, not a statement
-about how the package is built.
+holds the key every published _receiver_ holds, and the procedure under
+[reading a number token](#reading-a-number-token) is the means of doing that,
+as far as it was tested. One further aid is recorded for an implementer: the
+JSON parser of the Rust `serde_json` crate, version 1.0.157 with its default
+features, read all 14,500 tokens of [E-TK14](evidence.md#e-tk14) to the same
+key as `importJson` did, rejections included. That is an agreement between two
+sets of outputs over a finite sample, not a statement about how the package is
+built.
 
 Several member names can name one key. The package never writes two such names
 in one bundle. When a hand-made bundle held both `[1]` and `[1.0]` with equal
@@ -950,9 +1029,9 @@ The JavaScript binding adds a limit of its own on integers, described under
   in that range of magnitudes, because every binary64 value there is a whole
   number in the integer range. The magnitude at which the package would switch
   a float from positional to exponent form therefore cannot be observed.
-- **The conversion of a number token.** The rule by which `importJson` turns
-  a number token with a fraction or an exponent into a binary64 value was not
-  established, only that it is not correct rounding and that one public parser
-  agreed with it on every token tried; see
-  [keys in a JSON update](#keys-in-a-json-update).
+- **The conversion of a number token beyond the tokens tried.** The procedure
+  under [reading a number token](#reading-a-number-token) reproduced the
+  package on every token compared, but it was fitted to results, and the
+  package's own rule was not seen. Tokens longer than about 370 characters,
+  and exponents of more than fourteen digits, were not tried.
 - **Other versions.** Every statement here is about 0.5.0.

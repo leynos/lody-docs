@@ -202,7 +202,13 @@ about one in ten was affected; none of the sampled numbers with two decimal
 places was ([E-J30](evidence.md#e-j30)). A reader that rounds correctly
 therefore agrees with the replica that wrote such a key, and can disagree
 with package replicas that received it as an update. Keys made of strings,
-booleans and whole numbers in plain digits are free of the problem.
+booleans and whole numbers in plain digits within the signed 64-bit range are
+free of the problem. A whole number in plain digits outside that range is not:
+from 2^63 to 2^64 − 1 the package refused every one tried, and beyond those
+bounds it is read as a double by the same inexact conversion. The data model
+sets out a procedure that reproduced the package's reading of every number
+token it was compared on, under
+[reading a number token](data-model.md#reading-a-number-token).
 
 On output the package writes a whole number in the signed 64-bit range as
 plain digits, and any other number in the shortest form that a correctly
@@ -621,9 +627,10 @@ the other.
   it held for each sampled counter, and a counter that was not sampled may
   behave otherwise.
 - **Number text in keys.** How the package reads a fraction or an exponent in
-  key text was sampled, not characterized. The reference gives where it was
-  seen to be exact and where it was not, but no rule that predicts its result
-  for every number.
+  key text was sampled here, not characterized. The data model gives a
+  procedure that matched the package on every token it was compared on, under
+  [reading a number token](data-model.md#reading-a-number-token); it was
+  fitted to results, so a token unlike those compared may behave otherwise.
 - **Causes.** These are observations of behaviour. Why the importer turns
   `null` into a tombstone, and whether that is intended, is not known.
 

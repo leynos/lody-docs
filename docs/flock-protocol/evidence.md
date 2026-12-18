@@ -391,6 +391,210 @@ samples: it gives the generator, the seeds and the shape of each sample, but
 not the checker itself, so a repeat can be expected to agree in kind and in
 rate and not in its exact totals.
 
+The [number-token procedure](data-model.md#reading-a-number-token) of the data
+model was compared with the package by the following script, also original to
+this study. Its `procedure` function is that procedure and nothing else; the
+rest makes tokens and asks the package to import each one. Run beside the
+unpacked package with a seed, as `node numbers.cjs 0x51ed2701`, it prints one
+line for each group of tokens and a total. [E-TK16](#e-tk16) gives the two
+seeds used and the output of each.
+
+```js
+// numbers.cjs: compares the number-token procedure of the data model with the package.
+const { Flock } = require("node:module").createRequire(process.cwd() + "/")("@loro-dev/flock-wasm");
+
+const MAX = 2n ** 64n - 1n;
+const TEN = Array.from({ length: 309 }, (_, k) => Number(`1e${k}`));
+const isDigit = (c) => c !== undefined && c >= "0" && c <= "9";
+const classify = (f) =>
+  Number.isInteger(f) && f >= -(2 ** 63) && f < 2 ** 63 ? `integer ${BigInt(f)}` : `float ${bits(f)}`;
+function bits(x) {
+  const bytes = Buffer.alloc(8);
+  bytes.writeDoubleBE(x);
+  return bytes.toString("hex");
+}
+function scale(negative, m, e) {
+  let f = Number(m);
+  for (;;) {
+    if (e >= 0 && e <= 308) f *= TEN[e];
+    else if (e < 0 && e >= -308) f /= TEN[-e];
+    else if (f !== 0 && e > 308) return "rejected";
+    else if (f !== 0) {
+      f /= TEN[308];
+      e += 308;
+      continue;
+    }
+    return Number.isFinite(f) ? classify(negative ? -f : f) : "rejected";
+  }
+}
+function procedure(token) {
+  let i = 0;
+  let m = 0n;
+  let e = 0;
+  let discarded = false;
+  let plain = true;
+  const negative = token[i] === "-";
+  if (negative) i++;
+  if (token[i] === "0") {
+    if (isDigit(token[++i])) return "rejected";
+  } else if (isDigit(token[i])) {
+    for (; isDigit(token[i]); i++) {
+      if (!discarded && m * 10n + BigInt(token[i]) > MAX) discarded = true;
+      if (discarded) e++;
+      else m = m * 10n + BigInt(token[i]);
+    }
+  } else return "rejected";
+  if (token[i] === ".") {
+    plain = false;
+    let full = false;
+    const first = ++i;
+    for (; isDigit(token[i]); i++) {
+      if (!full && m * 10n + BigInt(token[i]) > MAX) full = true;
+      if (full) continue;
+      m = m * 10n + BigInt(token[i]);
+      e--;
+    }
+    if (i === first) return "rejected";
+  }
+  if (token[i] === "e" || token[i] === "E") {
+    plain = false;
+    const down = token[++i] === "-";
+    if (token[i] === "+" || token[i] === "-") i++;
+    const first = i;
+    while (isDigit(token[i])) i++;
+    if (i === first || i !== token.length) return "rejected";
+    const x = BigInt(token.slice(first));
+    if (x > 2n ** 31n - 1n) return m !== 0n && !down ? "rejected" : "integer 0";
+    e += down ? -Number(x) : Number(x);
+  }
+  if (i !== token.length) return "rejected";
+  if (!plain || discarded) return scale(negative, m, e);
+  if (!negative) return m < 2n ** 63n ? `integer ${m}` : "rejected";
+  return m <= 2n ** 63n ? `integer ${-m}` : classify(-Number(m));
+}
+function published(token) {
+  const flock = new Flock("r");
+  try {
+    flock.importJsonStr(`{"version":0,"entries":{"[${token}]":{"c":"1000,0,p","d":1}}}`);
+  } catch {
+    return "rejected";
+  }
+  const name = Object.keys(flock.exportJson().entries)[0].slice(1, -1);
+  return /^-?\d+$/.test(name) ? `integer ${BigInt(name)}` : `float ${bits(Number(name))}`;
+}
+
+let state = Number(process.argv[2]) | 0;
+function random() {
+  state = (state + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const below = (n) => Math.floor(random() * n);
+const pick = (list) => list[below(list.length)];
+const zeros = (n) => "0".repeat(n);
+function digits(n) {
+  let text = "";
+  for (let i = 0; i < n; i++) text += below(10);
+  return text;
+}
+const whole = (n) => (n === 0 ? "0" : String(1 + below(9)) + digits(n - 1));
+const sign = () => (random() < 0.3 ? "-" : "");
+const power = (limit) => pick(["e", "E"]) + pick(["", "+", "-"]) + pick(["", "0", "00"]) + below(limit);
+const mark = () => pick(["e", "e+", "e-"]);
+const NEAR = ["1844674407370955161", "184467440737095516", "9223372036854775", "1844674407370955"];
+const HEADS = ["1", "9", "1.5", "17976931348623157", "1.7976931348623157", "4.9", "5", "2.4703282292062328"];
+const EDGES = [290, 291, 292, 300, 305, 306, 307, 308, 309, 310, 315, 320, 323, 324, 325, 330, 340, 600, 616, 617];
+const HUGE = ["2147483646", "2147483647", "2147483648", "2147483649", "4294967296", "21474836470", "99999999999"];
+const CHOSEN = `0e400 -0e400 0.0e99999999999 1e-99999999999 1e99999999999 0e99999999999 1e-400 1e400 -1e400
+  18446744073709551616 18446744073709551616.0 18446744073709551615.0 18446744073709551610 -9223372036854775808
+  -9223372036854775809 -18446744073709551615 -18446744073709551616 9223372036854775807 9223372036854775808
+  18446744073709551615 1.7976931348623157e308 1.7976931348623158e308 17976931348623158e292
+  1.797693134862315700e308 1.7976931348623156241e308 01 1. .5 +1 1e 1e+ - -.5 1.e5 0x10 1_0 00 -00 0. 1e1.5
+  Infinity NaN`;
+const view = new DataView(new ArrayBuffer(8));
+function written() {
+  view.setUint32(0, below(2 ** 32));
+  view.setUint32(4, below(2 ** 32));
+  const x = view.getFloat64(0);
+  if (!Number.isFinite(x)) return "0.5";
+  const flock = new Flock("p");
+  flock.put([x], 1, 1000);
+  return Object.keys(flock.exportJson().entries)[0].slice(1, -1);
+}
+const fraction = (most) => `.${digits(1 + below(most))}`;
+const tail = (chance, limit) => (random() < chance ? power(limit) : "");
+const groups = [
+  [
+    "general",
+    12000,
+    () => sign() + whole(below(41)) + (random() < 0.6 ? fraction(40) : "") + tail(0.6, pick([30, 400, 700])),
+  ],
+  ["short", 6000, () => sign() + whole(below(18)) + (random() < 0.7 ? fraction(17) : "") + tail(0.5, 40)],
+  [
+    "near 2^64",
+    5000,
+    () => sign() + pick(NEAR) + digits(below(6)) + pick(["", "", fraction(5), ".0"]) + pick(["", "", power(20)]),
+  ],
+  ["plain whole", 4000, () => sign() + whole(15 + below(30))],
+  ["exponent near 308", 4000, () => sign() + pick([...HEADS, whole(1 + below(25))]) + mark() + pick(EDGES)],
+  [
+    "zero digits",
+    3000,
+    () =>
+      sign() +
+      pick(["0", "0.0", `0.${zeros(1 + below(30))}`]) +
+      pick(["", mark() + below(1000), mark() + whole(10 + below(5))]),
+  ],
+  [
+    "huge exponent",
+    3000,
+    () =>
+      sign() +
+      pick(["1", "0.1", "12.5", `0.${zeros(below(20))}1`, whole(1 + below(22))]) +
+      mark() +
+      pick([...HUGE, whole(9 + below(6))]),
+  ],
+  [
+    "leading fraction zeros",
+    3000,
+    () =>
+      sign() +
+      pick(["0", whole(1 + below(3))]) +
+      `.${zeros(below(330))}${digits(1 + below(25))}` +
+      pick(["", "", power(400)]),
+  ],
+  [
+    "long whole part",
+    2500,
+    () => sign() + whole(20 + below(300)) + pick(["", fraction(10), `e-${below(400)}`, `.5e-${below(400)}`]),
+  ],
+  ["written by the package", 8000, written],
+];
+let total = 0;
+let agreed = 0;
+function compare(name, tokens) {
+  let same = 0;
+  let rejected = 0;
+  for (const token of tokens) {
+    const outcome = published(token);
+    if (outcome === "rejected") rejected++;
+    if (outcome === procedure(token)) same++;
+    else console.log(`differs: ${token} package ${outcome}, procedure ${procedure(token)}`);
+  }
+  total += tokens.size;
+  agreed += same;
+  console.log(`${name}: ${tokens.size} tokens, ${same} agree, ${rejected} rejected`);
+}
+for (const [name, count, make] of groups) {
+  const tokens = new Set();
+  for (let i = 0; i < count; i++) tokens.add(make());
+  compare(name, tokens);
+}
+compare("chosen", new Set(CHOSEN.split(/\s+/)));
+console.log(`total ${total}, agree ${agreed}`);
+```
+
 ### Findings
 
 | Id | Probe | Outcome | Basis |
@@ -410,5 +614,6 @@ rate and not in its exact totals.
 | <a id="e-tk13"></a>E-TK13 | An independent check. A second encoder, decoder, member-name writer and reader, comparator and prefix range were written from the text of the tuple key section alone, without sight of the probes above, and compared with the package: every vector of Tables 3, 5, 6, 7, 9 and 10 and the 512-byte limit in six shapes; 4,000 random keys of mixed types and zero to six parts; 24 shuffled stores of 200 keys, with 400 pairs of keys in which at least one held an integer beyond 2⁵³; 1,020 scans over 12 stores, each predicted both from the prefix rule and from the byte range; 4,199 member names given to `importJson`; and 260 keys and 6 stores through the package's `base64` entry point. Node.js 22.23.4. Samples were drawn with the same 32-bit generator as the script above (`mulberry32`), seeded with `0x5EED0B01` for the keys, `0x5EED0C02` for the stores, `0x5EED0D03` for the scans, `0x5EED0E04` and `0x5EED0E05` for the member names and `0x5EED0F06` for `base64`. After the draft was corrected, the check was repeated with the seeds `0x2B5EED02`, `0x2C5EED03`, `0x2D5EED04`, `0x2E5EED05`, `0x2F5EED06` and `0x265EED07` in the same order, the last for float text, and with the table vectors parsed from the document: 934 table and limit checks in the nine shapes of [E-TK11](#e-tk11), 5,000 keys, 24 stores with 500 pairs, 1,190 scans over 14 stores, 5,232 member names, 300 keys and 6 stores through `base64`, and the member-name text of 6,714 floats | Sort keys, decoding, member-name text, the total order by both statements of it, prefix and bounded scans, the rejections and the limit agreed with the package in every case: 19,999 of 19,999 checks on the random keys and 2,040 of 2,040 on the scans. The `base64` entry point agreed with the Node.js entry point throughout. The check found four faults in the draft, all since corrected: the conversion of number tokens ([E-TK14](#e-tk14)), which accounted for every other disagreement (24 of the 24 stores after an export and import, and 359 of 4,199 member names); the rejection of `[1.7976931348623158e308]`; a miscounted length; and an ambiguous row of Table 7. It also confirmed points the draft had left open: all 2,083 whole-number tokens tried from 2⁶³ to 2⁶⁴ − 1 were rejected; `[-1e400]` was rejected; white space other than the four JSON characters, including U+000B, U+000C, U+00A0, U+2028 and U+FEFF, was rejected; each of the 32 characters below U+0020, unescaped in a string, was rejected; upper-case hexadecimal escapes and well-ordered surrogate pairs were accepted. The second pass agreed with the package on every sort key, decoding, member name, order, scan and float text (24,999 of 24,999 checks on the keys, 2,380 of 2,380 on the scans, 33,546 of 33,546 on float text) and found two further faults, also corrected: tokens at or just below the greatest finite value are rejected in some spellings (`[1.797693134862315700e308]` and `[1.7976931348623156241e308]` rejected; `[1.79769313486231570e308]`, `[17976931348623157e292]` and `[0.17976931348623157e309]` accepted), and of two member names for one key with equal clocks the one kept was the lesser text in each of ten pairs, whatever their order, including through `importJsonStr`. It also found that members of a bundle are ordered by the UTF-8 bytes of their names, that `[1e-06]` and `[1e00]` are accepted, and that a lone surrogate passed unescaped in a member name becomes U+FFFD. In a fresh sample of 14,500 tokens shaped like those of [E-TK14](#e-tk14), 2,975 differed from correct rounding. The first pass also measured how often a float key survives the journey between stores: of 19,879 random float keys, each written by the package as a member name and that name given to `importJson`, 3,925 came back as a different key, 7 of them as an integer. A fresh sample in the second pass gave 3,807 of 19,875, with 9 integers. | Observed |
 | <a id="e-tk14"></a>E-TK14 | The 14,500 number tokens that `tokens.cjs` above prints, each imported alone as `[token]` with `importJson`, and the sort key of the resulting key read back: 8,998 member names the package itself wrote for random floats, 3,979 random decimal tokens of up to 20 digits before and after the point with exponents from −350 to 349, 1,500 whole numbers of 15 to 22 digits spelt plainly or with `.0`, `e0` or `.5`, and 23 chosen cases. Each result compared with correct rounding, and with the reading of the same text by `serde_json` 1.0.157 with default features, where a value it reports as a signed 64-bit integer is that integer, a value it reports only as unsigned is a rejection, and a float is classed by the [number class](data-model.md#number-classes) rule | 11,174 tokens agreed with correct rounding and 3,326 did not: 1,688 one unit in the last place above, 1,619 one below, 11 two above, 6 two below, and 2 rejected (`1.7976931348623158e308` and `17976931348623158e292`). 47 of 175 plain whole-number tokens outside the range −2⁶³ to 2⁶⁴ − 1 were among those misread. `1e-23` gave `21 bb 28 2d b3 40 12 b2 52`, one above the correct `…51`; `4503599627370495.5` gave the integer `1b 0f ff ff ff ff ff ff`; `9007199254740991.0` gave `1b 1f ff ff ff ff ff fe`; `2.4703282292062328e-324` gave `14`. All 14,500 agreed with the `serde_json` reading, rejections included. | Observed |
 | <a id="e-tk15"></a>E-TK15 | For each of 53,794 floats, `put([x], 1)` on a new store, then the member name from `exportJson()`, reduced to its significant digits and decimal exponent and compared with the same reduction of JavaScript's `String(x)`. The floats were 40,000 random bit patterns and 10,000 random subnormal patterns from a 32-bit xorshift generator (shifts 13, 17 and 5, seed `0x9e3779b9`, two draws for each float, high word first, the high word masked with `0x800fffff` for the subnormals), then _k_ × 2⁻¹⁰⁷⁴ for _k_ from 1 to 2,000 and every power of two from 2⁻¹⁰⁷⁴ to 2¹⁰²³; values that were not finite, or that fell in the integer class, were left out. A float was counted as having a choice when the digit string one above or one below in the last place, of the same length, also read back as the same value under `Number()`. Node.js 22.23.4 | The digits and exponent were the same for all 53,794. Of these, 16,495 had a choice, and in each the package wrote the decimal that JavaScript writes, which is the one nearest the exact value. | Observed |
+| <a id="e-tk16"></a>E-TK16 | `node numbers.cjs 0x51ed2701` and `node numbers.cjs 0x0badc0de`, with the script above: every token imported alone as `[token]` through `importJsonStr`, the resulting key read from the member name of `exportJson()`, and compared with what the [procedure](data-model.md#reading-a-number-token) gives for the same token. Ten groups of generated tokens and 42 chosen ones, among them whole parts of up to 319 digits, fractions led by up to 329 zeros, exponents around ±308 and ±616, exponents of up to 14 digits, tokens with no digit but zero, tokens near 2⁶⁴, and malformed tokens. Separately, the same `procedure` function over the 14,500 tokens of [E-TK14](#e-tk14), compared with the sort keys recorded there. Node.js 22.23.4 | First seed: 44,329 tokens, all agreeing, of which the package rejected 3,160; by group, 11,907 general, 5,916 short, 4,204 near 2⁶⁴, 4,000 plain whole numbers, 1,381 with an exponent near 308, 2,016 with only zero digits, 1,366 with a huge exponent, 3,000 with leading fraction zeros, 2,500 with a long whole part, 7,997 written by the package, and the 42 chosen. The SHA-256 digest of the output, ending in a line feed, is `e3612ba77767969e69824a20c232bb143fc1e0879e96868ae5394e214b555ab8`. Second seed: 44,305 tokens, all agreeing, of which the package rejected 3,132; digest `92a0cbab2e1f379776fb3574d79c924fde41f1c21c2fd86d060d25550e6355f4`. Over the tokens of E-TK14: 14,500 of 14,500 agreed. No token was found on which the procedure and the package differ. | Observed |
 
 _Table 9: Evidence for tuple keys._
