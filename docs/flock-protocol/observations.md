@@ -279,8 +279,21 @@ stream_, which is enforced by the Streams gateway and is outside this study.
   [E-W0](evidence.md#e-w0)). The rule is known only for that release and the
   calls probed; the data model lists
   [what was not established](data-model.md#what-was-not-established-about-the-clock).
-- The Streams server's ordering, de-duplication and retention guarantees are
-  not specified in the client package.
+- The client package ships protocol documents that say how a Streams server
+  orders appends, recognizes a repeated append and drops old records
+  ([E-F1](evidence.md#e-f1), [E-F5](evidence.md#e-f5),
+  [E-F8](evidence.md#e-f8)). The client's side of each was observed against
+  a stand-in written from those documents
+  ([E-F37](evidence.md#e-f37), [E-F38](evidence.md#e-f38)). What Lody's
+  hosted gateway does was not observed; see
+  [concurrent appends](replication.md#concurrent-appends).
+- The client does not check a bootstrap for a gap between the snapshot and
+  the tail. Given a bootstrap from which a record beyond the snapshot had
+  been dropped, it applied what it received, moved its cursor past the gap
+  and reported success ([E-F30](evidence.md#e-f30)). Convergence over the
+  cloud path therefore rests on the server never serving such a bootstrap,
+  unless the reader checks for itself; see
+  [deciding coverage](replication.md#deciding-coverage).
 - No formal model or proof of Flock's convergence has been published by its
   authors, as far as this study could find. Its convergence claim is the
   informal one in the package README ([E-U1](evidence.md#e-u1)).
@@ -315,9 +328,17 @@ stream_, which is enforced by the Streams gateway and is outside this study.
    Two parts of the question stay open for Lody: the bare package was
    observed, not the daemon's own write path, and the mobile apps use release
    0.4.3, which was not run ([E-W15](evidence.md#e-w15)).
-2. What does the Streams server guarantee about the order in which
-   concurrent appends become visible to readers, and about retention of
-   updates that predate a snapshot?
+2. What does Lody's Streams gateway guarantee in practice? The protocol
+   documents in the client package say that offsets strictly increase, that
+   a repeated append from a known producer is not stored twice, and that a
+   bootstrap covers whatever has been dropped ([E-F1](evidence.md#e-f1),
+   [E-F6](evidence.md#e-f6), [E-F8](evidence.md#e-f8)). Four things were not
+   established for the hosted service: the order it gives two concurrent
+   appends, whether and for how long it remembers a producer, when it drops
+   the records that predate a snapshot, and whether it ensures that a
+   bootstrap's snapshot reaches its retained floor. A reader's state cannot
+   settle the second, because merging a duplicate changes nothing
+   ([E-F38](evidence.md#e-f38)).
 3. Who writes the `memory` and `agentConfigIndex` families, and do they have
    any ordering dependency on the rows described here?
 4. Should a local project removal be made robust against concurrent row

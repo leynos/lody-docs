@@ -68,7 +68,10 @@ For a Flock room, `streams-crdt` uses these payloads
   entries newer than the last export.
 
 Both kinds of update have the format given in
-[JSON update bundles](#json-update-bundles).
+[JSON update bundles](#json-update-bundles). The rest of this section gives
+what surrounds a payload on the stream, closely enough to take each payload
+out of a stream record. [History coverage](#history-coverage) then gives how
+a snapshot relates to the offsets it covers.
 
 Both payloads carry Flock keys, in different forms: a snapshot holds them in
 its key table ([E-TK9](evidence.md#e-tk9)), and an update names each entry by
@@ -77,6 +80,427 @@ the JSON text of its key ([E-TK7](evidence.md#e-tk7)). The
 section gives both forms, the order of keys, and the size of key above which
 `exportFile()` was seen to fail on a store filled by writes or by updates
 ([E-TK11](evidence.md#e-tk11)).
+
+Like the bundle reference, this describes the published packages from
+outside: `@loro-dev/streams-client` 0.12.2, `@loro-dev/streams-crdt` 0.20.0
+and `loro-repo` 0.25.0, driving `@loro-dev/flock-wasm` 0.5.0. Nothing here
+was taken from the implementation of any of them. Each statement cites a row
+of the [evidence index](evidence.md#stream-records-and-history), and each row
+says whether it rests on observed behaviour, a type declaration, or the
+packages' documentation.
+
+The observations were made against a stand-in for the Streams server, written
+for this study from the protocol documents that ship in the client package.
+They show what the client sends and what it accepts. They do not show what
+Lody's hosted gateway does; see
+[unknowns about stream records](#unknowns-about-stream-records).
+
+Three terms are used below. A **record** is the bytes that one append stored
+on the stream. An **item** is one length-prefixed element of a record. A
+**payload** is the Flock data itself: a bundle or a Flock file.
+
+#### Telling the three kinds apart
+
+Nothing in the stored bytes labels a record as a snapshot, an update or a
+live update. The kinds differ in where they are kept and how they reach a
+reader (Table 2).
+
+| Kind | Where it is kept | How a reader identifies it | How to decode it |
+| ---- | ---------------- | -------------------------- | ---------------- |
+| Snapshot | Not on the stream. It is a separate object, written by `PUT {stream}/snapshot/{offset}` ([E-F20](evidence.md#e-f20)) | By position: it is the body of the first part of a `GET {stream}/bootstrap` response whose `Stream-Snapshot-Offset` header is not `-1` ([E-F6](evidence.md#e-f6), [E-F18](evidence.md#e-f18)) | [Snapshot objects](#snapshot-objects) |
+| Update | On the stream: the body of one `POST {stream}` is one record ([E-F17](evidence.md#e-f17)) | Every record is one. It arrives as a later part of a bootstrap response, or in the body of a read by offset ([E-F18](evidence.md#e-f18)) | [Framing of a record](#framing-of-a-record) |
+| Live update | On the stream, written in the same way ([E-F17](evidence.md#e-f17)) | Its bytes do not differ from an update's. "Live" says only that the writer made it from a local event batch, or that the reader received it on the live feed ([E-F18](evidence.md#e-f18)) | The same |
+
+_Table 2: Where each kind of payload is kept, how a reader identifies it, and
+where its decoding is given._
+
+A read by offset never returns a snapshot, according to the protocol document
+([E-F6](evidence.md#e-f6)). A reader that has taken the bytes out can also
+check them: a Flock file begins `46 4c 4b 32` and a bundle begins `7b`
+([E-J5](evidence.md#e-j5)).
+
+#### Framing of a record
+
+A record is one or more items, with nothing before, between or after them
+([E-F10](evidence.md#e-f10), [E-F17](evidence.md#e-f17)):
+
+```text
+record = item, { item }
+item   = length, bytes
+length = 4 bytes: an unsigned big-endian count of the bytes that follow
+```
+
+In a room without content protection, each item is one JSON update bundle.
+The framing adds four bytes to each bundle and nothing else
+([E-F17](evidence.md#e-f17)).
+
+A commit, whether of one entry or of a transaction of several, produced one
+append with one item. While an append is in flight, the client holds later
+batches and sends them together as one record of several items
+([E-F19](evidence.md#e-f19)). The package's documentation gives 256 KiB as the
+size up to which it merges ([E-F10](evidence.md#e-f10)); that limit was not
+probed.
+
+Each append carried `Content-Type: application/octet-stream` and three
+producer headers, described under
+[concurrent appends](#concurrent-appends). It carried no other header. The
+client created the stream with a `PUT` that had no body and no headers, so the
+stream took the server's default content type ([E-F17](evidence.md#e-f17)).
+The protocol document treats such a stream as plain bytes whose framing is
+the client's business ([E-F2](evidence.md#e-f2)).
+
+The iOS runtime builds the same framing itself, one item to an append, with
+the same content type ([E-T16](evidence.md#e-t16)).
+
+#### Protected content
+
+A room can be opened with a payload protection provider, which seals and
+opens bytes for the transport. A record of such a room is still a sequence of
+items, but each item is an envelope rather than a bundle. Table 3 gives the
+envelope ([E-F11](evidence.md#e-f11), [E-F22](evidence.md#e-f22)).
+
+| Field | Size | Content |
+| ----- | ---- | ------- |
+| Magic | 4 bytes | `4c 53 43 45`, the text `LSCE` |
+| Version | 1 byte | `02` |
+| Kind | 1 byte | `01` for a batch of updates, `02` for a snapshot |
+| Header length | 2 bytes | Unsigned big-endian; 1 to 512 |
+| Reserved | 2 bytes | `00 00` |
+| Provider header | As given by the header length | Chosen by the provider |
+| Sealed bytes | The rest of the envelope; never empty | Chosen by the provider |
+
+_Table 3: The fields of a protected envelope, in order._
+
+Opening the sealed bytes of a kind `01` envelope gives a second sequence of
+items, framed as [above](#framing-of-a-record), and each of those is one
+bundle. Every append observed held exactly one envelope, however many bundles
+it carried ([E-F22](evidence.md#e-f22), [E-F26](evidence.md#e-f26)).
+
+The provider is also given bytes to authenticate that are not part of what it
+seals: a fixed label followed by the envelope from its magic to the end of the
+provider header ([E-F11](evidence.md#e-f11), [E-F22](evidence.md#e-f22)). For
+a snapshot, the provider is also told the snapshot's offset
+([E-F14](evidence.md#e-f14), [E-F23](evidence.md#e-f23)).
+
+These observations used a provider written for the probe, which does no
+cryptography. They establish the envelope and the order of the steps, not the
+layout of any real provider's header or sealed bytes.
+
+A reader's policy decides what it does with an item that is not an envelope.
+Under `encrypted-only` the client refused it before the adapter saw it. Under
+`allow-plaintext` it passed the item to the adapter as a bundle. A reader with
+no provider, given a protected stream, passed the envelope to the adapter,
+which refused it ([E-F12](evidence.md#e-f12), [E-F24](evidence.md#e-f24)).
+
+In a Lody workspace whose content is protected, a Machine Flock room selects
+`encrypted-only` reading and encrypted writing
+([E-T14](evidence.md#e-t14)).
+
+#### Snapshot objects
+
+A snapshot object is built from the inside out in three steps, of which the
+second and third are optional ([E-F20](evidence.md#e-f20),
+[E-F23](evidence.md#e-f23)):
+
+1. The Flock file from the adapter's `exportSnapshot()`.
+2. If the room has a snapshot codec, the codec's compression of that file.
+3. If the room is protected, a kind `02` envelope sealing the result of the
+   earlier steps.
+
+The object has no length prefix. It is the whole body of the `PUT`, which
+carried `Content-Type: application/octet-stream`. The offset in the path is
+the offset the writer's own cursor had reached
+([E-F20](evidence.md#e-f20)); see [the offsets involved](#the-offsets-involved).
+
+#### Compression
+
+The client compresses snapshots and nothing else.
+
+- **Snapshots.** The transport layer of `streams-crdt` applies a codec if the
+  application supplies one, before any sealing
+  ([E-F14](evidence.md#e-f14), [E-F20](evidence.md#e-f20),
+  [E-F23](evidence.md#e-f23)). Lody always supplies one. It compresses with
+  Zstandard, and when reading it decompresses only bytes that begin with the
+  Zstandard frame magic `28 b5 2f fd`, passing anything else through
+  unchanged ([E-T13](evidence.md#e-t13), [E-T15](evidence.md#e-t15)). A stream
+  may therefore hold a snapshot object of either form. That is Lody's own
+  codec. The configuration of protected content may supply a different one
+  in its place ([E-T13](evidence.md#e-t13), [E-T14](evidence.md#e-t14)).
+  Whether any workspace does, and what such a codec writes, was not
+  examined.
+- **Updates.** The bytes of an append were the same whether or not a codec
+  was configured ([E-F20](evidence.md#e-f20)). No update was compressed.
+- **HTTP.** The client put no `Accept-Encoding` or `Content-Encoding` header
+  on any request ([E-F18](evidence.md#e-f18)). What the HTTP stack beneath it
+  adds, and what the gateway does with it, was not observed.
+
+A reader must match the writer's choice. The package's own Zstandard codec
+failed on an uncompressed snapshot, and a reader with no codec failed on a
+compressed one ([E-F21](evidence.md#e-f21)).
+
+Lody's daemon asks for a snapshot upload five seconds after its last local
+write and sets no size threshold of its own ([E-T13](evidence.md#e-t13)).
+Under that configuration the client uploaded nothing until more than 102,400
+bytes lay between the last snapshot and the tail, which is the package's
+documented default ([E-F13](evidence.md#e-f13), [E-F25](evidence.md#e-f25)).
+
+#### How records are delivered
+
+Records reach a reader along three paths, each with its own outer encoding
+(Table 4). The record inside is the same in all three
+([E-F10](evidence.md#e-f10), [E-F18](evidence.md#e-f18)).
+
+| Path | Request | What the response holds | Where a record ends |
+| ---- | ------- | ----------------------- | ------------------- |
+| Bootstrap | `GET {stream}/bootstrap` | A `multipart/mixed` body. The first part is the snapshot object, or is empty when `Stream-Snapshot-Offset` is `-1`. Each later part is one record ([E-F6](evidence.md#e-f6), [E-F18](evidence.md#e-f18)) | At the end of its part |
+| Read by offset | `GET {stream}?offset={offset}` | The stored bytes from that offset on, up to a size the server chooses ([E-F3](evidence.md#e-f3)). In the probes each body held whole records, one after another ([E-F18](evidence.md#e-f18), [E-F28](evidence.md#e-f28)) | Not marked. The bytes are a sequence of items, which is all a reader needs. Nothing documented makes a body end at the end of an item, so a reader may have to join the next body before it can split the last one; see [extracting the payloads](#extracting-the-payloads) |
+| Live feed | `GET {stream}?offset={offset}&live=sse` | Server-sent events. A `data` event holds the standard base64 text of the bytes, and a `control` event follows with the next offset ([E-F4](evidence.md#e-f4), [E-F18](evidence.md#e-f18)) | At the end of the `data` event, as the stand-in sent one record to an event |
+
+_Table 4: The three paths by which records reach a reader._
+
+The live feed's response must carry the header
+`stream-sse-data-encoding: base64`. Without it the client took the base64
+text for the bytes themselves and failed ([E-F34](evidence.md#e-f34)). The
+base64 text may be split over several `data:` lines of one event
+([E-F4](evidence.md#e-f4), [E-F34](evidence.md#e-f34)).
+
+The documentation names a second live path, long polling, as the fallback
+when server-sent events are unavailable ([E-F6](evidence.md#e-f6)). When the
+stand-in refused the live feed, the client made no long-poll request, so that
+path is not described here ([E-F40](evidence.md#e-f40)).
+
+Through `loro-repo` with Lody's settings, the stream's path was
+`/ds/{bucket}/{stream}` with the stream identifier percent-encoded, and every
+request carried a bearer token ([E-F25](evidence.md#e-f25)). That transport
+takes no `fetch` function of its own ([E-F16](evidence.md#e-f16)), so the
+probe replaced the global one.
+
+#### Extracting the payloads
+
+This procedure is a recommendation for a host that reads a Machine Flock
+stream. It follows from the layout above, and an independent decoder that
+implements only these steps reproduced every payload of the
+[worked example](#worked-example) byte for byte
+([E-F28](evidence.md#e-f28)). It is stricter than the package where the
+package is lenient; see
+[malformed and unsupported records](#malformed-and-unsupported-records).
+
+To take the bundles out of record bytes, whether they came from one bootstrap
+part, the body of a read by offset, or one decoded `data` event:
+
+1. Split the bytes into items. Stop with an error if fewer than four bytes
+   remain where a length is due, if a length is zero, or if a length runs
+   past the end.
+2. In a protected room, require each item to be an envelope of version `02`
+   and kind `01` with a header length of 1 to 512 and reserved bytes of zero.
+   Open it, and split the result into items by step 1. In a room without
+   protection, skip this step.
+3. Require each resulting item to begin with `7b`, and read it as a bundle by
+   the [bundle reference](#json-update-bundles).
+
+To take the Flock file out of a snapshot object, first establish from the
+room's configuration which snapshot codec its writers use. The steps below
+apply when that is no codec or Lody's own. The first bytes of the object do
+not settle the question, because the output of some other codec could begin
+with either of the byte sequences tested below. If the codec is another one,
+or cannot be established, stop and report the snapshot as unsupported, and
+treat the history as not established.
+
+1. In a protected room, require an envelope of version `02` and kind `02`,
+   and open it.
+2. If the bytes begin `28 b5 2f fd`, decompress them as one Zstandard frame.
+3. Require the result to begin `46 4c 4b 32`. Bytes that do not are in an
+   encoding this procedure does not cover, such as the output of a codec
+   other than Lody's own. Report them as unsupported; do not pass them on as
+   an uncompressed snapshot.
+
+For the live feed, first join the `data:` lines of the event, remove any line
+breaks, and decode the text as standard base64. Do not act on a `data` event
+until its `control` event has arrived: the client applied nothing from a
+`data` event that had none ([E-F34](evidence.md#e-f34)).
+
+If any step fails, apply none of the response and leave the cursor where it
+was. The rule in [delivery](#delivery) then makes the next attempt read the
+same data again.
+
+The body of a read by offset needs one allowance. The server chooses how much
+to return, and the protocol document does not say that a body ends where a
+record ends ([E-F3](evidence.md#e-f3)). In every read the probes made, the
+body did end there ([E-F28](evidence.md#e-f28)), but the stand-in always
+returned everything it held from the offset, so this shows nothing about the
+hosted gateway. When step 1 fails only because the bytes end inside an item,
+a host should read on from the returned next offset and split the joined
+bodies, and treat the item as cut short only once a read returns no further
+bytes. The package's client makes no such allowance: it refused a read body
+that ended inside an item ([E-F33](evidence.md#e-f33)).
+
+#### Worked example
+
+One writer with the peer identifier `peer-a` made six commits against the
+stand-in, and a second replica then read the stream. The stand-in numbers
+offsets as 16-digit, zero-padded counts of bytes; Table 5 shows them without
+the padding. Lody's gateway may number offsets otherwise
+([E-F26](evidence.md#e-f26)).
+
+| Record | Offsets | Bytes | Items | Bundle entries |
+| ------ | ------- | ----- | ----- | -------------- |
+| 1 | 0 to 69 | 69 | 1 of 65 | `["k"]` set to `"v"` at `1000,0,peer-a` |
+| 2 | 69 to 143 | 74 | 1 of 70 | `["n"]` set to `"héllo"` at `2000,0,peer-a` |
+| 3 | 143 to 210 | 67 | 1 of 63 | `["x"]` set to `1` at `3000,0,peer-a` |
+| 4 | 210 to 338 | 128 | 2, of 63 and 57 | `["y"]` set to `2` at `4000,0,peer-a`; `["k"]` deleted at `5000,0,peer-a` |
+| 5 | 338 to 411 | 73 | 1 of 69 | `["live"]` set to `true` at `6000,0,peer-a` |
+
+_Table 5: The five records of the worked example, in a room without content
+protection._
+
+Record 1 is four bytes of length, shown here in hexadecimal, and then the 65
+bytes of the bundle, shown as text:
+
+```text
+00000041  {"version":0,"entries":{"[\"k\"]":{"c":"1000,0,peer-a","d":"v"}}}
+```
+
+The stand-in held back its answer to the append of record 3. The two commits
+made meanwhile went together as record 4, which therefore holds two items:
+
+```text
+0000003f  {"version":0,"entries":{"[\"y\"]":{"c":"4000,0,peer-a","d":2}}}
+00000039  {"version":0,"entries":{"[\"k\"]":{"c":"5000,0,peer-a"}}}
+```
+
+After record 1 the writer published a snapshot with
+`PUT {stream}/snapshot/0000000000000069`. Its Flock file is 301 bytes and
+holds the entry of record 1 alone. The second replica's bootstrap response
+was this, with the part bodies summarized:
+
+```text
+Content-Type: multipart/mixed; boundary=probe-boundary-7f3a
+Stream-Snapshot-Offset: 0000000000000069
+Stream-Next-Offset: 0000000000000338
+Stream-Up-To-Date: true
+
+part 1   301 bytes   the snapshot object, beginning 46 4c 4b 32
+part 2    74 bytes   record 2
+part 3    67 bytes   record 3
+part 4   128 bytes   record 4
+```
+
+The replica gave the adapter the 301-byte Flock file, and then, in one call,
+the four bundles of records 2 to 4. Record 5 was appended afterwards and came
+on the live feed:
+
+```text
+event: data
+data: AAAARXsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJsaXZlXCJdIjp7ImMiOiI2MDAwLDAscGVlci1hIiwiZCI6dHJ1ZX19fQ==
+
+event: control
+data: {"streamNextOffset":"0000000000000411","streamCursor":"c411","upToDate":true}
+```
+
+A read from offset 69 returned 342 bytes: records 2 to 5 with nothing between
+them. The two replicas then held the same entries
+([E-F26](evidence.md#e-f26), [E-F27](evidence.md#e-f27)).
+
+The same commits were repeated with Lody's Zstandard codec, and again with
+the codec and the probe's provider. In the protected run, record 4 is 151
+bytes:
+
+```text
+00000093                    length of the one item: 147
+4c534345 02 01 0008 0000    magic, version, kind, header length 8, reserved
+5445535448445231            the probe provider's header, 8 bytes
+a5 ff ff ff c0 84 dd ...    sealed bytes, 129 in all
+```
+
+Opening the sealed bytes gives the 128 bytes of record 4 as shown above
+([E-F27](evidence.md#e-f27)).
+
+#### Bytes at each layer
+
+A host that limits what it reads has four sizes to bound, because each layer
+of decoding changes the count. Table 6 gives them for record 4 and for the
+snapshot of the worked example ([E-F27](evidence.md#e-f27)).
+
+| Layer | No protection, no codec | No protection, Zstandard | Probe provider, Zstandard |
+| ----- | ----------------------- | ------------------------ | ------------------------- |
+| Record 4 as live-feed text | 172 characters | 172 characters | 204 characters |
+| Record 4 as stored | 128 | 128 | 151 |
+| Record 4 after opening | Not sealed | Not sealed | 128 |
+| Record 4's bundles | 63 + 57 | 63 + 57 | 63 + 57 |
+| Snapshot object as stored | 301 | 228 | 247 |
+| Snapshot after opening | Not sealed | Not sealed | 228 |
+| Snapshot's Flock file | 301 | 301 | 301 |
+
+_Table 6: Sizes at each layer of the worked example, in bytes unless stated._
+
+The sealed sizes belong to the probe's provider, which adds one byte to what
+it seals and has an eight-byte header. A real provider's overhead is not
+known. The whole bootstrap body was 863, 790 and 878 bytes in the three runs;
+the 293 bytes beyond its four parts are multipart boundaries and part
+headers, which a server chooses.
+
+Decompression is the one step that makes bytes grow. Nothing was found that
+bounds the size of a snapshot before or after it, so a host should set its
+own limit on the decompressed size and stop when it is passed.
+
+#### Malformed and unsupported records
+
+The package does not treat every path alike (Table 7). In each row marked as
+an error the client applied nothing from the response and did not save a
+cursor ([E-F33](evidence.md#e-f33), [E-F34](evidence.md#e-f34),
+[E-F35](evidence.md#e-f35)).
+
+| Input | In a bootstrap part or a live-feed event | In the body of a read by offset |
+| ----- | ---------------------------------------- | ------------------------------- |
+| A record cut short, or with stray bytes after its last item | The whole part or event went to the adapter as one item, which refused it: error | Refused by the transport: error |
+| A bundle with no length before it | Accepted as one update | Refused by the transport: error |
+| A zero-length item | Refused by the adapter: error | Refused by the adapter: error |
+| An item that is not JSON | Refused by the adapter: error | Not probed |
+| A Flock file where a bundle belongs | Refused by the adapter: error | Not probed |
+| `{"version":1,"entries":{}}` | Accepted with no effect, and the cursor moved on | Not probed |
+| A bundle of `version` 1 with an entry | Not probed through the transport. The adapter, called directly, refused it | Not probed |
+| A snapshot object the reader cannot decode | Error | Does not arise: a read by offset carries no snapshot |
+
+_Table 7: What the package did with malformed and unsupported input on each
+path._
+
+Two of these rows are leniencies a host need not copy. Accepting a bundle
+with no length before it lets a damaged record pass as a different, valid
+one. Accepting an empty bundle of an unknown version moves the cursor past a
+record whose format the reader does not understand. The procedure
+[above](#extracting-the-payloads) refuses both. The iOS runtime is lenient in
+its own way: it accepts a body that begins with `7b` as one bundle, and it
+skips a zero-length item ([E-T16](evidence.md#e-t16)).
+
+The adapter also treats one call as one import. Given several bundles at
+once, it read them all under the `version` of the first
+([E-F35](evidence.md#e-f35)). A host should check the `version` of every
+bundle for itself.
+
+#### Unknowns about stream records
+
+- **The hosted gateway.** No request was sent to Lody's Streams gateway.
+  Every observation shows the client against a stand-in that follows the
+  published protocol documents. Whether the gateway keeps each append as one
+  record, or sends one record to a live-feed event, is taken from those
+  documents, not seen. Whether it ends the body of a read by offset at the
+  end of a record is not stated in them and was not seen.
+- **Lody's provider.** The layout of the provider header and sealed bytes
+  that Lody writes in protected workspaces was not examined. Neither was
+  which workspaces are protected.
+- **Other snapshot codecs.** Protected content may be configured with a
+  snapshot codec other than Lody's Zstandard one. Whether that happens, and
+  the form of such a codec's output, is not known. The extraction procedure
+  decodes only the two forms observed.
+- **HTTP content coding.** Whether a response or a request is compressed in
+  transit, beneath the client, is not known.
+- **Long polling.** The fallback live path is documented, and was not
+  observed.
+- **Limits.** The 256 KiB merge size is documented, not probed. No limit on
+  the size of a record, a snapshot or a bootstrap response was established.
+- **Other configurations.** Lody's plaintext settings were exercised through
+  `loro-repo`, with a shorter delay before the snapshot upload than Lody
+  sets. The daemon itself was not run.
 
 ### JSON update bundles
 
@@ -95,9 +519,9 @@ An update is one JSON document encoded as UTF-8. It has no byte order mark and
 no white space between tokens, and it is exactly the text that
 `JSON.stringify` gives for the object `exportJson` returns
 ([E-J5](evidence.md#e-j5)). The adapter hands these bytes to the transport
-([E-J3](evidence.md#e-j3)). Whether the transport then compresses or encrypts
-them before they reach the stream was not examined; see
-[what was not established](#what-was-not-established).
+([E-J3](evidence.md#e-j3)). The transport puts a four-byte length before
+them, and in a protected room seals them; it does not compress them. See
+[framing of a record](#framing-of-a-record).
 
 A snapshot is not JSON. Its first four bytes are `46 4c 4b 32`, where a bundle
 begins with `7b` ([E-J5](evidence.md#e-j5)).
@@ -112,7 +536,7 @@ A bundle is an object with two members ([E-J1](evidence.md#e-j1),
 | `version` | Number | The format marker. It is always `0`. |
 | `entries` | Object | One member for each entry. The name is the [key text](#key-text) and the value is a record. |
 
-_Table 2: The members of a bundle._
+_Table 8: The members of a bundle._
 
 A record is an object with up to three members, written in this order
 ([E-J1](evidence.md#e-j1), [E-J22](evidence.md#e-j22)):
@@ -123,7 +547,7 @@ A record is an object with up to three members, written in this order
 | `d` | A value entry only | The value: any JSON value, including `null`. A tombstone has no `d`. |
 | `m` | Optional | The entry's metadata, an object. |
 
-_Table 3: The members of a record._
+_Table 9: The members of a record._
 
 The example below is a real bundle, set out on several lines for reading. The
 peer `peer-a` wrote three of its entries at one time, so their counters rise:
@@ -267,7 +691,7 @@ The difference between a tombstone and a `null` value is the presence of the
 | `null` value | `{"c":"5,0,p","d":null}` | `data` is `null` |
 | Tombstone | `{"c":"5,0,p"}` | No `data` property |
 
-_Table 4: How a value, a `null` value, and a tombstone are written._
+_Table 10: How a value, a `null` value, and a tombstone are written._
 
 A reader must therefore test whether `d` is present, not whether its value is
 `null`. Many JSON libraries map an absent member and a `null` member to the
@@ -385,7 +809,7 @@ A vector in a JavaScript object therefore cannot name a clock beyond
 points were not tested, so the pseudocode is a rule fitted to those points
 and not one shown for every number.
 
-Table 5 applies the rule to the example bundle above. Its entries are
+Table 11 applies the rule to the example bundle above. Its entries are
 `dotlodyPath` at `1766000000000,0,peer-a`, the `null` value `localProject` at
 `1766000000000,1,peer-a`, the `providerSetup` tombstone at
 `1766000000000,3,peer-a`, and `agentConfig` at `1766000005000,0,peer,b`. Each
@@ -405,7 +829,7 @@ vector is written as its slots, in the form `peer: time, counter`
 | `peer: 3532000000000, 0` | All four | `peer` is not the peer `peer,b` |
 | `peer-a: 1766000000000, 3` and `peer,b: 1766000005000, 0` | None | Every entry is covered |
 
-_Table 5: The entries of the example bundle that each `fromVersion` selects._
+_Table 11: The entries of the example bundle that each `fromVersion` selects._
 
 No entry of that bundle has a clock of `0,0`. For that case, take a bundle
 with `zero` at `0,0,A`, `one` at `0,1,A`, the tombstone `zt` at `0,0,T`, and
@@ -419,7 +843,7 @@ with `zero` at `0,0,A`, `one` at `0,1,A`, the tombstone `zt` at `0,0,T`, and
 | `B: 7, 0` | `one` | `b` equals the slot; `zero` and `zt` equal the fallback |
 | `A: 0, 1` | `b` | Both entries of `A` are covered; `zt` equals the fallback |
 
-_Table 6: Selection from a bundle that holds a clock of `0,0`._
+_Table 12: Selection from a bundle that holds a clock of `0,0`._
 
 The rule compares one maximum for each peer, not a set of entries, which is
 the cause of [the version vector hole](#the-version-vector-hole).
@@ -515,7 +939,7 @@ value of the same record ([E-J35](evidence.md#e-j35)):
 | 10^-6 | `1e-6` | `0.000001` |
 | 1.5 | `1.5` | `1.5` |
 
-_Table 7: One number as the package writes it in key text and in a value._
+_Table 13: One number as the package writes it in key text and in a value._
 
 The record below shows the 2^64 row on the wire, with the number as the second
 key part and as the value:
@@ -609,10 +1033,12 @@ the other.
 
 #### What was not established
 
-- **Transport framing.** Only the bytes the adapter exchanges with the
-  transport were observed. Whether the transport compresses, encrypts or
-  frames them before they are stored on the stream was not examined, and no
-  stream was read.
+- **Transport framing.** The bundle probes observed only the bytes the adapter
+  exchanges with the transport. What the transport adds was examined
+  separately and is given under [what is appended](#what-is-appended), with
+  its own list of
+  [unknowns](#unknowns-about-stream-records). No stream of the hosted
+  service was read.
 - **Lody's writers.** The probes drove the published packages directly. They
   did not establish which peer identifiers Lody uses, whether any Lody writer
   stores `null` or metadata, or whether any uses a pruning time.
@@ -629,7 +1055,7 @@ the other.
   checkout. An implementation of a reader should carry its own tests. The
   selection rule suits a property test: generate bundles and vectors, and
   check the result against the pseudocode, including the `(0, 0)` fallback
-  and the refusal at 2^53. The rows of Tables 5 and 6 serve as fixed
+  and the refusal at 2^53. The rows of Tables 11 and 12 serve as fixed
   examples for it, and the cases of [E-J13](evidence.md#e-j13),
   [E-J16](evidence.md#e-j16) and [E-J18](evidence.md#e-j18) for the parsing
   of clocks, keys and numbers.
@@ -682,7 +1108,7 @@ values that are easy to confuse:
 | Server lower bound | A version vector over the records this replica knows the stream to hold: those it has read from the stream and those it has appended to it | Inferred by the replica as it reads and appends |
 | Version summary | `version()` or `inclusiveVersion()` of the local Flock | The local replica's own state and history |
 
-_Table 8: The three values involved in a replica's replication state._
+_Table 14: The three values involved in a replica's replication state._
 
 A _checkpoint_ is a fourth thing: the stored record that binds a cursor to one
 replica's copy of the data, described under
@@ -787,10 +1213,315 @@ merge is idempotent. This is at-least-once delivery to an idempotent receiver
 persist, then commit the offset" in log consumers
 [[17]](references.md#ref-17).
 
-Server-side ordering, de-duplication and retention were not examined; no
-server specification ships with the client packages. The protocol described
-here needs only that an appended update is eventually readable by every
-replica that keeps reading.
+The client package ships two protocol documents that say what a server does
+about ordering, de-duplication and retention. What they say, what the client
+was seen to do, and what remains unknown about the hosted gateway are set out
+under [history coverage](#history-coverage) and
+[concurrent appends](#concurrent-appends). The protocol described here needs
+that an appended update is eventually readable by every replica that keeps
+reading, either as a record or folded into a snapshot.
+
+### History coverage
+
+A stream need not keep every record for ever. This section gives how a
+snapshot relates to the records it replaces, what a reader can learn about
+records that have been dropped, and how a host can decide whether what it was
+given is the whole history. Its evidence is of the same kinds, and has the
+same limits, as that of [what is appended](#what-is-appended).
+
+#### The offsets involved
+
+An offset names a position between records. The protocol document makes it an
+opaque string that a client must not interpret, but two offsets of one stream
+can be compared as text to find which is earlier. The offset `-1` stands for
+the beginning of the stream ([E-F1](evidence.md#e-f1)). The same document
+says that one server implementation writes an offset as a zero-padded decimal
+count of bytes ([E-F7](evidence.md#e-f7)), and the stand-in did the same.
+The form of the hosted gateway's offsets was not observed.
+
+Three offsets matter to coverage (Table 15).
+
+| Offset | Where a reader finds it | What it means |
+| ------ | ----------------------- | ------------- |
+| Snapshot offset | The `Stream-Snapshot-Offset` header of a bootstrap response, or of a `HEAD` of the stream; `-1` or absent when there is no snapshot ([E-F5](evidence.md#e-f5), [E-F6](evidence.md#e-f6)) | The snapshot is the result of folding every record before this offset. A record at or after it is not in the snapshot ([E-F5](evidence.md#e-f5)) |
+| Next offset | The `Stream-Next-Offset` header of a bootstrap or read response, or the `streamNextOffset` of a `control` event ([E-F3](evidence.md#e-f3), [E-F4](evidence.md#e-f4), [E-F6](evidence.md#e-f6)) | The position after everything the response returned. It is what a reader stores as its cursor |
+| Retained floor | No header of a bootstrap, read or `HEAD` response gives it ([E-F3](evidence.md#e-f3), [E-F6](evidence.md#e-f6)) | The earliest position the server still holds. A read from an earlier offset is answered `410 Gone` ([E-F3](evidence.md#e-f3)) |
+
+_Table 15: The offsets that decide whether a snapshot and a tail cover the
+history._
+
+The writer was observed to publish a snapshot at the offset its own cursor
+had reached, after a `HEAD` of the stream. Commits made while that was under
+way were appended as usual, and the snapshot held exactly the writes whose
+records lay before its offset ([E-F20](evidence.md#e-f20),
+[E-F36](evidence.md#e-f36)). That agrees with the documented meaning.
+
+A snapshot and the retained tail cover the history exactly when the retained
+floor is no later than the snapshot offset, or, with no snapshot, when
+nothing has been dropped.
+
+The protocol document puts the duty of keeping that true on the server. A
+server may keep the records before a snapshot for a time. Once it has dropped
+any, a read from before the floor must be answered `410 Gone`, and a bootstrap
+must be able to give a snapshot that covers the floor
+([E-F5](evidence.md#e-f5), [E-F6](evidence.md#e-f6)). Whether Lody's gateway
+honours this, and when it drops records, is not known.
+
+#### What the client checks
+
+The client reads the bootstrap headers and trusts them. A bootstrap part
+carries no offset, so nothing in the response shows where the tail begins
+([E-F6](evidence.md#e-f6), [E-F30](evidence.md#e-f30)).
+
+In the probes a writer appended four records, `w1` to `w4`, at offsets 0, 77,
+154 and 231, ending at 308, and a snapshot at 154 held `w1` and `w2`. A new
+replica then joined ([E-F29](evidence.md#e-f29),
+[E-F30](evidence.md#e-f30)):
+
+- With no snapshot and nothing dropped, it applied the four records and saved
+  the cursor 308.
+- With the snapshot and nothing dropped, and again with the records before
+  154 dropped, it applied the snapshot and then `w3` and `w4`, and saved 308.
+  Both replicas ended equal to the writer.
+- With the records before 231 dropped, the bootstrap headers were the same as
+  in the previous case. The replica applied the snapshot and `w4`, saved 308,
+  and reported no error. It never held `w3`.
+
+The last case is the one a host must guard against: the client cannot detect
+a gap between the snapshot and the tail, and it moves its cursor past the
+gap.
+
+Table 16 gives what the client did with bootstrap responses whose metadata
+was missing or inconsistent ([E-F32](evidence.md#e-f32)).
+
+| Bootstrap response | What the client did |
+| ------------------ | ------------------- |
+| No `Stream-Next-Offset`, or no `Stream-Snapshot-Offset` | Failed with a protocol error; applied nothing; saved no cursor |
+| A `Content-Type` that is not `multipart/mixed`, or a body with no parts | The same |
+| `Stream-Snapshot-Offset: -1` with snapshot bytes in the first part | Ignored the snapshot, applied the tail, saved the cursor, and reported no error |
+| A snapshot offset with an empty first part | Applied the tail alone, saved the cursor, and reported no error |
+| A next offset earlier than the snapshot offset | Accepted it and stored that next offset as the cursor |
+| No `Stream-Up-To-Date` | Made one read from the next offset, then went on as usual |
+
+_Table 16: What the client did with missing or inconsistent bootstrap
+metadata._
+
+#### Deciding coverage
+
+This is a recommendation, not something the client does. It rests on one
+documented rule: a read from an offset is answered `410 Gone` exactly when
+that offset lies before the retained floor ([E-F3](evidence.md#e-f3)). A read
+from the snapshot offset therefore asks the server the question directly. The
+rule was not tested against the hosted gateway.
+
+After a bootstrap, with snapshot offset `S` and next offset `N`:
+
+1. If either header is missing, if the body is not `multipart/mixed` with at
+   least one part, if `S` is `-1` while the first part has bytes, if `S` is
+   an offset while the first part is empty, or if `N` sorts before `S`, the
+   answer is **indeterminate**.
+2. Decode the tail by [extracting the payloads](#extracting-the-payloads),
+   and, when `S` is an offset, the snapshot too. When `S` is `-1` there is no
+   snapshot, and the empty first part is not decoded. Apply nothing yet to
+   the durable replica. Keep the bytes of the later parts, joined in order:
+   this is the bootstrap tail.
+3. Read from `S`, or from `-1` when there is no snapshot. A server may return
+   only part of what it holds, and nothing documented makes a body end where
+   a record ends ([E-F3](evidence.md#e-f3)). So read again from each
+   `Stream-Next-Offset` until both of these hold: a next offset has been
+   returned that equals `N` or sorts after it, and the bodies joined so far
+   do not end inside an item. They end inside an item when splitting them by
+   step 1 of [extracting the payloads](#extracting-the-payloads) leaves
+   fewer than four bytes where a length is due, or meets a length that runs
+   past the end. Join the bodies in order: this is the read tail. Call the
+   last next offset `R`.
+4. If any of those reads is answered `410`, records after the snapshot have
+   been dropped: the history is **not covered**.
+5. If any is answered otherwise than `200` or `410`, or a read returns a next
+   offset no later than the one it started from before the reading of step 3
+   is complete, the answer is **indeterminate**.
+6. Compare the bootstrap tail with the first bytes of the read tail, over the
+   whole length of the bootstrap tail. If the read tail is shorter, or the
+   bytes differ, the bootstrap and the stream disagree: the history is **not
+   covered**.
+7. Take the bundles out of the read tail by
+   [extracting the payloads](#extracting-the-payloads), as for any body of a
+   read by offset. If that fails, the answer is **indeterminate**.
+8. Otherwise the snapshot and the read tail **cover** the history. Apply the
+   snapshot's Flock file, when `S` is an offset, and then the bundles of
+   step 7; when `S` is `-1`, apply the bundles alone. Persist, and save `R`
+   as the cursor.
+
+Three points of this procedure are deliberate.
+
+- A `200` in step 3 shows only that the server still holds everything from
+  `S` on. It does not show that the bootstrap returned all of it, so the
+  comparison in step 6 is required.
+- The host applies the bundles of the read tail and saves `R`, not those of
+  the bootstrap tail and `N`. A bootstrap that lacks its last records then
+  does no harm: those records are in the read tail, and the cursor is the
+  offset the server gave for exactly the bytes applied. The read tail may
+  also hold records appended after the bootstrap, which `R` accounts for.
+  A read that passes `N` may stop part of the way through such a record,
+  which is why step 3 reads on to the end of an item: stopping at the first
+  offset past `N` could leave a cut item, and a covered history would then
+  be reported as indeterminate.
+- The only use made of an offset's form is the comparison of two offsets as
+  text, which the protocol permits ([E-F1](evidence.md#e-f1)).
+
+The decision has limits, and "covered" should be read with them in mind. It
+establishes that the tail is continuous from the snapshot offset and that the
+bootstrap agrees with the stream. It takes two things on trust.
+
+- **The snapshot's content.** Nothing a reader can fetch shows that the
+  snapshot holds everything that the records before its offset held. Once
+  those records are dropped, a snapshot that left out an entry cannot be told
+  from a faithful one. The writer was seen to export its snapshot from the
+  replica whose cursor stood at the snapshot offset
+  ([E-F36](evidence.md#e-f36)), and no snapshot observed lacked an entry, but
+  the protocol leaves the content of a snapshot to the client that publishes
+  it ([E-F5](evidence.md#e-f5)).
+- **The server's answers.** The decision assumes that a read returns the
+  stored bytes of the range asked for, and that `410` is answered as
+  documented. Neither was tested against the hosted gateway.
+
+Table 17 applies the steps to the stream of the probes. For its first five
+rows the bootstrap response and the answer to the read were captured from the
+stand-in, which is written to follow the documented rule, and the independent
+decoder reached the decision shown from those captures alone
+([E-F28](evidence.md#e-f28), [E-F41](evidence.md#e-f41)). The stand-in
+answered each successful read in one response, whose next offset was 308.
+The last row follows from step 1.
+
+| Case | Snapshot offset | Floor | Read from the snapshot offset | Decision |
+| ---- | --------------- | ----- | ----------------------------- | -------- |
+| Replay from the original start | `-1` | None | `200` from `-1` | Covered: apply `w1` to `w4` |
+| Snapshot, and nothing dropped | 154 | None | `200` | Covered: apply the snapshot, then `w3` and `w4` |
+| Snapshot that covers the dropped records | 154 | 154 | `200` | Covered: the same |
+| Records dropped beyond the snapshot | 154 | 231 | `410` | Not covered: `w3` is missing |
+| Records dropped and no snapshot | `-1` | 77 | `410` from `-1` | Not covered |
+| A header missing, or the snapshot offset and the first part in disagreement | Any | Any | Not made | Indeterminate |
+
+_Table 17: Worked coverage decisions for a stream of four records with a
+snapshot at offset 154._
+
+In every case that is not "covered", a host should apply nothing to its
+durable replica and save no cursor. A fresh bootstrap may succeed where the
+first did not, because a snapshot can be published, and records dropped,
+between the requests of the procedure.
+
+Two further signals exist and were not relied on. Where a server's offsets
+are counts of bytes, the sizes of the tail's records should add up to the
+distance from `S` to `N`; that held for the stand-in
+([E-F28](evidence.md#e-f28)) but an offset is opaque by the protocol's own
+rule. The protocol document also describes an experimental way of reading a
+stream backwards, whose response says when it has reached the retained floor
+([E-F9](evidence.md#e-f9)). It was not exercised, and whether Lody's gateway
+offers it is not known.
+
+#### Testing the decision
+
+Nothing in this repository tests the decision. The independent decoder ran a
+fixed set of cases over saved bytes ([E-F28](evidence.md#e-f28)); that is a
+check of examples, not a property test, and the worked decisions of Table 17
+are examples too. An implementation should carry tests of its own.
+
+- **A property test of the steps.** Generate the bootstrap headers, present
+  and absent; a first part that is empty or not; tail parts; and a sequence
+  of read responses with their statuses, next offsets and bodies, including
+  reads that return only part of the range and reads that stop inside an
+  item. Check the result against steps 1 to 8 written out as a reference
+  function, with the rows of Table 17 and the variations of
+  [E-F28](evidence.md#e-f28) as fixed examples. Properties
+  worth stating on their own: the answer is never "covered" when a read was
+  answered `410`, or when the bootstrap tail is not the beginning of the
+  read tail; nothing reaches the durable replica unless the answer is
+  "covered"; and the cursor saved is always the next offset of the last read
+  whose bytes were applied.
+- **A model check or a proof of the rule beneath them.** The statement that a
+  snapshot and the retained tail cover the history exactly when the retained
+  floor is no later than the snapshot offset is a lemma about an ideal
+  server, not an observation. It suits a bounded model check over a short
+  stream, or a proof. Its assumptions should be written as axioms: the
+  snapshot is the fold of every record before its offset; a read returns the
+  stored bytes of the range asked for; and a read is answered `410` exactly
+  when its offset lies before the floor. The first two are the things the
+  decision takes on trust above. They stay assumptions in such a model, and
+  are not made true by it. The existing
+  [formal model](formal-model.md#flockreplication) has no snapshots and does
+  not cover the lemma.
+
+#### Recovering from a stale offset
+
+A replica whose stored cursor lies before the retained floor is told so by
+the `410` that answers its read. The client recovered without help
+([E-F31](evidence.md#e-f31)). The replica in the probe held `w1`, a cursor of
+77 and one local write that it had not yet sent; the floor was 154.
+
+1. Its read from 77 was answered `410`.
+2. It fetched a bootstrap and applied it to a separate, temporary replica
+   made by the adapter, leaving its own replica untouched.
+3. It appended its unsent local write.
+4. It fetched a second bootstrap, and applied that snapshot and tail to its
+   own replica.
+5. It saved its cursor once, at the next offset of the second bootstrap.
+
+Afterwards it held every key, its own included. Joining rather than syncing
+once took the same course and then opened the live feed from the new cursor.
+
+This recovery inherits the limit of
+[what the client checks](#what-the-client-checks): each bootstrap is trusted.
+
+#### Order of apply, persist and cursor
+
+Coverage does not change the rule in [delivery](#delivery). In every probe
+that ended in an error, whether from a record that could not be decoded, a
+snapshot the reader could not read, or metadata it refused, the client had
+saved no cursor ([E-F21](evidence.md#e-f21), [E-F24](evidence.md#e-f24),
+[E-F32](evidence.md#e-f32), [E-F33](evidence.md#e-f33)). After a bootstrap it
+saved the cursor once, when the snapshot and the whole tail had been applied.
+
+A host should keep the same order and put the coverage decision in front of
+it: decide that the history is covered while the bootstrap is still held
+apart from the durable replica, and only then apply, persist and save the
+cursor. Applying first would leave an incomplete history in the replica
+whenever the decision went the other way. The client's own recovery from a
+stale offset stages a bootstrap in the same manner, in a temporary replica
+([E-F31](evidence.md#e-f31)).
+
+### Concurrent appends
+
+Several replicas append to one stream without coordinating. Table 18
+separates what the client was seen to do, what the protocol document says a
+server does, and what is not known about Lody's gateway.
+
+| Question | Observed of the client | Documented for a server | Not known |
+| -------- | ---------------------- | ----------------------- | --------- |
+| Order between writers | No request named an expected offset or a place in a sequence. Two writers' records were stored in the order the stand-in accepted them, which was not the order of the commits ([E-F37](evidence.md#e-f37)) | Offsets strictly increase, and bytes are ordered by offset ([E-F1](evidence.md#e-f1)). A conditional append exists in the client's declarations and was not used ([E-F15](evidence.md#e-f15)) | Which of two concurrent appends the gateway places first |
+| Order within a writer | One append at a time. Batches that arrive meanwhile wait and go together in the next append ([E-F19](evidence.md#e-f19)) | A server must handle the appends of one producer one at a time ([E-F8](evidence.md#e-f8)) | Nothing further |
+| A retried append | The retry had the same body and the same three producer headers as the first attempt ([E-F38](evidence.md#e-f38)) | A server that tracks producers answers a repeat with `204` and stores nothing ([E-F8](evidence.md#e-f8)) | Whether the gateway tracks producers |
+| Duplicates on the stream | When the stand-in ignored the producer headers, the record was stored twice. A reader that applied both ended equal to the writer ([E-F38](evidence.md#e-f38)) | A server that does not store a record and its producer state together may accept a retry twice after a crash, and may forget a producer after a time ([E-F8](evidence.md#e-f8)) | Whether the gateway ever stores a record twice |
+| A restarted writer | Each new instance of the client chose a new random producer identifier and began at epoch 0, sequence 0. After an append that was stored but never acknowledged, the restarted replica read its own record back and did not append it again ([E-F39](evidence.md#e-f39)) | A producer that restarts is expected to raise its epoch ([E-F8](evidence.md#e-f8)) | Nothing further |
+
+_Table 18: Ordering and de-duplication of appends: observed, documented and
+unknown._
+
+The three producer headers are `Producer-Id`, `Producer-Epoch` and
+`Producer-Seq`. The sequence rose by one for each append, not for each item
+([E-F17](evidence.md#e-f17), [E-F19](evidence.md#e-f19)).
+
+Two conclusions follow for a host.
+
+- **Order is not meaningful.** Two writers' records for one key were stored
+  in one order and resolved by their clocks in the other
+  ([E-F37](evidence.md#e-f37)). A reader must merge by clock, as
+  [applying a bundle](#applying-a-bundle) describes, and must not treat a
+  later record as newer.
+- **Duplicates must be harmless.** Because a new producer identifier is
+  chosen at each start, no server can recognize a repeat that crosses a
+  restart of the client. Merging is idempotent, so a duplicate changes
+  nothing in the replica. That also means a reader's state cannot show
+  whether the server stored one copy or two.
 
 ### `syncOnce`
 
@@ -962,7 +1693,8 @@ client write is the local CRDT write.
 
 **Mobile.** The iOS runtime has no `loro-repo`. It records `flock.version()`,
 mutates, commits, and appends `exportJson(version)` to the stream as one
-frame ([E-T11](evidence.md#e-t11)). It does not wait for the daemon to act on
+frame ([E-T11](evidence.md#e-t11)), which is a record of one item
+([E-T16](evidence.md#e-t16)). It does not wait for the daemon to act on
 anything it writes ([E-T10](evidence.md#e-t10)).
 
 ## What the model keeps
@@ -971,4 +1703,6 @@ anything it writes ([E-T10](evidence.md#e-t10)).
 deltas, an in-memory and a durable copy per replica, a cursor, crash and
 restart, connectivity loss, and the initial join upload. It idealizes delta
 export as exact set difference against the stream, so it does not model the
-version vector hole. See [formal model](formal-model.md#flockreplication).
+version vector hole. It has no snapshots, no dropped records and no framing,
+so [history coverage](#history-coverage) lies outside it. See
+[formal model](formal-model.md#flockreplication).

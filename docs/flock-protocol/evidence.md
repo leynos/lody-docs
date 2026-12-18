@@ -16,10 +16,11 @@ The **Basis** column says how each row was established:
   Treat the line numbers as approximate.
 
 The rows under [JSON update bundles](#json-update-bundles),
-[tuple keys](#tuple-keys), [local write clock](#local-write-clock) and
-[clocks](#clocks), and those under [version summaries](#version-summaries),
-and row [E-U3](#e-u3), were established without reading any upstream
-implementation, and use three further labels:
+[tuple keys](#tuple-keys), [local write clock](#local-write-clock),
+[clocks](#clocks), [version summaries](#version-summaries) and
+[stream records and history](#stream-records-and-history), and row
+[E-U3](#e-u3), were established without reading any upstream implementation,
+and use three further labels:
 
 - **Observed**: behaviour seen by calling the public interface of the
   published package and comparing inputs with outputs.
@@ -149,6 +150,11 @@ _Table 5: Evidence for local projects and retired commands._
 | <a id="e-t10"></a>E-T10 | `apps/mobile/ios/packages/cloud-runtime/src/runtime/provider-settings.ts` [529–558](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/mobile/ios/packages/cloud-runtime/src/runtime/provider-settings.ts#L529-L558) | iOS cancellation: marker append, then clean-up; `Date.now()` timestamps. | Checked |
 | <a id="e-t11"></a>E-T11 | `apps/mobile/ios/packages/cloud-runtime/src/runtime/archive-session.ts` [96–104](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/mobile/ios/packages/cloud-runtime/src/runtime/archive-session.ts#L96-L104) | iOS append of one JSON frame to the stream. | Checked |
 | <a id="e-t12"></a>E-T12 | `.agents/docs/cli-lib-local-loro-data-plane.md` [30–33](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/.agents/docs/cli-lib-local-loro-data-plane.md#L30-L33), [86–89](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/.agents/docs/cli-lib-local-loro-data-plane.md#L86-L89), [102–105](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/.agents/docs/cli-lib-local-loro-data-plane.md#L102-L105) | Local data plane rules: authentication, room bridging, no cloud status forwarding. | Read |
+| <a id="e-t13"></a>E-T13 | `apps/cli/src/lib/loro/streams-transport.ts` [100–112](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/cli/src/lib/loro/streams-transport.ts#L100-L112) | The daemon's transport always has a snapshot codec: Lody's own, unless protected content supplies one. For plaintext content, snapshot upload is always permitted, with `debounceMs: 5_000`. The daemon passes no byte threshold, so the package's default stays in force ([E-F13](#e-f13), [E-F25](#e-f25)). | Read |
+| <a id="e-t14"></a>E-T14 | `apps/cli/src/lib/loro/streams-transport.ts` [113–125](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/cli/src/lib/loro/streams-transport.ts#L113-L125); `packages/shared/src/workspace-streams-content.ts` [13–25](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/packages/shared/src/workspace-streams-content.ts#L13-L25), [50–94](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/packages/shared/src/workspace-streams-content.ts#L50-L94) | Content is `plaintext` or `protected`. Protected content must resolve every room, a Machine Flock room of the workspace included, to a provider with `readPolicy: 'encrypted-only'` and `writePolicy: 'encrypt'`. | Read |
+| <a id="e-t15"></a>E-T15 | `packages/shared/src/streams-snapshot-codec.ts` [7–33](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/packages/shared/src/streams-snapshot-codec.ts#L7-L33) | Lody's snapshot codec: compress with Zstandard; decompress only bytes that begin `28 b5 2f fd`, and return anything else unchanged, for snapshots written before compression was introduced. | Read |
+| <a id="e-t16"></a>E-T16 | `apps/mobile/ios/packages/cloud-runtime/src/frames.ts` [1–21](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/mobile/ios/packages/cloud-runtime/src/frames.ts#L1-L21); `apps/mobile/ios/packages/cloud-runtime/src/runtime/archive-session.ts` [96–104](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/mobile/ios/packages/cloud-runtime/src/runtime/archive-session.ts#L96-L104) | iOS frames an append as a four-byte big-endian length and the bytes, sent as `application/octet-stream`. Its reader returns a body that begins with `{` as one item, throws on a truncated length or body, and skips a zero-length item. | Read |
+| <a id="e-t17"></a>E-T17 | `pnpm-workspace.yaml` [29](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-workspace.yaml#L29), [33–34](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-workspace.yaml#L33-L34), [57](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-workspace.yaml#L57), [218–220](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-workspace.yaml#L218-L220) | Lody pins `@loro-dev/streams-client` 0.12.2, `@loro-dev/streams-crdt` 0.20.0 and `loro-repo` 0.25.0, takes `@loro-dev/flock-wasm` at `^0.5.0`, and overrides `loro-repo`'s own dependencies to those versions. | Read |
 
 _Table 6: Evidence for transports and clients._
 
@@ -1067,3 +1073,174 @@ fetches a native module on installation, and only rows [E-V15](#e-v15) and
 | <a id="e-v17"></a>E-V17 | `StreamsCrdt` from `@loro-dev/streams-crdt/flock` with `createFlockAdapter`, an `InMemoryRemoteCursorStore`, a `beforeRemoteCursorSave` hook that records each cursor, and an injected `fetch` backed by an in-memory stand-in for the stream server, written from the protocol description shipped in `@loro-dev/streams-client@0.12.2` (`docs/ds-protocol.md`, `docs/ds-extensions.md`). Replica A: `createStream()`, `put(['k'], 'a1', 100)`, `put(['k'], 'a2', 100)`, `sync()`. Replica B: `sync()`, `put(['k'], 'b1', 101)`, `sync()`. Replica A: `put(['other'], 'x', 50)`, `sync()`, `sync()` | A's first `sync()` saves a cursor with bound `{}`, then, after its append, one with bound A:(100, 1) and a later offset. B's first `sync()` saves bound A:(100, 1). B's second saves A:(100, 1) unchanged, then A:(100, 1), B:(101, 0) after its append, while B's `version()` is B:(101, 0). A's write at 50 takes clock (100, 2, A); its `sync()` saves A:(100, 1), B:(101, 0) after reading, then A:(100, 2), B:(101, 0) after appending. A further `sync()` leaves the bound unchanged. Every saved cursor has the four members of [E-U16](#e-u16), with a string offset. | Observed |
 
 _Table 12: Evidence for version summaries and the cursor's version vector._
+
+## Stream records and history
+
+These rows support [what is appended](replication.md#what-is-appended),
+[history coverage](replication.md#history-coverage) and
+[concurrent appends](replication.md#concurrent-appends). Like the rows above,
+they were established without reading the implementation of any package. The
+**Basis** values are those given at the head of this index, with one
+widening: **Documented** here also covers the two protocol documents that
+ship in `@loro-dev/streams-client`, `docs/ds-protocol.md` and
+`docs/ds-extensions.md`.
+
+### Packages
+
+The packages were installed from the npm registry into a scratch directory
+outside this repository, with npm 10.9.9, and run under Node.js 22.23.4.
+Table 13 lists them with the integrity value npm recorded for each.
+
+| Package | Version | Integrity |
+| ------- | ------- | --------- |
+| `@loro-dev/flock-wasm` | 0.5.0 | `sha512-gfjAXSd/OewCCH1wVnOhmFdXD40p0ZPGHfGW/tIxBvqO+qcvtdH37QTYWi4PQdKXMHHH7jfGXX4Oitguf+0pkg==` |
+| `@loro-dev/streams-client` | 0.12.2 | `sha512-vAvcCqZcQviexSJljJ7MUT0TLFCAqGm0S73paFc1cS06QKjtNzBIUavWF8A5sI3bgyF1eEM2cU500636u8ktxg==` |
+| `@loro-dev/streams-crdt` | 0.20.0 | `sha512-FZ7LbZwE/9BwWW94ADyKvc3SnBVFjroXsxOhfhiV8uU1RS9QISA589s591++ZaIGzCJoi8PTu3ZYGTSGL9JZNw==` |
+| `effect` | 4.0.2 | `sha512-YeYnLqSFrL4+tCOXRrfNP03w8FILoF/wDl+ukraJAGzXrjcS383W7LAAvGBbLatEyktmLxRq+9xJinx7QzXW5A==` |
+| `loro-repo` | 0.25.0 | `sha512-oVFBdLEbHTGG/Wa+iiFs9r+BbhqCH0PETPJOGEGjEEFsOI3uQFiJQYdOUUvzXPniUf7x+SQEW7KI/N3ZhyBYeQ==` |
+| `loro-crdt` | 1.17.0 | `sha512-5YU7arT1jZv+mGowByjJuMT/5Viw4s/en/NLClPP9zUpyMhrUyVzOf8lbIg1bFEfb8ICMIB6Cz97/l+amk3XfA==` |
+
+_Table 13: The packages the stream probes ran, with the integrity value npm
+recorded._
+
+Two directories were used, because `loro-repo` 0.25.0 declares peer ranges
+that exclude the versions Lody pins and forces
+([E-T17](#e-t17)):
+
+```sh
+# pkg: everything except P7
+npm install --ignore-scripts --save-exact @loro-dev/flock-wasm@0.5.0 \
+  @loro-dev/streams-crdt@0.20.0 @loro-dev/streams-client@0.12.2
+# pkg2: P7 only
+npm install --ignore-scripts --save-exact --legacy-peer-deps \
+  @loro-dev/flock-wasm@0.5.0 @loro-dev/streams-crdt@0.20.0 \
+  @loro-dev/streams-client@0.12.2 loro-repo@0.25.0 loro-crdt@1.17.0
+```
+
+`effect` came as a peer of the Streams packages. No package was added to
+Murder or to this repository.
+
+### The stand-in server
+
+No request went to a real Streams server. Each probe gave the client a
+`fetch` function that answers from memory, written for this study from the
+two protocol documents. It stores each append as one record, numbers offsets
+as 16-digit, zero-padded decimal counts of bytes, and implements stream
+creation, append with the documented producer checks, `HEAD`, read by offset
+with `410` below a floor, the server-sent event feed, long polling, bootstrap
+and snapshot publication. A probe can script any one response, hold a
+response back, and drop records before a position.
+
+The stand-in decides nothing about Lody's gateway. An **Observed** row below
+shows what the client sent to it and did with its answers. Where a row
+depends on what the stand-in chose to answer, the row says so.
+
+### Probe runs
+
+Each probe was one script. These are the commands, run from the scratch
+directory that holds `pkg`, `pkg2`, `scripts` and `out`. Each run exited with
+status 0, and its standard output is the result. The comment on each line is
+the first 16 hexadecimal digits of the SHA-256 digest of that result file.
+
+```sh
+node --no-warnings scripts/p1.mjs "$PWD/pkg" > out/p1.json    # e86f9df0fc6be451
+node --no-warnings scripts/p2.mjs "$PWD/pkg" > out/p2.json    # 82f8d230274b7937
+node --no-warnings scripts/p3.mjs "$PWD/pkg" > out/p3.json    # a26e0d957ac5c801
+node --no-warnings scripts/p4.mjs "$PWD/pkg" > out/p4.json    # edac60be7eacc424
+node --no-warnings scripts/p5.mjs "$PWD/pkg" > out/p5.json    # 460c220131dd8644
+node --no-warnings scripts/p6.mjs "$PWD/pkg" > out/p6.json    # 9a8718c895b67e89
+node --no-warnings scripts/p7.mjs "$PWD/pkg2" > out/p7.json   # afd77c2649d5f7a2
+node --no-warnings scripts/p8.mjs "$PWD/pkg" > out/p8.json    # 25a0a807a1e72c1f
+node --no-warnings scripts/p9.mjs "$PWD/pkg" "$PWD/out/p9" > out/p9.json
+                                                              # 29057121b08013a7
+node --no-warnings scripts/p10.mjs "$PWD/pkg" "$PWD/out/p10" > out/p10.json
+                                                              # 04d6cd5f88a91837
+python3 -I scripts/verify.py "$PWD/out/p9" "$PWD/out/p10" > out/verify.txt
+                                                              # 5b8a895655cf5ea6
+```
+
+P9 and P10 take a second argument, the directory into which they save each
+request and response body; V1, the last command, reads those two
+directories. A result holds random producer identifiers and the times of its
+run, so a repeat gives the same observations under a different digest.
+
+The scripts, the stand-in and the result files were kept outside this
+repository, as the study required, and are not published with it. The
+digests above identify the results should the files be shared. What a reader
+needs to repeat an observation without them is in the rows below: the calls
+made, the bytes sent, and the outcome. Table 14 gives the configuration each
+run exercised.
+
+| Result | Configuration exercised | What it drove |
+| ------ | ----------------------- | ------------- |
+| P1 | `StreamsCrdt` with the package's defaults; no protection, no codec | One writer and one reader: first sync, join, live commits, a second replica |
+| P2 | `StreamsCrdt` with no codec, with the package's Zstandard codec, and with a codec of Lody's policy ([E-T15](#e-t15)) | Snapshot upload and reading across each pair of settings |
+| P3 | `StreamsCrdt` with a payload protection provider written for the probe, with and without a codec | Sealed appends and snapshots; readers under each read policy |
+| P4 | `StreamsCrdt` defaults, snapshot upload with the size threshold set to 0 | History scenarios H1 to H8: intact, covered, uncovered, stale cursor, bad metadata, malformed parts, racing snapshot |
+| P5 | `StreamsCrdt` defaults | Writers W1 to W6: two writers, lost acknowledgement, `503`, restart, batching, one key; and the adapter given several bundles |
+| P6 | The Flock adapter alone, then `StreamsCrdt` defaults | Unsupported bundles and snapshots; variations of the live feed |
+| P7 | `loro-repo`'s Streams transport configured as Lody's daemon configures it for plaintext content ([E-T1](#e-t1), [E-T13](#e-t13)), except a snapshot delay of 60 ms where Lody sets 5 s | Sync, join and snapshot upload of a Machine Flock room, through `globalThis.fetch` |
+| P8 | `StreamsCrdt` defaults | Malformed bodies of a read by offset; a refused live feed |
+| P9 | Three runs: no protection and no codec; Lody's codec policy; the probe provider with that codec | The worked example, with every request and response body saved |
+| P10 | `StreamsCrdt` defaults for the writer; the reads were made directly | Five history scenarios: the bootstrap response and a read from the snapshot offset, saved |
+| V1 | Python 3.12 and the `zstd` 1.5.5 command; no package | A decoder that implements only the written procedure, run over the saved bytes of P9 and P10 |
+
+_Table 14: The probe runs and the configuration each exercised._
+
+P3's provider does no cryptography. Its header is the eight bytes `TESTHDR1`,
+and its sealed bytes are `a5` followed by each byte of the input with every
+bit inverted.
+
+### Rows
+
+In these rows an offset is written without its padding, a **record** is the
+body of one append, and "the reader" is a second replica with a different
+peer identifier. `F(p)` and `W(f, v)` are the shorthand of
+[JSON update bundles](#json-update-bundles).
+
+| Id | Source, or probe and input | Shows, or outcome | Basis |
+| -- | -------------------------- | ----------------- | ----- |
+| <a id="e-f1"></a>E-F1 | [`@loro-dev/streams-client@0.12.2` `docs/ds-protocol.md`](https://unpkg.com/@loro-dev/streams-client@0.12.2/docs/ds-protocol.md) lines 96–106, 709–721, 757–761 | A stream is an append-only run of bytes ordered by offset. An offset is opaque to a client, unique, and strictly increasing; two offsets of one stream compare as text. `-1` means the beginning and is never issued as a real offset. A client continues from the `Stream-Next-Offset` it was given. | Documented |
+| <a id="e-f2"></a>E-F2 | The same file, lines 161, 196–233, 765 | An append adds the request body to the end of the stream, and its content type must match the stream's. A stream created with no content type may default to `application/octet-stream`. For most content types the server works on bytes and leaves framing to clients. | Documented |
+| <a id="e-f3"></a>E-F3 | The same file, lines 461–468, 489–524 | A read by offset returns the bytes from that offset, up to a size the server chooses, with `Stream-Next-Offset` and, at the tail, `Stream-Up-To-Date`. Nothing there says that a body ends where an appended record ends. A read is answered `410 Gone` when the offset is before the earliest retained position. The headers listed for a read and for `HEAD` include none that gives that position. | Documented |
+| <a id="e-f4"></a>E-F4 | The same file, lines 626–646; [`docs/ds-extensions.md`](https://unpkg.com/@loro-dev/streams-client@0.12.2/docs/ds-extensions.md) lines 334–335 | On the server-sent event feed of a binary stream, a `data` event holds standard base64 text, which may span several `data:` lines, and the response carries `stream-sse-data-encoding: base64`. A `control` event follows each `data` event and carries `streamNextOffset`. | Documented |
+| <a id="e-f5"></a>E-F5 | [`@loro-dev/streams-client@0.12.2` `docs/ds-extensions.md`](https://unpkg.com/@loro-dev/streams-client@0.12.2/docs/ds-extensions.md) lines 129, 141–177, 198–207 | A snapshot stands for the stream's content from `-1` up to, and not including, its offset. It is published by `PUT {stream}/snapshot/{offset}`, without blocking appends, and a record at or after the offset must not be folded in. The server may keep earlier records for a time; once it has moved its retained boundary, a read from before it is answered `410`. `HEAD` gives `Stream-Snapshot-Offset` when a snapshot exists. | Documented |
+| <a id="e-f6"></a>E-F6 | The same file, lines 249–280, 312–326 | `GET {stream}/bootstrap` returns `multipart/mixed` with `Stream-Snapshot-Offset` (`-1` if none), `Stream-Next-Offset` and `Stream-Up-To-Date`. The first part is the snapshot, or empty; each later part is one retained update after the snapshot point. No part carries an offset. A read by offset never returns a snapshot. After `410` a client should bootstrap again, and a server that answers `410` must make bootstrap give a snapshot covering its earliest retained offset. Live reads prefer server-sent events and fall back to long polling. | Documented |
+| <a id="e-f7"></a>E-F7 | The same file, lines 133–137 | One server implementation writes an offset, other than `-1`, as a zero-padded decimal count of payload bytes. | Documented |
+| <a id="e-f8"></a>E-F8 | [`@loro-dev/streams-client@0.12.2` `docs/ds-protocol.md`](https://unpkg.com/@loro-dev/streams-client@0.12.2/docs/ds-protocol.md) lines 266–277, 334–388 | Producer headers let a server recognize a repeated append and answer `204` without storing it. A server must validate and append one producer's requests one at a time. A restarting producer raises its epoch. A server that does not commit the record and the producer state together can accept a retry twice after a crash, and may discard producer state after a time. | Documented |
+| <a id="e-f9"></a>E-F9 | The same file, lines 1046–1086; [`@loro-dev/streams-client@0.12.2` `dist/error-context-7yCMLKlo.d.ts`](https://unpkg.com/@loro-dev/streams-client@0.12.2/dist/error-context-7yCMLKlo.d.ts) lines 469–516 | An experimental backward read returns a page of earlier messages with a header, declared as `atRetainedStart`, that is true when nothing older is retained. | Documented |
+| <a id="e-f10"></a>E-F10 | [`@loro-dev/streams-crdt@0.20.0` `README.md`](https://unpkg.com/@loro-dev/streams-crdt@0.20.0/README.md) lines 1071, 1084–1097, 1112 | An append body is a sequence of items, each an unsigned 32-bit big-endian length and that many bytes. Appends are merged up to a 256 KiB budget. Bootstrap tails, reads by offset, long-poll responses and server-sent events are all read the same way. | Documented |
+| <a id="e-f11"></a>E-F11 | The same file, lines 1076–1097, 1177–1194 | The protected envelope: magic `LSCE`, version 2, a kind byte, a two-byte header length of 1 to 512, two reserved zero bytes, the provider's header, and its sealed bytes. The provider seals the inner batch of length-prefixed updates, and the outer length is added afterwards. The authenticated data is a fixed label and the envelope up to the end of the header. | Documented |
+| <a id="e-f12"></a>E-F12 | The same file, lines 1128–1129, 1388–1390, 1397–1398 | Under `allow-plaintext` an item that is not an envelope goes to the adapter as an update. Under `encrypted-only` it fails first, with the reason `plaintext_forbidden`. | Documented |
+| <a id="e-f13"></a>E-F13 | The same file, lines 1630–1642 | Snapshot upload defaults: a delay of 10 s after the last local write, and at least 102,400 bytes between the last remote snapshot and the tail. | Documented |
+| <a id="e-f14"></a>E-F14 | [`@loro-dev/streams-crdt@0.20.0` `dist/ephemeral-effect-CG31W4Zr.d.ts`](https://unpkg.com/@loro-dev/streams-crdt@0.20.0/dist/ephemeral-effect-CG31W4Zr.d.ts) lines 513–526, 580–583, 592–600; [`loro-repo@0.25.0` `dist/streams.d.ts`](https://unpkg.com/loro-repo@0.25.0/dist/streams.d.ts) lines 250–252 | A snapshot codec is a pair of functions, `compress` and `decompress`, supplied in the transport's options. Snapshot upload takes a permission callback, a delay and byte thresholds. A provider's context for a snapshot carries `continuationOffset`. | Declared |
+| <a id="e-f15"></a>E-F15 | [`@loro-dev/streams-client@0.12.2` `dist/error-context-7yCMLKlo.d.ts`](https://unpkg.com/@loro-dev/streams-client@0.12.2/dist/error-context-7yCMLKlo.d.ts) lines 102–106, 269, 285–287, 360–368 | A producer session is an identifier, an epoch and a sequence. Stream metadata may carry `snapshotOffset`. An append conditional on `expectedOffset` exists. A bootstrap result has `snapshotOffset`, `nextOffset`, a snapshot part or `null`, and a list of update parts. | Declared |
+| <a id="e-f16"></a>E-F16 | [`loro-repo@0.25.0` `dist/streams.d.ts`](https://unpkg.com/loro-repo@0.25.0/dist/streams.d.ts) lines 186–270, 427–431 | The Streams transport's options include no `fetch`; a Flock room is synced and joined by its document identifier. | Declared |
+| <a id="e-f17"></a>E-F17 | P1. A new replica `F("peer-a")` holding two entries; `sync()`, then `join()`, then two commits, the second a transaction of three entries | First sync: `GET {stream}/bootstrap` answered `404`; `PUT {stream}` with no body and no header; `GET {stream}/bootstrap`; then one `POST {stream}` with `content-type: application/octet-stream`, `producer-id` (a random UUID), `producer-epoch: 0`, `producer-seq: 0`, and no other header. Its 162-byte body was `00 00 00 9e` and then the 158 bytes of `W(f, {})`. Each later commit was one `POST` of the same shape, with the sequence one higher: 87 bytes, and 187 bytes for the transaction, which made one item holding one bundle of three entries. After each append the writer read its own record back from its previous cursor. | Observed |
+| <a id="e-f18"></a>E-F18 | P1. The requests of the writer's `join()`, and of a reader's `sync()` and `join()` against the same stream | No `GET` carried a header other than `accept: text/event-stream` on the live feed. `join()` made a read `?offset={cursor}` and then `?offset={cursor}&cursor={token}&live=sse`. The reader's bootstrap had `Stream-Snapshot-Offset: -1` and an empty first part; it gave the adapter three items of 158, 83 and 183 bytes in one call, each a stored record less its four-byte length. A later record reached it as a `data` event whose base64 text decoded to the bytes of the append, and went to the adapter as one item. The replicas ended with equal `exportJson()`. | Observed |
+| <a id="e-f19"></a>E-F19 | P5, W5. The stand-in held back its answer to one `POST`; three more commits followed, the last a transaction of two entries; the answer was then released | One further `POST`, with the sequence one higher, whose body was three items of 73, 73 and 121 bytes. The reader applied the four bundles of the two records in one call. | Observed |
+| <a id="e-f20"></a>E-F20 | P2. A writer with snapshot upload allowed, in turn with no codec, the package's Zstandard codec, and Lody's codec policy; two commits, then the delay | `HEAD {stream}`, then `PUT {stream}/snapshot/231` with `content-type: application/octet-stream`, where 231 was the writer's saved cursor. Both requests also carried an `x-request-id`. With no codec the 397-byte body equalled the adapter's `exportSnapshot()` and began `46 4c 4b 32`. With either codec the 295-byte body began `28 b5 2f fd` and decompressed to those 397 bytes. The bodies of the `POST` requests were byte-identical across the three settings. | Observed |
+| <a id="e-f21"></a>E-F21 | P2. Readers with each codec setting against a stream whose snapshot was raw, and one whose snapshot was compressed | A reader with no codec failed on the compressed snapshot when the adapter refused the bytes. A reader with the package's codec failed on the raw snapshot, at decoding. A reader with Lody's policy read both. Neither failing reader saved a cursor. | Observed |
+| <a id="e-f22"></a>E-F22 | P3. A writer with the probe provider; two commits | Each `POST` body was a four-byte length and one envelope: `4c 53 43 45`, `02`, `01`, `00 08`, `00 00`, the eight header bytes, then the sealed bytes. The provider was asked to seal `00 00 00 4e` followed by a 78-byte bundle, with the context `{protocol: "loro-streams-crdt-payload-protection", version: 2, kind: "update_batch"}`. The bytes it was given to authenticate were the text `loro-streams-crdt-payload-protection/v2`, a zero byte, and the envelope up to the end of the header. | Observed |
+| <a id="e-f23"></a>E-F23 | P3. The same writer's snapshot upload, with no codec and with Lody's codec policy | The `PUT` body was an envelope of kind `02` with no length before it. The provider's context had `kind: "snapshot"` and `continuationOffset` equal to the offset in the path. With no codec it sealed the 376-byte Flock file; with the codec it sealed 288 bytes beginning `28 b5 2f fd`. A reader opened, decompressed, and gave the adapter the 376 bytes, then the tail. | Observed |
+| <a id="e-f24"></a>E-F24 | P3. A reader with no provider against the protected stream; readers with the provider under `encrypted-only` and `allow-plaintext` against the protected stream and against an unprotected one | No provider: the adapter was given the envelope and refused it. `encrypted-only` on the unprotected stream: `payload_protection_error` with the reason `plaintext_forbidden`, and the adapter was not called. `allow-plaintext` read both streams. The failing readers saved no cursor. | Observed |
+| <a id="e-f25"></a>E-F25 | P7. One Machine Flock room `ws_1:mf:m_1` in bucket `lody01`, with a bearer token; a small write; then writes totalling more than 102,400 bytes | Requests went to `/ds/lody01/ws_1%3Amf%3Am_1`, each with `authorization: Bearer …`. The request sequence and the framing matched [E-F17](#e-f17): the first body was `00 00 00 60` and a 96-byte bundle. After the small write the client sent `HEAD` and no snapshot. After the large writes it sent `PUT …/snapshot/122684` with a 473-byte body beginning `28 b5 2f fd` that decompressed to a 631-byte Flock file. A second transport's reader ended equal. | Observed |
+| <a id="e-f26"></a>E-F26 | P9, without protection. `F("peer-a")`: `put(["k"], "v", 1000)`; after the snapshot, `put(["n"], "héllo", 2000)`; then, with the answer to the next `POST` held back, `put(["x"], 1, 3000)`, `put(["y"], 2, 4000)`, `delete(["k"], 5000)`; a reader joins; `put(["live"], true, 6000)` | Five records, at 0, 69, 143, 210 and 338, ending at 411, of 69, 74, 67, 128 and 73 bytes. Record 1 in hexadecimal: `00000041` then `7b2276657273696f6e223a302c22656e7472696573223a7b225b5c226b5c225d223a7b2263223a22313030302c302c706565722d61222c2264223a2276227d7d7d`. Record 4 held two items, of 63 and 57 bytes. The snapshot was published at 69. The stand-in's offsets are its own choice. | Observed |
+| <a id="e-f27"></a>E-F27 | P9, in its three configurations; the reader's bootstrap, the live event, and a read from the snapshot offset | Snapshot object: 301 bytes raw, 228 with the codec, 247 sealed (10 fixed, 8 header, 229 sealed). Bootstrap: four parts, with bodies of 863, 790 and 878 bytes; snapshot offset 69 and next offset 338 without protection, 92 and 430 with it. The reader gave the adapter a 301-byte Flock file, then four items of 70, 63, 63 and 57 bytes in one call, then one of 69 bytes from the live feed, and ended equal to the writer in each configuration. Without protection, a read from 69 returned 342 bytes, the last four records joined. Protected records were 92, 97, 90, 151 and 96 bytes; record 4 began `00000093 4c534345 02 01 0008 0000` and opened to the 128 bytes of the unprotected record. | Observed |
+| <a id="e-f28"></a>E-F28 | V1. The saved request and response bodies of P9 and P10, decoded by a program that follows only [extracting the payloads](replication.md#extracting-the-payloads) and [deciding coverage](replication.md#deciding-coverage) | 92 checks, none failing. This is a fixed set of cases, not a property test. From append bodies, bootstrap bodies, read bodies and live-feed text it recovered the six bundles and the Flock file byte for byte, in all three configurations. The joined sizes of the records equalled the differences of the stand-in's offsets. It refused a cut record, stray bytes, a zero-length item, a bundle with no length, a Flock file in place of a bundle, an unsupported bundle or envelope version, and an envelope of the wrong kind. It reached the decision of each row of the reference's coverage table, with five variations of the second state: with a middle tail part removed from the bootstrap it decided "not covered"; with the last tail part removed it decided "covered" and took both records from the read; with a read whose next offset fell short of the bootstrap's it decided "indeterminate"; with a read that passed the bootstrap's next offset and stopped half-way through a further record, and nothing after it, it decided "indeterminate"; and with a second read supplying the rest of that record it decided "covered" and took all three records. The variations were made by editing the saved bodies and headers, not by a server. | Observed |
+| <a id="e-f29"></a>E-F29 | P4, H1 to H3. Four records `w1` to `w4` at 0, 77, 154 and 231, ending at 308; a snapshot at 154 holding `w1` and `w2`; a new reader's `sync()` | No snapshot, nothing dropped: `Stream-Snapshot-Offset: -1`, four parts applied in one call, cursor saved at 308. Snapshot, nothing dropped: the snapshot then `w3` and `w4`, cursor 308; and a reader seeded with the cursor `-1` read all four records in one body. Records before 154 dropped: the same requests and result as the second case. Each reader ended equal to the writer. | Observed |
+| <a id="e-f30"></a>E-F30 | P4, H4. The same stream with the records before 231 dropped, so that `w3` is gone while the snapshot is still at 154 | The stand-in's bootstrap headers were those of H3. The reader applied the snapshot and `w4`, saved the cursor 308, and returned success. It did not hold `w3`. | Observed |
+| <a id="e-f31"></a>E-F31 | P4, H5. A replica holding `w1`, a stored cursor of 77 and one unsent local write; records before 154 dropped; `sync()`, and separately `join()` | `GET ?offset=77` answered `410`; `GET /bootstrap`; `createIsolatedAdapter()` and the snapshot and tail applied to the isolated adapter; `POST` of the local write; a second `GET /bootstrap`; the snapshot and tail applied to the replica; one cursor save, at 396. The replica held `w1` to `w4` and its own key. `join()` did the same and then opened the live feed from 396. | Observed |
+| <a id="e-f32"></a>E-F32 | P4, H6. The bootstrap response of H3 with one thing changed, scripted by the stand-in | Without `Stream-Next-Offset`, without `Stream-Snapshot-Offset`, with a `Content-Type` that is not multipart, or with no parts: a protocol error, nothing applied, no cursor saved. `Stream-Snapshot-Offset: -1` with the snapshot bytes present: the snapshot ignored, the tail applied, the cursor saved, success. The offset present with an empty first part: the tail applied, the cursor saved, success. A next offset of 1: accepted and stored. Without `Stream-Up-To-Date`: one more read from the next offset. | Observed |
+| <a id="e-f33"></a>E-F33 | P4, H7, and P8. A tail part, and the body of a read by offset, altered in turn | In a bootstrap part: a record cut short in its bytes or its length, or with two stray bytes, went whole to the adapter and failed there; an item that is not JSON, a zero-length item, an empty part, and a framed Flock file all failed; none saved a cursor. A bundle with no length before it was applied. Two items in one part were both applied. `{"version":1,"entries":{}}` in a frame was applied without effect and the cursor saved. In a read body: a cut record, stray bytes, and a bundle with no length were refused by the transport before the adapter; a zero-length item failed in the adapter; an empty body was accepted. The cursor did not move in any failing case. | Observed |
+| <a id="e-f34"></a>E-F34 | P6. The stand-in's live feed, varied | One record to an event, and base64 text split over two `data:` lines: applied. Two records in one event: two items applied. A cut record: passed whole to the adapter, which failed; the room's status became `error` and the cursor did not move. A bundle with no length: applied. A `data` event with no `control` event after it: nothing applied. Without the response header `stream-sse-data-encoding: base64`: the text was taken as the bytes, and failed. | Observed |
+| <a id="e-f35"></a>E-F35 | P6 and P5, X. `createFlockAdapter(F("r")).applyRemoteUpdates(items, …)` with the items listed in the outcome; `applySnapshot` with altered bytes | A bundle of `version` 1 with an entry: refused. `{"version":1,"entries":{}}`: accepted. A bundle of `version` 0 then one of `version` 1 in one call: both applied. The reverse order: the whole call refused. One key twice in one call: the greater clock kept. One item that is not JSON among valid ones: the whole call refused. A snapshot cut short, with a wrong first four bytes, as JSON, or empty: refused. | Observed |
+| <a id="e-f36"></a>E-F36 | P4, H8. The stand-in held back its answers to the snapshot workflow's `HEAD` and then to its `PUT`; a commit was made during each | Both commits were appended at once. The `PUT` went to `/snapshot/165`, and its Flock file held the first write and the one committed during the `HEAD`, whose records end at 165, and not the one committed during the `PUT`. A new reader applied the snapshot and that last record, and ended equal. | Observed |
+| <a id="e-f37"></a>E-F37 | P5, W1 and W6. Two writers on one stream; the stand-in held back its answer to the first writer's `POST` while the second writer committed. Then both wrote one key, the first with the later clock | The writers used different `producer-id` values, each at epoch 0, sequence 0. No request carried a header naming an expected offset or sequence. The second writer's record was stored first. Both replicas held both keys. For the shared key, the record with the later clock was stored first, and both replicas kept its value. | Observed |
+| <a id="e-f38"></a>E-F38 | P5, W2 and W3. The stand-in stored an append and then failed the response; and, separately, answered `503` once | The client sent the append again with a byte-identical body and the same `producer-id`, epoch and sequence. When the stand-in checked producers, it answered `204` and one record was stored. When it ignored them, two identical records were stored, and a reader that applied both ended equal to the writer. | Observed |
+| <a id="e-f39"></a>E-F39 | P5, W4. Three instances of the client in turn over one replica and one cursor store; the third's append was stored and its response failed; a fourth instance then synced | Each instance sent a different `producer-id`, at epoch 0, sequence 0. The fourth read from the stored cursor, received the unacknowledged record, moved its cursor past it, and made no `POST`. | Observed |
+| <a id="e-f40"></a>E-F40 | P8. The stand-in answered the live-feed request `400` | The room's status became `error`. The client made a plain read by offset and no request with `live=long-poll`. | Observed |
+| <a id="e-f41"></a>E-F41 | P10. The stream of [E-F29](#e-f29) in five states: no snapshot and nothing dropped; the snapshot and nothing dropped; records before 154 dropped; records before 231 dropped; no snapshot and records before 77 dropped. For each, `GET /bootstrap` and then a read from the snapshot offset, or from `-1` | The read was answered `200` with 308, 154 and 154 bytes and a `Stream-Next-Offset` of 308 in the first three states, and `410` in the last two. The bootstrap bodies were 668, 706, 706, 562 and 524 bytes. In the first three states the joined tail parts equalled the beginning of the read body. These are the answers of the stand-in, which follows [E-F3](#e-f3). | Observed |
+
+_Table 15: Evidence for stream records, history coverage and concurrent
+appends._
