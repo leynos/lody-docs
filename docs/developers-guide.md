@@ -31,16 +31,16 @@ Every gate is a `Makefile` target. `make help` lists them.
 
 | Target            | What it proves                                                                                                                                        |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check-fmt`       | Python, JavaScript (the generator, its tests, and the Flock probe), and authored JSON are formatted                                                   |
+| `check-fmt`       | Python, JavaScript (the generator, its tests, and the Flock probes), and authored JSON are formatted                                                  |
 | `ruff`            | The Python sources pass lint                                                                                                                          |
-| `biome`           | The generator, the Flock probe, and authored JSON pass lint                                                                                           |
+| `biome`           | The generator, the Flock probes, and authored JSON pass lint                                                                                          |
 | `typecheck`       | The generator type-checks                                                                                                                             |
 | `markdownlint`    | Every Markdown file passes the style guide's formatting rules, including the 80-column wrap                                                           |
 | `nixie`           | Every Mermaid diagram renders                                                                                                                         |
 | `cloud-api-check` | The generated cloud API files match what the generator produces from the pinned Lody source                                                           |
 | `evidence-check`  | Every checked row of the architecture and Loro evidence indexes still matches the pinned Lody source                                                  |
 | `openapi`         | `openapi.yaml` is a valid OpenAPI document                                                                                                            |
-| `test`            | The checkers and the cloud API generator reject what they should, and the Flock write clock rule holds (pytest through `uv`, and `node --test`)       |
+| `test`            | The checkers and the cloud API generator reject what they should, and the Flock probe rules hold (pytest through `uv`, and `node --test`)             |
 | `lint`            | All of the above, in that order                                                                                                                       |
 | `tlc`             | Each safety model holds, and each ablation and observation still produces its counterexample (about two minutes)                                      |
 | `tlc-liveness`    | Each liveness property holds (about ten minutes on 32 cores)                                                                                          |
@@ -213,6 +213,51 @@ the summary and exit status follow from the recorded steps; and that the entry
 point exits with status 2 when it finds the wrong package version. These tests
 cannot show what the package does; only a probe run can.
 
+### The Flock version summaries probe
+
+`docs/flock-protocol/probes/version-summaries.mjs` records what `version()`
+and `inclusiveVersion()` of `@loro-dev/flock-wasm` 0.5.0 report, and what
+`exportJson(from)` selects, for the
+[version summaries](flock-protocol/data-model.md#version-summaries) section.
+Its output is `results-version-summaries.json`, beside it. Its modules are in
+`version-summaries/`: `rule.mjs` states both summaries and the export
+selection without loading the package, `examples.mjs` holds the worked
+examples of the data model and plays them, `comparison.mjs` runs a seeded
+randomized comparison of an implementation with the rule module, and
+`report.mjs` counts the summary and sets the exit status.
+
+It is black-box in the same way as the write clock probe, and the same rules
+apply to changing it. Run it from the same kind of scratch project:
+
+```sh
+node /path/to/lody-docs/docs/flock-protocol/probes/version-summaries.mjs \
+  > results-version-summaries.json
+```
+
+The exit status is 1 if any step of an example differs from the vectors or
+the winner of the key that the data model documents, or any state or export
+of the comparison differs from the rule module, and 2 if the run itself
+fails. Two runs produce identical
+files, apart from the Node.js version when that differs. When an example in
+the data model changes, change `examples.mjs` to match, run the probe, and
+replace the result file.
+
+The probe covers the worked examples and the randomized comparison only. The
+other rows of the
+[version summaries evidence](flock-protocol/evidence.md#version-summaries)
+give the public calls and inputs of probes that are not committed.
+
+`make test` covers the parts that need no package.
+`tests/flock-version-summaries-rule.test.mjs` tests the rule module on the
+worked examples and checks its properties over seeded random histories.
+`tests/flock-version-summaries-probe.test.mjs` plays the examples and the
+comparison against a stand-in replica from
+`tests/flock-version-summaries-fake.mjs`, which can be given a fault: it
+checks that a stand-in that follows the rules agrees, that each fault is
+reported, that the summary of the committed results follows from the steps
+they record, and that the entry point exits with status 2 when the package is
+missing. These tests cannot show what the package does; only a probe run can.
+
 ## 6. The evidence indexes
 
 The architecture and Loro sets each have an evidence index whose rows give a
@@ -228,8 +273,9 @@ gate to fail wherever the cited code has moved: each failure names the row to
 revisit.
 
 The Flock and RPC evidence indexes predate this checker and are not covered by
-it. Rows of the Flock index marked Observed cite cases in a probe result file
-instead of Lody source lines.
+it. Rows of the Flock index marked Observed cite cases in a probe result file,
+or give the public calls and inputs of a probe that is not committed, instead
+of Lody source lines.
 
 ## 7. Document conventions
 

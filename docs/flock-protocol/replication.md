@@ -651,7 +651,10 @@ the other.
 
 Each replica keeps a cursor per stream: the next offset to read, and a version
 vector that is a lower bound on what the server holds
-([E-U16](evidence.md#e-u16)).
+([E-U16](evidence.md#e-u16)). The vector has the shape given in the
+[data model](data-model.md#the-vector);
+[version vectors in the cursor](#version-vectors-in-the-cursor) describes how
+it is derived and stored.
 
 - **Bootstrap.** A replica with no stored cursor fetches the snapshot, if any,
   and the retained tail of updates, then follows the live feed
@@ -664,6 +667,113 @@ vector that is a lower bound on what the server holds
   ([E-U13](evidence.md#e-u13)). A daemon that crashed after a local write but
   before uploading it therefore uploads it at its next join, without any
   record of having been "dirty".
+
+#### Version vectors in the cursor
+
+This subsection was established in the same way, and uses the same labels, as
+[version summaries](data-model.md#version-summaries) in the data model.
+
+**Three different things.** A replica's replication state involves three
+values that are easy to confuse:
+
+| Value | What it is | Where it comes from |
+| ----- | ---------- | ------------------- |
+| Offset | A position in the stream, held as an opaque string | The server |
+| Server lower bound | A version vector over the records this replica knows the stream to hold: those it has read from the stream and those it has appended to it | Inferred by the replica as it reads and appends |
+| Version summary | `version()` or `inclusiveVersion()` of the local Flock | The local replica's own state and history |
+
+_Table 8: The three values involved in a replica's replication state._
+
+A _checkpoint_ is a fourth thing: the stored record that binds a cursor to one
+replica's copy of the data, described under
+[replica-bound checkpoints](#replica-bound-checkpoints).
+
+**Shape.** A cursor has four members: `streamUrl`, a string naming the
+stream; `nextOffset`, a string; `serverLowerBoundVersion`, a version vector;
+and `updatedAtMs`, a number (declared: [E-U16](evidence.md#e-u16)). The
+vector is nested directly as a JSON object. It is not JSON text inside a
+string, and it is not the binary vector form. Peer identifiers are its
+property names, in no particular order.
+
+```json
+{
+  "streamUrl": "https://streams.example/ws1:mf:m1",
+  "nextOffset": "0000000000000042_0000000000000007",
+  "serverLowerBoundVersion": {
+    "A": { "physicalTime": 100, "logicalCounter": 1 },
+    "B": { "physicalTime": 101, "logicalCounter": 0 }
+  },
+  "updatedAtMs": 1765929600000
+}
+```
+
+The stream address and the offset in this example are invented; this study did
+not establish the format of an offset. A cursor saved before anything has been
+read or appended holds the empty vector, `{}` (observed:
+[E-V17](evidence.md#e-v17)).
+
+**How the bound is derived.** The bound is not the local replica's
+`version()`, and it is not its `inclusiveVersion()`. Driving the Flock adapter
+of `@loro-dev/streams-crdt` 0.20.0 directly, and then its transport against a
+stand-in for the stream server, showed the following (declared:
+[E-V13](evidence.md#e-v13); observed: [E-V14](evidence.md#e-v14),
+[E-V17](evidence.md#e-v17)):
+
+- The adapter reports `version()` as the local replica's current version.
+- Applying updates read from the stream returns a new bound: for each peer,
+  the greater of the previous bound's pair and the greatest clock among that
+  peer's records in the updates. A record counts whether it wins or loses its
+  key locally.
+- A local write that has not been sent does not enter the bound. Applying the
+  same updates again leaves the bound unchanged.
+- Applying a snapshot returns the `version()` of the snapshot's state.
+- In each one-shot `sync()` that was probed, once the replica's own append
+  had succeeded, the cursor it saved next had the offset moved past the
+  appended update and the bound raised by the pairs of the records it
+  appended. This is an observation of those runs, not a rule shown to hold
+  for every append; see the limits below.
+
+The bound can therefore differ from both summaries at once. In one probe a
+replica with an unsent write by peer `R` received a record by peer `P` at
+`(150, 0)` that lost its key. The bound gained `P:(150, 0)` and lacked `R`;
+`version()` held `R` and an older pair for `P`; `inclusiveVersion()` held
+both `R` and `P:(150, 0)`. A reader must not substitute either summary for the
+stored bound.
+
+**As `fromVersion`.** The initial join sync passes the bound to
+`exportJson(fromVersion)` as the decoded object
+([E-U13](evidence.md#e-u13), [E-U14](evidence.md#e-u14)), under the rule of
+[what `fromVersion` selects](#what-fromversion-selects): a current winner is
+sent if its pair is strictly greater than the bound's pair for its peer. The
+adapter returns the update together with a vector that covers the exported
+records only: for each peer, the greatest pair among that peer's records in
+the bundle. That vector can differ from the replica's `version()`, because
+it leaves out every peer whose records were not exported (observed:
+[E-V14](evidence.md#e-v14)). In the probed
+`sync()` runs it is what the bound gained after the append succeeded
+(observed: [E-V17](evidence.md#e-v17)). Given the bound in the example above,
+a replica holding winners at `(100, 1, A)`, `(101, 5, B)` and `(90, 0, C)`
+sends the second, because its pair exceeds B's, and the third, because C has
+no pair in the bound; it does not send the first, whose pair equals A's.
+
+**As stored.** `loro-repo` 0.25.0 stored and returned the cursor above
+unchanged through both of its named Flock checkpoint stores (observed:
+[E-V15](evidence.md#e-v15)):
+
+- **SQLite.** The row of `replica_checkpoints` for the document holds, in its
+  `cursors` text column, a JSON array of cursor objects, with each vector
+  nested as shown.
+- **IndexedDB.** The record of the `replica-checkpoints` object store for the
+  document holds a `cursors` array of cursor objects as structured values, not
+  as JSON text. This was observed against a simulated IndexedDB, not in a
+  browser.
+
+**Not established.** The transport was observed only through one-shot `sync()`
+calls against a stand-in server written from the protocol description that
+ships with `@loro-dev/streams-client`. The hosted server, the live modes of
+`join()`, and browser storage were not exercised. Nor was any case in which
+the transport appends an update but holds back the cursor save, so whether the
+bound always rises with a successful append was not established.
 
 ### Delivery
 
@@ -795,11 +905,17 @@ is the next section.
 
 ## The version vector hole
 
-A version vector holds, per peer, the highest clock seen. It does not say
-_which_ entries below that clock a replica holds. Suppose a replica has peer
-P's entry at clock 20 for one key but lost P's entry at clock 10 for another
-key. Its vector says `P: 20`. Any exchange of the form "send me what is newer
-than my vector" will never resend the clock-10 entry.
+A version vector holds, per peer, a maximum over some set of records: the
+current winners for `version()`, every observed record for
+`inclusiveVersion()`, and, for a cursor's bound, the records received from
+the stream together with those the replica was seen to append to it
+([version summaries](data-model.md#version-summaries),
+[version vectors in the cursor](#version-vectors-in-the-cursor)). Whichever
+set it summarizes, it does not say _which_ entries below that maximum a
+replica holds. Suppose, writing each clock as a single number for brevity,
+that a replica has peer P's entry at clock 20 for one key but lost P's entry
+at clock 10 for another key. Its vector says `P: 20`. Any exchange of the form
+"send me what is newer than my vector" will never resend the clock-10 entry.
 
 `loro-repo` 0.20.0 used the vector as proof that everything below it had been
 saved, which is what the journal replaced ([E-T4](evidence.md#e-t4)). Delta

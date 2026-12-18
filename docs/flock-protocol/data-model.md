@@ -97,14 +97,17 @@ the entry it supersedes on that replica._ A1 held in every observed case,
 including an explicit timestamp lower than the stored one
 ([E-W2](evidence.md#e-w2), [E-W12](evidence.md#e-w12)).
 
-**Versions.** `version()` returns a per-peer vector of the highest clock among
-_visible_ entries; `inclusiveVersion()` also counts overwritten peers.
-`exportJson(from)` returns only entries newer than a given vector
+**Versions.** `version()` and `inclusiveVersion()` each summarize a replica as
+a version vector [[5]](references.md#ref-5) [[29]](references.md#ref-29): one
+clock maximum per peer. `version()` takes the maximum over the entries that
+currently win their keys; `inclusiveVersion()` takes it over every entry the
+replica has observed, including entries since overwritten.
+[Version summaries](#version-summaries) defines the vector and both rules
+exactly. `exportJson(from)` returns only entries newer than a given vector
 ([E-U5](evidence.md#e-u5)); the format of the bundle it returns, and the exact
 comparison, are given in
-[JSON update bundles](replication.md#json-update-bundles). A version vector [[5]](references.md#ref-5)
-[[29]](references.md#ref-29) records a maximum per peer, not a set of
-entries, which matters in
+[JSON update bundles](replication.md#json-update-bundles). A version vector
+records a maximum per peer, not a set of entries, which matters in
 [replication](replication.md#the-version-vector-hole).
 
 **Events.** A subscription delivers batches synchronously after each change.
@@ -136,6 +139,286 @@ key; a delete arrives with `value: undefined` ([E-U6](evidence.md#e-u6)).
   ([local write clock](#local-write-clock)). See
   [observations](observations.md#o5-client-clocks).
 
+### Version summaries
+
+This section specifies the two summaries closely enough for an independent
+reader to compute and serialize them. It was established from the published
+`@loro-dev/flock-wasm` 0.5.0 package without consulting its implementation
+source. Each claim is marked with how it was established, in the terms of the
+[evidence index](evidence.md#version-summaries):
+
+- **Declared**: a published TypeScript type declaration, with the comment
+  attached to it, says so.
+- **Documented**: the package's README says so.
+- **Observed**: the published package behaved so when driven through its
+  public API with synthetic inputs. The evidence index records the calls,
+  inputs and results of each probe.
+
+#### The vector
+
+A version vector is a JSON object. Each property name is a peer identifier,
+used exactly as the peer wrote it, and each property value is an object with
+two numeric members, `physicalTime` and `logicalCounter` (declared:
+[E-V1](evidence.md#e-v1); observed: [E-V4](evidence.md#e-v4)). The peer
+identifier is the third part of an entry's clock; it becomes the property name
+and is not repeated inside the value. Nothing else about an entry is kept: not
+its key, not its data, and not whether it is a tombstone.
+
+```json
+{
+  "A": { "physicalTime": 100, "logicalCounter": 1 },
+  "B": { "physicalTime": 101, "logicalCounter": 0 }
+}
+```
+
+The following rules complete the representation:
+
+- **Sparse.** A peer with nothing to report has no property. There are no
+  null or zero placeholders (observed: [E-V4](evidence.md#e-v4),
+  [E-V5](evidence.md#e-v5)).
+- **Empty document.** Both summaries of a new, empty Flock are the empty
+  object `{}` (observed: [E-V4](evidence.md#e-v4)).
+- **Order within a peer.** Two pairs for one peer compare by `physicalTime`
+  first and by `logicalCounter` second. This is the entry order of
+  [clocks and conflict resolution](#flock-semantics) with the peer tie-break
+  left out, because a pair is only ever compared with another pair of the same
+  peer (observed: [E-V5](evidence.md#e-v5), [E-V9](evidence.md#e-v9)).
+- **No property order.** The order of the properties carries no meaning. A
+  reader must accept any order and may write any order (observed:
+  [E-V10](evidence.md#e-v10)).
+- **Numbers.** Both members were non-negative integers in every vector the
+  package returned. They are the `physicalTime` and `logicalCounter` of a
+  stored record's clock, copied unchanged. `physicalTime` is in milliseconds,
+  but it is not always the timestamp the write passed: the
+  [local write clock](#local-write-clock) section gives the rule by which a
+  local write receives both members. Two cases were seen here, on empty
+  replicas: a `put` at 100.5 was stored with `physicalTime` 100, and a `put`
+  at −5 with `physicalTime` 0 (observed: [E-V11](evidence.md#e-v11)).
+- **Peer identifiers.** The package documents a peer identifier as a UTF-8
+  string of fewer than 128 bytes, generated as 64 hexadecimal characters when
+  the caller supplies none (documented: [E-V3](evidence.md#e-v3)).
+  Identifiers that look like numbers, contain a comma or a quotation mark, or
+  are empty all appeared as ordinary property names (observed:
+  [E-V11](evidence.md#e-v11)). The [peer identifiers](#peer-identifiers)
+  section gives the limits the package was seen to enforce, and
+  [the parts of a clock](#the-parts-of-a-clock) gives the range of the two
+  numbers.
+
+The package also exports `encodeVersionVector` and `decodeVersionVector`, a
+separate binary form of the same vector (declared:
+[E-V1](evidence.md#e-v1); documented: [E-V3](evidence.md#e-v3)). Neither
+`exportJson` nor the replication cursor uses it, and this page does not
+specify it.
+
+#### What each summary counts
+
+Call an entry together with its key a _record_: a key, a clock
+`(physicalTime, logicalCounter, peerId)`, and either data or, for a tombstone,
+none. At any moment a replica holds at most one record per key, the _winner_
+under [clocks and conflict resolution](#flock-semantics). A winner may be a
+tombstone.
+
+**`version()`** considers only the winners the replica holds now. For each
+peer that wrote at least one winner, it reports the greatest
+`(physicalTime, logicalCounter)` among that peer's winners. A peer that wrote
+no current winner is absent (documented: [E-V3](evidence.md#e-v3);
+observed: [E-V5](evidence.md#e-v5), [E-V6](evidence.md#e-v6)).
+
+**`inclusiveVersion()`** considers every record the replica instance has
+_observed_ since it was constructed. For each peer that wrote at least one
+observed record, it reports the greatest `(physicalTime, logicalCounter)`
+among them (declared: [E-V2](evidence.md#e-v2); documented:
+[E-V3](evidence.md#e-v3); observed: [E-V5](evidence.md#e-v5),
+[E-V7](evidence.md#e-v7)). A replica was seen to observe a record in these
+ways:
+
+- the record was in the state the instance was constructed from, by
+  `Flock.fromJson` or `Flock.fromFile`;
+- a local `put`, `set` or `delete` created the record;
+- the record was in a bundle, file or other Flock that the replica imported
+  or merged, _whether or not it won its key_.
+
+These cases do not count as observing a record (observed:
+[E-V7](evidence.md#e-v7)):
+
+- a local call that changes nothing creates no record: a `put` of the value
+  already stored, or a `delete` of a key that is missing or already deleted;
+- a record that an import hook rejected was not counted;
+- `setPeerId` and reads change neither summary.
+
+Four consequences follow, and each was observed
+([E-V5](evidence.md#e-v5), [E-V6](evidence.md#e-v6),
+[E-V12](evidence.md#e-v12)):
+
+- Tombstones count in both summaries exactly as values do. A deleted key still
+  contributes its deleter's clock.
+- For every peer, the pair in `inclusiveVersion()` is at least the pair in
+  `version()`, and every peer in `version()` is in `inclusiveVersion()`.
+- `version()` is not monotonic. When another peer overwrites a peer's
+  greatest winner, that peer's pair falls back to its next greatest winner, or
+  the peer disappears.
+- `inclusiveVersion()` never decreases during the life of one instance.
+
+Both rules were checked against the package by a randomized comparison: four
+replicas applying local writes, deletes, full and incremental imports, and
+merges, with an independent implementation of the two rules agreeing with the
+package after every step (observed: [E-V12](evidence.md#e-v12)).
+
+#### Worked example
+
+Three replicas, with peer identifiers `A`, `B` and `C`, write one key,
+`["k"]`. Every write passes an explicit timestamp, so the clocks are
+reproducible. A fourth replica, `R`, only reads. In the table a vector is
+abbreviated: `A:(100, 1)` stands for
+`{"A": {"physicalTime": 100, "logicalCounter": 1}}`.
+
+| Step | Replica | Action | Winner of `["k"]` afterwards | `version()` | `inclusiveVersion()` |
+| ---- | ------- | ------ | ---------------------------- | ----------- | -------------------- |
+| 1 | A | `put(["k"], "a1", 100)` | `"a1"` at `(100, 0, A)` | `A:(100, 0)` | `A:(100, 0)` |
+| 2 | A | `put(["k"], "a2", 100)` | `"a2"` at `(100, 1, A)` | `A:(100, 1)` | `A:(100, 1)` |
+| 3 | B | Imports A's full export | `"a2"` at `(100, 1, A)` | `A:(100, 1)` | `A:(100, 1)` |
+| 4 | B | `put(["k"], "b1", 101)` | `"b1"` at `(101, 0, B)` | `B:(101, 0)` | `A:(100, 1)`, `B:(101, 0)` |
+| 5 | C | Imports A's full export, then B's | `"b1"` at `(101, 0, B)` | `B:(101, 0)` | `A:(100, 1)`, `B:(101, 0)` |
+| 6 | C | `delete(["k"], 102)` | Tombstone at `(102, 0, C)` | `C:(102, 0)` | `A:(100, 1)`, `B:(101, 0)`, `C:(102, 0)` |
+| 7 | A | Imports C's full export | Tombstone at `(102, 0, C)` | `C:(102, 0)` | `A:(100, 1)`, `C:(102, 0)` |
+| 8 | R | Constructed from C's full export | Tombstone at `(102, 0, C)` | `C:(102, 0)` | `C:(102, 0)` |
+
+_Table 1: Both summaries after each step of an overwrite followed by a delete
+(observed: [E-V5](evidence.md#e-v5), [E-V8](evidence.md#e-v8))._
+
+The steps show each rule at work:
+
+- **Step 2.** The second write at one timestamp kept `physicalTime` 100 and
+  took the next `logicalCounter`. The first record is overwritten by its own
+  peer, so the two summaries still agree.
+- **Step 4.** The summaries differ for the first time. B's record wins, so A
+  wrote no current winner and leaves `version()`. B observed A's record at
+  step 3, so A stays in `inclusiveVersion()`.
+- **Step 6.** After the delete the key has no readable value, yet neither
+  summary is empty. `version()` holds the deleter alone, and
+  `inclusiveVersion()` holds all three peers. Replica C then reports:
+
+  ```json
+  {
+    "version": {
+      "C": { "physicalTime": 102, "logicalCounter": 0 }
+    },
+    "inclusiveVersion": {
+      "A": { "physicalTime": 100, "logicalCounter": 1 },
+      "B": { "physicalTime": 101, "logicalCounter": 0 },
+      "C": { "physicalTime": 102, "logicalCounter": 0 }
+    }
+  }
+  ```
+
+- **Step 7.** Replica A never received B's record: C's export carries only the
+  tombstone. A's `inclusiveVersion()` therefore lacks B, although A and C now
+  hold identical state. The inclusive summary describes one replica's history,
+  not the document.
+- **Step 8.** A replica built from the final state alone has observed one
+  record, so both of its summaries hold C only.
+
+A second, shorter case shows a peer's pair falling without the peer
+disappearing (observed: [E-V6](evidence.md#e-v6)). Peer A writes `["k1"]` at
+timestamp 100 and `["k2"]` at timestamp 200, on one replica; peer B then
+overwrites `["k2"]` at timestamp 300 on the same replica. Before B's write
+both summaries are `A:(200, 0)`. Afterwards `version()` is `A:(100, 0)`,
+`B:(300, 0)`, because A's greatest remaining winner is the record for
+`["k1"]`, while `inclusiveVersion()` is `A:(200, 0)`, `B:(300, 0)`.
+
+#### What a replica must retain
+
+`version()` needs nothing beyond the current winners, each with its clock.
+
+`inclusiveVersion()` cannot be recomputed from the current winners once a
+record has been overwritten, because the overwritten record is no longer
+held. It is sufficient to keep one extra map from peer identifier to the
+greatest `(physicalTime, logicalCounter)` observed for that peer, and to raise
+the peer's pair whenever a record is observed, before deciding whether the
+record wins. The overwritten records themselves are not needed. This map is a
+sufficient design for a compatible reader; how the package stores the
+information was not examined.
+
+None of the package's exchange or snapshot forms carried these maxima
+(observed: [E-V8](evidence.md#e-v8)). A fresh replica that received a
+history-bearing replica's state through `exportJson`, `kvToJson`, any of the
+file exports, or `merge` reported an `inclusiveVersion()` equal to its
+`version()`. The package's own description limits the inclusive summary to
+the life of one process (declared: [E-V2](evidence.md#e-v2)).
+
+What a restarted replica reports therefore depends on what its storage
+replays. Through `loro-repo` 0.25.0 with SQLite storage, a named Flock that
+was persisted after each write recovered all three peers of the worked example
+on reopening, and one persisted only after the last write recovered the final
+peer alone (observed: [E-V16](evidence.md#e-v16)). A compatible reader can
+promise only this: starting from the same constructed state and observing the
+same records, it reports the same `inclusiveVersion()`. To report an earlier
+instance's inclusive summary after a restart, it must persist the maxima map
+itself or replay enough history to rebuild it.
+
+#### Serialization and the export baseline
+
+A vector is serialized as the JSON text of the object described in
+[the vector](#the-vector). No canonical byte form was found or is needed:
+property order and white space are not significant, and a vector survived a
+round trip through JSON text unchanged in meaning (observed:
+[E-V10](evidence.md#e-v10)).
+
+`exportJson(from)` takes the decoded object, not its JSON text; a vector
+passed as text was treated as no baseline at all (observed:
+[E-V10](evidence.md#e-v10)). It selects from the current winners, tombstones
+included, by comparing each winner's `(physicalTime, logicalCounter)` with
+the baseline's pair for the same peer, and exports the winner only if its pair
+is strictly greater. A winner whose pair equals the baseline's is not exported
+(observed: [E-V9](evidence.md#e-v9), [E-V12](evidence.md#e-v12)).
+[What `fromVersion` selects](replication.md#what-fromversion-selects) in
+replication gives the complete rule, where a peer's pair is called a _slot_.
+That rule also covers the cases this section leaves out: a peer missing from
+the baseline, a malformed or fractional pair, and numbers too large to
+represent.
+
+The test reads nothing but the winners and the baseline, so the baseline need
+not come from the exporting replica: a vector from `version()`, from
+`inclusiveVersion()`, or from a
+[replication cursor](replication.md#version-vectors-in-the-cursor) serves
+equally. Its pairs must still be within the package's numeric limits: an
+export was seen to fail outright when the `physicalTime` or `logicalCounter`
+of a pair that the rule counts was 2^53 or more
+([E-J33](evidence.md#e-j33)). The linked rule gives these limits and their
+qualifications in full.
+
+In the probes, exporting from either of a replica's own summaries selected
+nothing (observed: [E-V9](evidence.md#e-v9)). This holds only where the
+summary names every peer with a winner. A replica writing as the peer
+`__proto__` reported empty summaries, and an export from either returned its
+record (observed: [E-V11](evidence.md#e-v11)); see
+[not established](#not-established).
+
+#### Not established
+
+- **Upper limits.** No vector naming a clock of 2^53 or more was obtained from
+  the package or accepted by it. An explicit timestamp of 2^53 was accepted by
+  `put`, after which `version()` failed (observed:
+  [E-V11](evidence.md#e-v11)), and an export was refused when the
+  `physicalTime` or `logicalCounter` of a baseline pair that the rule counts
+  was 2^53 or more ([E-J33](evidence.md#e-j33)). This is a limit of
+  the package's interface, not of JSON or of the clock text in a bundle, which
+  can hold larger numbers ([E-J13](evidence.md#e-j13)). A `logicalCounter` of
+  2^32 survived a JSON import and export. What a compatible reader should
+  report for a clock beyond 2^53 − 1 was not established.
+- **The peer identifier `__proto__`.** A replica writing as this peer returned
+  empty vectors although its record carried the identifier. This looks like an
+  artefact of building a JavaScript object and not a rule of the format, but
+  which was intended could not be established (observed:
+  [E-V11](evidence.md#e-v11)).
+- **Storage layout.** How the package holds the inclusive maxima, and whether
+  an untested persistence path preserves them, was not established.
+- **Clock assignment.** This section takes the clock of each record as given.
+  The worked example relies on the clocks the package assigned to local
+  writes at explicit timestamps; the rule that assigns them, and what was not
+  established about it, are set out under
+  [local write clock](#local-write-clock).
+
 ## Flock documents in a workspace
 
 A Lody workspace holds several named Flock documents next to its Loro
@@ -149,7 +432,7 @@ handle with the Flock itself, `syncOnce()` and `joinRoom()`
 | Workspace Flock | `<workspaceId>:wf:workspace` | One per workspace | No |
 | Code collaboration file index | Per owner session | Transient, with a time-to-live | No |
 
-_Table 1: Flock documents in a Lody workspace._
+_Table 2: Flock documents in a Lody workspace._
 
 Sources: [E-K1](evidence.md#e-k1), [E-K13](evidence.md#e-k13),
 [E-T1](evidence.md#e-t1). The Machine Flock's stream id in the cloud transport
@@ -177,7 +460,7 @@ All keys are built by `machineFlockKeys` and recognized by
 | `['cmd', 'archiveSession', id]`, `['cmd', 'deleteSession', id]` | Legacy commands | Old clients; daemon discards | [Retired](durable-commands.md#retired-session-commands) |
 | `['sessionLaunchConfig', id]` | Legacy | Clean-up only | Deprecated |
 
-_Table 2: Machine Flock keys, their values, writers, and purpose._
+_Table 3: Machine Flock keys, their values, writers, and purpose._
 
 Sources: key types [E-K2](evidence.md#e-k2); daemon writers
 [E-S15](evidence.md#e-s15), [E-D7](evidence.md#e-d7),
@@ -276,7 +559,7 @@ part is a string, a number or a boolean; nothing else is accepted
 | `undefined`, a hole in a sparse array, `bigint`, function, symbol | No | Rejected by the binding in the same way |
 | A key that is not an array | No | `TypeError`; a string, a number, `null`, `undefined` and an array-like object were tried |
 
-_Table 3: Key parts accepted and rejected by the published package._
+_Table 4: Key parts accepted and rejected by the published package._
 
 The type declaration is wider than this: it declares a key part to be any JSON
 value, including `null`, arrays and objects
@@ -357,7 +640,7 @@ that follow, its length.
 | `false` | `26` | None |
 | `true` | `27` | None |
 
-_Table 4: The encoding of each part in a sort key. Tags are in hexadecimal._
+_Table 5: The encoding of each part in a sort key. Tags are in hexadecimal._
 
 **Integers.** For an integer _v_ other than zero, _n_ is the smallest number of
 bytes, from one to eight, that holds the magnitude \|_v_\| as an unsigned
@@ -452,7 +735,7 @@ does not accept the other types that list defines.
 | `["user", 42, true]` | `["user",42,true]` | `02 75 73 65 72 00 15 2a 27` |
 | `[true, "a", 2.5]` | `[true,"a",2.5]` | `27 02 61 00 21 c0 04 00 00 00 00 00 00` |
 
-_Table 5: Worked keys with the member name and the sort key the published
+_Table 6: Worked keys with the member name and the sort key the published
 package produced for each._
 
 Sources: [E-TK5](evidence.md#e-tk5), [E-TK7](evidence.md#e-tk7). The member
@@ -547,7 +830,7 @@ tag no greater than `27`, while the escaped zero continues with `ff`.
 | 46 | `[true]` | `27` |
 | 47 | `[true, "a"]` | `27 02 61 00` |
 
-_Table 6: Forty-seven keys in ascending order, as one scan of the published
+_Table 7: Forty-seven keys in ascending order, as one scan of the published
 package returned them whatever the order of insertion._
 
 This order is the _logical_ order of keys. Three other orders are distinct from
@@ -658,7 +941,7 @@ itself, not with the notation used elsewhere in this section:
 | `["\uD800"]`, where the six characters of the escape stand alone with no low surrogate after them | Rejected |
 | A string holding an unescaped tab; a form feed or a no-break space beside the array | Rejected |
 
-_Table 7: Member names given to `importJson` and what the published package
+_Table 8: Member names given to `importJson` and what the published package
 made of each._
 
 The rules behind the table are these. The independent check described in
@@ -876,9 +1159,9 @@ key is the empty tuple has no key columns.
 | Codec | Used for a position when | Each value holds |
 | ----- | ------------------------ | ---------------- |
 | `string` | Every key that reaches the position has a string there | The UTF-8 bytes of the string alone: no tag, no `00 ff` escaping and no closing `00` |
-| `flock_key_part` | At least one key has a number or a boolean there | The sort-key encoding of that one part, from [Table 4](#the-sort-key), including its tag; a string in such a column is written `02`, escaped bytes, `00` |
+| `flock_key_part` | At least one key has a number or a boolean there | The sort-key encoding of that one part, from [Table 5](#the-sort-key), including its tag; a string in such a column is written `02`, escaped bytes, `00` |
 
-_Table 8: The two key column codecs observed and what a value in each holds._
+_Table 9: The two key column codecs observed and what a value in each holds._
 
 Each value is preceded by its length, so a `string` value needs no terminator.
 The length is a variable-length number: seven bits to a byte, least significant
@@ -896,7 +1179,7 @@ The following table shows the key bytes in a snapshot of four keys, `["a"]`,
 | `03 02 62 00` | Second column, `flock_key_part`, row `["a", "b"]`: three bytes, the string `b` with its tag and terminator |
 | `02 15 07` | Second column, row `["a", 7]`: two bytes, the integer 7 |
 
-_Table 9: Where the bytes of four keys sit in one small snapshot._
+_Table 10: Where the bytes of four keys sit in one small snapshot._
 
 The framing around these values is part of the container and is deliberately
 not specified here. Three things about it were observed and are stated only as
@@ -956,7 +1239,7 @@ the same key.
 
 A prefix and a bound key are validated as keys are: a part that is not a
 string, a finite number or a boolean is rejected
-([Table 3](#accepted-parts)). A bound whose kind is missing or is not one of
+([Table 4](#accepted-parts)). A bound whose kind is missing or is not one of
 the three is rejected.
 
 A scan also returns deleted keys. A tombstone appears as a row with a key and
@@ -996,7 +1279,7 @@ keys, listed in key order: `[]`, `["a"]`, `["a", ""]`, `["a", "b"]`,
 | Prefix `["a"]`, start inclusive `["b"]` | Not applicable | None |
 | Prefix `["a"]`, end exclusive `[]` | Not applicable | None |
 
-_Table 10: Prefix and bounded scans over one store, with the keys the published
+_Table 11: Prefix and bounded scans over one store, with the keys the published
 package returned._
 
 ### Limits
@@ -1012,7 +1295,7 @@ single export call, and only for stores filled in two of the ways tried
 | Total size of a key | The same calls | 4,194,304 bytes of UTF-8 in 64 parts (4 MiB) |
 | Sort key size, through `exportFile` on a store filled by `put` or `importJson` | Accepted up to 512 bytes; rejected above 512 bytes | See below |
 
-_Table 11: Sizes of key tried and the calls that accepted them._
+_Table 12: Sizes of key tried and the calls that accepted them._
 
 No call in the first three rows rejected a key, so these figures are ceilings
 of the test and not limits of the format. Nothing larger was tried.
@@ -1032,7 +1315,7 @@ bytes) against 513 (rejected, 513 bytes).
 The boundary belongs to that call and not to the file format:
 
 - `exportFileV2` exported the same stores without error, and `strictFromFile`
-  read the results back, up to the ceilings in Table 11. A snapshot can
+  read the results back, up to the ceilings in Table 12. A snapshot can
   therefore hold a key with a sort key longer than 512 bytes, and a reader
   must not assume otherwise.
 - The limit did not apply to the stores that took their keys from a snapshot.
@@ -1058,7 +1341,7 @@ The JavaScript binding adds a limit of its own on integers, described under
 
 - **Other tags and other spellings in a snapshot.** The public interface offers
   no way to make the package read a sort key of its caller's choosing, so it is
-  not known what the package does with a tag outside Table 4, with an integer
+  not known what the package does with a tag outside Table 5, with an integer
   written in more bytes than it needs, with a float that holds a whole number
   in the integer range, a zero, an infinity or a NaN, or with string bytes that
   are not UTF-8. The package was never seen to write any of them.
@@ -1088,11 +1371,11 @@ The JavaScript binding adds a limit of its own on integers, described under
   codec: decoding the sort key of a key gives back that key; the unsigned
   bytewise order of two sort keys agrees with the part-by-part statement of
   the [total order](#total-order); and the byte range of a prefix holds
-  exactly the keys whose leading parts are the parts of the prefix. Tables 5
-  and 6 serve as fixed examples for the first two and Table 10 for the
+  exactly the keys whose leading parts are the parts of the prefix. Tables 6
+  and 7 serve as fixed examples for the first two and Table 11 for the
   third. The number-token procedure was fitted to results, so its test is of
   another kind: run it over generated tokens against the published package,
-  as the script of [E-TK16](evidence.md#e-tk16) does, with Table 7 and the
+  as the script of [E-TK16](evidence.md#e-tk16) does, with Table 8 and the
   three worked tokens as fixed examples.
 - **Other versions.** Every statement here is about 0.5.0.
 
@@ -1222,7 +1505,7 @@ clock's own time, and count upwards while the two are equal.
 
 ### Worked cases
 
-In Table 12, `T` is 1,700,000,000,000 ms, `F` is `T` + 315,360,000,000 ms (ten
+In Table 13, `T` is 1,700,000,000,000 ms, `F` is `T` + 315,360,000,000 ms (ten
 365-day years later), and the writer's peer id is `peer-a`. Each row is a
 recorded case, or a set of them, in the
 [probe results](probes/results-local-write-clock.json); the last column names
@@ -1249,7 +1532,7 @@ receives the same clock as the `put`. A `delete` of a key that holds no value
 | At the counter limit | `(T, 2^63 − 1)` | `T` or lower | None: the call throws and nothing changes | `O-COUNTER-2^63-1-…` |
 | At the counter limit, time advancing | `(T, 2^63 − 1)` | `T + 1` | `(T + 1, 0, peer-a)` | `O-COUNTER-2^63-1-…` |
 
-_Table 12: Worked local write clocks, each a recorded probe case._
+_Table 13: Worked local write clocks, each a recorded probe case._
 
 ### Several writes in one millisecond or one commit
 
@@ -1411,7 +1694,7 @@ binary snapshot lays out a clock was not examined.
 
 ### The parts of a clock
 
-A clock has three parts. Table 13 gives the type and range of each.
+A clock has three parts. Table 14 gives the type and range of each.
 
 | Part | Type | Accepted |
 | ---- | ---- | -------- |
@@ -1419,14 +1702,14 @@ A clock has three parts. Table 13 gives the type and range of each.
 | `logicalCounter` | Integer | Every value from `0` to `9223372036854775807` (2⁶³ − 1), inclusive |
 | `peerId` | Unicode string | Every string whose UTF-8 encoding is from 0 to 127 bytes long, inclusive |
 
-_Table 13: The parts of a clock, with what the published package accepts for
+_Table 14: The parts of a clock, with what the published package accepts for
 each. The bound on a peer identifier is a length; which of two identifiers is
 the greater is a separate matter, covered under
 [ordering two clocks](#ordering-two-clocks)._
 
 Sources: [E-CL4](evidence.md#e-cl4), [E-CL6](evidence.md#e-cl6), both observed.
 
-The bounds in Table 13 are observed: each number was accepted at `0` and at
+The bounds in Table 14 are observed: each number was accepted at `0` and at
 2⁶³ − 1 and refused at 2⁶³, and a peer identifier was accepted at 0 and at 127
 bytes and refused at 128. That _every_ value between the bounds is accepted is
 an inference. It rests on the values sampled inside each range, and on 1,390
@@ -1536,7 +1819,7 @@ leading or trailing white space, an empty field, the words `NaN` and
 | `0,0` | Refused | Fewer than two commas |
 | `1,2,` followed by 128 bytes | Refused | Peer identifier too long |
 
-_Table 14: Clock strings given to the published package in a JSON update, and
+_Table 15: Clock strings given to the published package in a JSON update, and
 how it read them._
 
 Sources: [E-CL3](evidence.md#e-cl3), [E-CL4](evidence.md#e-cl4),
@@ -1555,7 +1838,7 @@ three.
 A peer identifier is a string of Unicode scalar values whose UTF-8 encoding is
 at most 127 bytes long ([E-CL1](evidence.md#e-cl1), type declaration;
 [E-CL2](evidence.md#e-cl2), documentation; [E-CL6](evidence.md#e-cl6),
-observed). The limit counts bytes, not characters: Table 15 shows the boundary
+observed). The limit counts bytes, not characters: Table 16 shows the boundary
 for characters of one, two and four bytes.
 
 | Peer identifier | UTF-8 bytes | UTF-16 code units | Result |
@@ -1568,7 +1851,7 @@ for characters of one, two and four bytes.
 | U+1F600 repeated 31 times, then `aaa` | 127 | 65 | Accepted |
 | U+1F600 repeated 32 times | 128 | 64 | Refused |
 
-_Table 15: Peer identifiers at the length limit. Each gave the same result as a
+_Table 16: Peer identifiers at the length limit. Each gave the same result as a
 constructor argument, in `setPeerId`, in `Flock.fromJson` and inside an
 imported clock string._
 
@@ -1660,7 +1943,7 @@ in UTF-16 as two surrogates, each between `D800` and `DFFF`, so it sorts
 _below_ every character from U+E000 to U+FFFF, although its code point is
 greater.
 
-Table 16 shows the case that separates them. The published package chose the
+Table 17 shows the case that separates them. The published package chose the
 peer U+10000 over the peer U+E000, in both arrival orders and through three
 import paths ([E-CL9](evidence.md#e-cl9), observed). That is the UTF-8 and
 code point answer, and the opposite of the UTF-16 answer.
@@ -1671,7 +1954,7 @@ code point answer, and the opposite of the UTF-16 answer.
 | Code points | `E000` | `10000` | U+10000 |
 | UTF-16 code units | `E000` | `D800 DC00` | U+E000 |
 
-_Table 16: Two peer identifiers of one character each, in three encodings. The
+_Table 17: Two peer identifiers of one character each, in three encodings. The
 published package treats U+10000 as the greater._
 
 A reader must therefore compare UTF-8 bytes or, equivalently, code points. In
@@ -1684,7 +1967,7 @@ orders are the same.
 
 #### Examples at each level
 
-Table 17 gives pairs of clocks, the comparison that decides each pair, and the
+Table 18 gives pairs of clocks, the comparison that decides each pair, and the
 winner. Every row was observed with the two entries arriving in both orders,
 and through `importJson`, `merge` and `importFile`. For every row but the last,
 all six runs left the same entry.
@@ -1714,7 +1997,7 @@ all six runs left the same entry.
 | `1,1,` then U+FFFF | `1,1,` then U+10000 | `peerId` | B | Byte `F0` > `EF`; UTF-16 order says A |
 | `7,3,p` | `7,3,p` | Nothing | Neither | Equal clocks; see below |
 
-_Table 17: Pairs of clocks and the winner the published package chose._
+_Table 18: Pairs of clocks and the winner the published package chose._
 
 Sources: [E-CL8](evidence.md#e-cl8), [E-CL9](evidence.md#e-cl9),
 [E-CL10](evidence.md#e-cl10), all observed.
@@ -1740,7 +2023,7 @@ proptest or fast-check. Two input spaces matter:
 - **Clock strings.** Generate each number across the whole range, from `0` to
   `9223372036854775807`, weighted towards `0`, `9007199254740991`,
   `9007199254740992`, the greatest value and the first value above it, in
-  every spelling of the grammar and in the refused forms of Table 14. Generate
+  every spelling of the grammar and in the refused forms of Table 15. Generate
   peer identifiers of 0 to 127 UTF-8 bytes and of 128 bytes and more, drawn
   from characters of one, two, three and four bytes, with commas and with
   unpaired surrogates. Check that the validator accepts exactly the strings
@@ -1754,7 +2037,7 @@ proptest or fast-check. Two input spaces matter:
   only when all three parts match after decoding, as
   [equal clocks on one key](#equal-clocks-on-one-key) requires.
 
-The rows of Tables 14 to 17 serve as fixed examples beside the properties, as
+The rows of Tables 15 to 18 serve as fixed examples beside the properties, as
 do the cases of [E-CL8](evidence.md#e-cl8), [E-CL9](evidence.md#e-cl9),
 [E-CL10](evidence.md#e-cl10), [E-CL11](evidence.md#e-cl11),
 [E-CL12](evidence.md#e-cl12), [E-CL13](evidence.md#e-cl13),
@@ -1860,7 +2143,7 @@ list.
 **The timestamp argument.** `put` and `delete` take an optional `now`, a
 JavaScript `number` ([E-CL1](evidence.md#e-cl1), type declaration). Unlike a
 clock string, it is not validated against the range of `physicalTime`: a
-timestamp outside the range is still accepted. Table 18 gives the clock a new
+timestamp outside the range is still accepted. Table 19 gives the clock a new
 replica with peer `local` gave a `put` at each timestamp tried, and the whole
 number that, offered as the time, gives that clock under the rule.
 
@@ -1876,7 +2159,7 @@ number that, offered as the time, gives that clock under the rule.
 | `NaN`, `Infinity`, `-Infinity` | None: a `TypeError`, and nothing stored | None |
 | The string `"5"` | None: a `TypeError`, and nothing stored | None |
 
-_Table 18: Timestamps passed to `put` on a new replica of the published
+_Table 19: Timestamps passed to `put` on a new replica of the published
 package, with the clock each write received._
 
 The second column is observed. The third is a reading of it, not an
@@ -1886,7 +2169,7 @@ above the range the reading is forced: the clock holds the whole number below
 A new replica gives every offered time of `0` or less the same clock, so
 dropping a fraction, rounding down and raising a negative number to zero
 cannot be told apart, and a negative timestamp never exceeds a replica's
-highest time. Table 18 therefore gives `0`, or any time below it. The local
+highest time. Table 19 therefore gives `0`, or any time below it. The local
 write clock section adopts a convention of its own for these timestamps, that
 a negative one loses its fraction, and so becomes zero or remains negative
 ([inputs](#inputs)); it predicts the same clocks, because no stored time is
