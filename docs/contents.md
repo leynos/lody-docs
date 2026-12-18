@@ -71,6 +71,9 @@ store, to replicate machine state and to accept durable commands.
 - [Replication and persistence](flock-protocol/replication.md): how replicas
   exchange changes through the cloud stream and the local data plane, and the
   checkpoint rule that stops a replica skipping data after a crash.
+- [Snapshot format](flock-protocol/snapshot-format.md): the byte layout of
+  the binary snapshot that `exportFile()` writes, with an annotated example;
+  read this before writing a reader for it.
 - [Sync coordinator](flock-protocol/sync-coordinator.md): the daemon's
   local-first write path and its upload state machine, including retry and
   reconnection.
