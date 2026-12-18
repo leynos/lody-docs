@@ -1854,21 +1854,37 @@ list.
 
 **The timestamp argument.** `put` and `delete` take an optional `now`, a
 JavaScript `number` ([E-CL1](evidence.md#e-cl1), type declaration). Unlike a
-clock string, it is coerced, not validated. Table 18 gives the observed
-treatment.
+clock string, it is not validated against the range of `physicalTime`: a
+timestamp outside the range is still accepted. Table 18 gives the clock a new
+replica with peer `local` gave a `put` at each timestamp tried, and the whole
+number that, offered as the time, gives that clock under the rule.
 
-| `now` | Treatment | Time used |
-| ----- | --------- | --------- |
-| Omitted, `undefined` or `null` | The wall clock is read | The current time in milliseconds |
-| `1` | Used as given | `1` |
-| `1.9`, `0.5` | The fraction is dropped | `1`, `0` |
-| `-1`, `-1000`, `-0.5` | Raised to zero | `0` |
-| `9007199254740992` | Used as given | `9007199254740992` |
-| `2 ** 63`, `1e20`, `1e300` | Lowered to the greatest value | `9223372036854775807` |
-| `NaN`, `Infinity`, `-Infinity` | Refused with a `TypeError` | None |
-| The string `"5"` | Refused with a `TypeError` | None |
+| `now` | Clock the write received | Equivalent time |
+| ----- | ------------------------ | --------------- |
+| Omitted, `undefined` or `null` | The wall-clock time, counter `0` | The current time in milliseconds |
+| `0` | `0,1,local` | `0` |
+| `1` | `1,0,local` | `1` |
+| `1.9` | `1,0,local` | `1` |
+| `0.5`, `-0.5`, `-1`, `-1000` | `0,1,local` | `0`, or any time below it |
+| `9007199254740992` | `9007199254740992,0,local` | `9007199254740992` |
+| `2 ** 63`, `1e20`, `1e300` | `9223372036854775807,0,local` | `9223372036854775807` |
+| `NaN`, `Infinity`, `-Infinity` | None: a `TypeError`, and nothing stored | None |
+| The string `"5"` | None: a `TypeError`, and nothing stored | None |
 
-_Table 18: Timestamps passed to `put` and `delete` on the published package._
+_Table 18: Timestamps passed to `put` on a new replica of the published
+package, with the clock each write received._
+
+The second column is observed. The third is a reading of it, not an
+observation of a conversion inside the package. For `1.9` and for the values
+above the range the reading is forced: the clock holds the whole number below
+`1.9`, and the greatest value. For `0.5` and the negative timestamps it is not.
+A new replica gives every offered time of `0` or less the same clock, so
+dropping a fraction, rounding down and raising a negative number to zero
+cannot be told apart, and a negative timestamp never exceeds a replica's
+highest time. This section treats each as offering `0`, which is the
+convention the local write clock section adopts
+([inputs](#inputs)). A `delete` given the same timestamps agreed with the
+same readings.
 
 Source: [E-CL12](evidence.md#e-cl12), observed.
 
@@ -1877,7 +1893,11 @@ Source: [E-CL12](evidence.md#e-cl12), observed.
 terms, let the replica's _high-water mark_ be the greatest pair of
 `physicalTime` and `logicalCounter` among the clocks it holds, from any peer,
 taking a new replica to hold `0,0`; that section calls it the replica's highest
-clock. For a write with time `t`:
+clock. The rule gives the clock of a write that stores an entry. A write that
+would [change nothing](#writes-that-change-nothing) receives no clock, and nor
+does one refused at the
+[counter limit](#limits-of-the-counter-and-the-time). For a write that stores
+an entry, offered at time `t`:
 
 - if `t` is greater than the mark's time, the clock is `t`, counter `0`;
 - otherwise the clock is the mark's time with the mark's counter plus one.
@@ -1893,7 +1913,8 @@ the rule alone. The local write clock section rests it on 254 recorded writes
 and a seeded history of 4,000 further operations, all of which it predicted
 ([E-W13](evidence.md#e-w13), observed).
 
-A successful local write thus took a clock above every clock the replica held.
+A local write that stored an entry thus took a clock above every clock the
+replica held.
 That observed rule is stronger than assumption A1, which asks only for a clock
 above the entry the write supersedes. The observed rule implies A1, and it
 also keeps a peer from issuing one clock for two entries it holds. A1 alone
