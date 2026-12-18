@@ -223,7 +223,11 @@ The client compresses snapshots and nothing else.
   Zstandard, and when reading it decompresses only bytes that begin with the
   Zstandard frame magic `28 b5 2f fd`, passing anything else through
   unchanged ([E-T13](evidence.md#e-t13), [E-T15](evidence.md#e-t15)). A stream
-  may therefore hold a snapshot object of either form.
+  may therefore hold a snapshot object of either form. That is Lody's own
+  codec. The configuration of protected content may supply a different one
+  in its place ([E-T13](evidence.md#e-t13), [E-T14](evidence.md#e-t14)).
+  Whether any workspace does, and what such a codec writes, was not
+  examined.
 - **Updates.** The bytes of an append were the same whether or not a codec
   was configured ([E-F20](evidence.md#e-f20)). No update was compressed.
 - **HTTP.** The client put no `Accept-Encoding` or `Content-Encoding` header
@@ -299,7 +303,10 @@ To take the Flock file out of a snapshot object:
 1. In a protected room, require an envelope of version `02` and kind `02`,
    and open it.
 2. If the bytes begin `28 b5 2f fd`, decompress them as one Zstandard frame.
-3. Require the result to begin `46 4c 4b 32`.
+3. Require the result to begin `46 4c 4b 32`. Bytes that do not are in an
+   encoding this procedure does not cover, such as the output of a codec
+   other than Lody's own. Report them as unsupported; do not pass them on as
+   an uncompressed snapshot.
 
 For the live feed, first join the `data:` lines of the event, remove any line
 breaks, and decode the text as standard base64. Do not act on a `data` event
@@ -463,6 +470,10 @@ bundle for itself.
 - **Lody's provider.** The layout of the provider header and sealed bytes
   that Lody writes in protected workspaces was not examined. Neither was
   which workspaces are protected.
+- **Other snapshot codecs.** Protected content may be configured with a
+  snapshot codec other than Lody's Zstandard one. Whether that happens, and
+  the form of such a codec's output, is not known. The extraction procedure
+  decodes only the two forms observed.
 - **HTTP content coding.** Whether a response or a request is compressed in
   transit, beneath the client, is not known.
 - **Long polling.** The fallback live path is documented, and was not
@@ -1327,6 +1338,22 @@ Three points of this procedure are deliberate.
   also hold records appended after the bootstrap, which `R` accounts for.
 - The only use made of an offset's form is the comparison of two offsets as
   text, which the protocol permits ([E-F1](evidence.md#e-f1)).
+
+The decision has limits, and "covered" should be read with them in mind. It
+establishes that the tail is continuous from the snapshot offset and that the
+bootstrap agrees with the stream. It takes two things on trust.
+
+- **The snapshot's content.** Nothing a reader can fetch shows that the
+  snapshot holds everything that the records before its offset held. Once
+  those records are dropped, a snapshot that left out an entry cannot be told
+  from a faithful one. The writer was seen to export its snapshot from the
+  replica whose cursor stood at the snapshot offset
+  ([E-F36](evidence.md#e-f36)), and no snapshot observed lacked an entry, but
+  the protocol leaves the content of a snapshot to the client that publishes
+  it ([E-F5](evidence.md#e-f5)).
+- **The server's answers.** The decision assumes that a read returns the
+  stored bytes of the range asked for, and that `410` is answered as
+  documented. Neither was tested against the hosted gateway.
 
 Table 16 applies the steps to the stream of the probes. For its first five
 rows the bootstrap response and the answer to the read were captured from the

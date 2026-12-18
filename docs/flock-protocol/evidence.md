@@ -1137,10 +1137,39 @@ depends on what the stand-in chose to answer, the row says so.
 
 ### Probe runs
 
-Each probe was one script, run as
-`node --no-warnings scripts/<id>.mjs <package directory>`, with its standard
-output kept as the result. Table 14 lists them. Every run exited with status
-0.
+Each probe was one script. These are the commands, run from the scratch
+directory that holds `pkg`, `pkg2`, `scripts` and `out`. Each run exited with
+status 0, and its standard output is the result. The comment on each line is
+the first 16 hexadecimal digits of the SHA-256 digest of that result file.
+
+```sh
+node --no-warnings scripts/p1.mjs "$PWD/pkg" > out/p1.json    # e86f9df0fc6be451
+node --no-warnings scripts/p2.mjs "$PWD/pkg" > out/p2.json    # 82f8d230274b7937
+node --no-warnings scripts/p3.mjs "$PWD/pkg" > out/p3.json    # a26e0d957ac5c801
+node --no-warnings scripts/p4.mjs "$PWD/pkg" > out/p4.json    # edac60be7eacc424
+node --no-warnings scripts/p5.mjs "$PWD/pkg" > out/p5.json    # 460c220131dd8644
+node --no-warnings scripts/p6.mjs "$PWD/pkg" > out/p6.json    # 9a8718c895b67e89
+node --no-warnings scripts/p7.mjs "$PWD/pkg2" > out/p7.json   # afd77c2649d5f7a2
+node --no-warnings scripts/p8.mjs "$PWD/pkg" > out/p8.json    # 25a0a807a1e72c1f
+node --no-warnings scripts/p9.mjs "$PWD/pkg" "$PWD/out/p9" > out/p9.json
+                                                              # 29057121b08013a7
+node --no-warnings scripts/p10.mjs "$PWD/pkg" "$PWD/out/p10" > out/p10.json
+                                                              # 04d6cd5f88a91837
+python3 -I scripts/verify.py "$PWD/out/p9" "$PWD/out/p10" > out/verify.txt
+                                                              # 3d5836c542571dfe
+```
+
+P9 and P10 take a second argument, the directory into which they save each
+request and response body; V1, the last command, reads those two
+directories. A result holds random producer identifiers and the times of its
+run, so a repeat gives the same observations under a different digest.
+
+The scripts, the stand-in and the result files were kept outside this
+repository, as the study required, and are not published with it. The
+digests above identify the results should the files be shared. What a reader
+needs to repeat an observation without them is in the rows below: the calls
+made, the bytes sent, and the outcome. Table 14 gives the configuration each
+run exercised.
 
 | Result | Configuration exercised | What it drove |
 | ------ | ----------------------- | ------------- |
