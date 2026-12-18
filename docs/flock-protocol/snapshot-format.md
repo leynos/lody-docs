@@ -84,11 +84,17 @@ Observed: the fixed-width fields ([E-F5](evidence.md#e-f5),
 signed and unsigned variable-length forms ([E-F15](evidence.md#e-f15)). The
 package rejects a `uvar` or an `svar` that is longer than necessary, and a
 bitmap with a padding bit set ([E-F21](evidence.md#e-f21),
-[E-F27](evidence.md#e-f27)). Every value observed fits in 64 bits. A file
-with a longer `uvar` or `svar` was not tried; a reader should treat one as
-corrupt, and likewise a list whose differences carry a value below zero
-where the list holds counters or row numbers, or outside the signed 64-bit
-range where it holds times.
+[E-F27](evidence.md#e-f27)). Every value the package wrote fits in 64 bits,
+and its strict loaders reject a `uvar` that does not
+([E-F27](evidence.md#e-f27)). The limit falls on the encoded `uvar`, not on
+the value it stands for, so a `zz` difference lies between -2^63 and
+2^63 - 1. Two physical times further apart than that cannot follow one
+another in a list: 0 and 2^63 - 1 can, and the package accepts them
+([E-F26](evidence.md#e-f26)), while -1 and 2^63 - 1 cannot. An `svar` beyond
+64 bits was not tried. A reader should treat as corrupt a `uvar` or `svar`
+beyond 64 bits, and a list whose differences carry a value below zero where
+the list holds counters or row numbers, or outside the signed 64-bit range
+where it holds times.
 
 Two list encodings recur:
 
@@ -814,7 +820,7 @@ each file's bytes and the response of every loader to it.
 | Fewer than 4 bytes, or a magic other than `FLK2` ([L1](evidence.md#h-l1) to L7) | Throws | Throws | Throws | Throws | Throw |
 | `FLK2`, then truncated or with a wrong directory checksum ([L8](evidence.md#h-l8) to L14) | Throws | Throws | Throws | Returns an empty document, with a console warning | Return an empty document and report one skipped item |
 | Wrong table checksum, or a changed byte inside a table ([L15](evidence.md#h-l15), L16) | Throws | Throws | Opens; reading yields an empty result and a console warning | As above | As above |
-| Valid checksums, but a broken structure from Table 12 ([S1](evidence.md#h-s1) to S25, S29, S30, [G6](evidence.md#h-g6) to G14, G17 to G20) | Throws | Throws | Opens; reading yields an empty result and a console warning | As above | As above |
+| Valid checksums, but a broken structure from Table 12 ([S1](evidence.md#h-s1) to S25, S29, S30, [G6](evidence.md#h-g6) to G14, G17 to G20, G24) | Throws | Throws | Opens; reading yields an empty result and a console warning | As above | As above |
 | Valid checksums, but peers out of order, a peer's time below its clock, a counter of 2^63, a damaged peers or clocks section, clock groups out of peer order, or a descriptor fault ([S26](evidence.md#h-s26), S27, S31, [G1](evidence.md#h-g1) to G3, G21, [T5](evidence.md#h-t5) to T8) | Throws | Throws | Throws | Throws | Throw |
 | Two entries with one clock ([S28](evidence.md#h-s28)) | Throws | Throws | Loads both | Loads both | Load both, and move one counter on |
 | One key in two tables ([P2](evidence.md#h-p2), P3) | Throws | Throws | Loads the earlier table's entry | As `fromFile` | As `fromFile` |
