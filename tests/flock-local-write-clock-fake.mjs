@@ -162,11 +162,22 @@ export function createFakeFlock(fault = 'none') {
      * @param {{ op: string, key: unknown[] }} write
      */
     #refuse(write) {
-      const record = this.entries[JSON.stringify(write.key)];
-      if (fault === 'spoils-a-refused-delete' && write.op === 'delete' && record !== undefined) {
-        delete record.d;
+      if (fault === 'spoils-a-refused-delete') {
+        this.#spoil(write);
       }
       throw new Error('the counter cannot rise any further');
+    }
+
+    /**
+     * Remove the value a refused delete names, keeping its clock.
+     *
+     * @param {{ op: string, key: unknown[] }} write
+     */
+    #spoil(write) {
+      const record = this.entries[JSON.stringify(write.key)];
+      if (write.op === 'delete' && record !== undefined) {
+        delete record.d;
+      }
     }
 
     /**
