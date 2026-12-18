@@ -30,13 +30,18 @@ of each part, the form of a clock in a payload and worked examples at each
 level are given under
 [clock representation and ordering](#clock-representation-and-ordering). This
 is a total order on clocks. It is a total order on entries only if equal clocks
-imply equal entries, that is, if no peer issues two different writes with one
-clock; the package states that the local clock advances on every local write
-([E-U3](evidence.md#e-u3)), and the [`FlockLWW`](../../tla/FlockLWW.tla)
-model assumes the same. Under that assumption, merge is commutative,
-associative and idempotent, which is the condition for a state-based CRDT to
-converge [[1]](references.md#ref-1). Where the assumption fails, the published
-package keeps whichever entry a replica already holds, so replicas can disagree
+imply equal entries: any two entries for one key that carry the same clock are
+the same entry. That is the assumption convergence rests on, and the
+[`FlockLWW`](../../tla/FlockLWW.tla) model makes it. Under it, merge is
+commutative, associative and idempotent, which is the condition for a
+state-based CRDT to converge [[1]](references.md#ref-1). A peer that never
+issues one clock for two different writes helps to maintain the assumption,
+and the package states that the local clock advances on every local write
+([E-U3](evidence.md#e-u3)). That is not enough to guarantee it. Two replicas
+given one peer identifier can each issue the same clock, and a payload
+assembled by other software can pair a clock that a peer issued once with
+different data. Where the assumption fails, the published package keeps
+whichever entry a replica already holds, so replicas can disagree
 ([equal clocks on one key](#equal-clocks-on-one-key)). The tie-break by process
 identifier follows Lamport's construction of a total order from logical clocks
 [[3]](references.md#ref-3).
