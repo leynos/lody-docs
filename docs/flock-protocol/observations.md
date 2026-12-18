@@ -269,7 +269,7 @@ stream_, which is enforced by the Streams gateway and is outside this study.
   ([data model](data-model.md#local-write-clock),
   [E-W0](evidence.md#e-w0)). The rule is known only for that release and the
   calls probed; the data model lists
-  [what was not established](data-model.md#what-was-not-established).
+  [what was not established](data-model.md#what-was-not-established-about-the-clock).
 - The Streams server's ordering, de-duplication and retention guarantees are
   not specified in the client package.
 - No formal model or proof of Flock's convergence has been published by its
