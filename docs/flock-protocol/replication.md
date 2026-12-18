@@ -323,6 +323,16 @@ If any step fails, apply none of the response and leave the cursor where it
 was. The rule in [delivery](#delivery) then makes the next attempt read the
 same data again.
 
+The body of a read by offset needs one allowance. The server chooses how much
+to return, and the protocol document does not say that a body ends where a
+record ends ([E-F3](evidence.md#e-f3)). In every read the probes made, the
+body did end there ([E-F28](evidence.md#e-f28)), but the stand-in always
+returned everything it held from the offset, so this shows nothing about the
+hosted gateway. When step 1 fails only because the bytes end inside an item,
+a host should read on from the returned next offset and split the joined
+bodies, and treat the item as cut short only once a read returns no further
+bytes.
+
 #### Worked example
 
 One writer with the peer identifier `peer-a` made six commits against the
@@ -1314,14 +1324,20 @@ After a bootstrap, with snapshot offset `S` and next offset `N`:
    the durable replica. Keep the bytes of the later parts, joined in order:
    this is the bootstrap tail.
 3. Read from `S`, or from `-1` when there is no snapshot. A server may return
-   only part of what it holds, so read again from each `Stream-Next-Offset`
-   until one is returned that equals `N` or sorts after it. Join the bodies
-   in order: this is the read tail. Call the last next offset `R`.
+   only part of what it holds, and nothing documented makes a body end where
+   a record ends ([E-F3](evidence.md#e-f3)). So read again from each
+   `Stream-Next-Offset` until both of these hold: a next offset has been
+   returned that equals `N` or sorts after it, and the bodies joined so far
+   do not end inside an item. They end inside an item when splitting them by
+   step 1 of [extracting the payloads](#extracting-the-payloads) leaves
+   fewer than four bytes where a length is due, or meets a length that runs
+   past the end. Join the bodies in order: this is the read tail. Call the
+   last next offset `R`.
 4. If any of those reads is answered `410`, records after the snapshot have
    been dropped: the history is **not covered**.
 5. If any is answered otherwise than `200` or `410`, or a read returns a next
-   offset no later than the one it started from before `N` is reached, the
-   answer is **indeterminate**.
+   offset no later than the one it started from before the reading of step 3
+   is complete, the answer is **indeterminate**.
 6. Compare the bootstrap tail with the first bytes of the read tail, over the
    whole length of the bootstrap tail. If the read tail is shorter, or the
    bytes differ, the bootstrap and the stream disagree: the history is **not
@@ -1344,6 +1360,10 @@ Three points of this procedure are deliberate.
   does no harm: those records are in the read tail, and the cursor is the
   offset the server gave for exactly the bytes applied. The read tail may
   also hold records appended after the bootstrap, which `R` accounts for.
+  A read that passes `N` may stop part of the way through such a record,
+  which is why step 3 reads on to the end of an item: stopping at the first
+  offset past `N` could leave a cut item, and a covered history would then
+  be reported as indeterminate.
 - The only use made of an offset's form is the comparison of two offsets as
   text, which the protocol permits ([E-F1](evidence.md#e-f1)).
 
@@ -1407,9 +1427,10 @@ are examples too. An implementation should carry tests of its own.
 - **A property test of the steps.** Generate the bootstrap headers, present
   and absent; a first part that is empty or not; tail parts; and a sequence
   of read responses with their statuses, next offsets and bodies, including
-  reads that return only part of the range. Check the result against steps 1
-  to 8 written out as a reference function, with the rows of Table 17 and
-  the variations of [E-F28](evidence.md#e-f28) as fixed examples. Properties
+  reads that return only part of the range and reads that stop inside an
+  item. Check the result against steps 1 to 8 written out as a reference
+  function, with the rows of Table 17 and the variations of
+  [E-F28](evidence.md#e-f28) as fixed examples. Properties
   worth stating on their own: the answer is never "covered" when a read was
   answered `410`, or when the bootstrap tail is not the beginning of the
   read tail; nothing reaches the durable replica unless the answer is
