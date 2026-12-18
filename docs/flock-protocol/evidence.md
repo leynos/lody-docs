@@ -1318,18 +1318,18 @@ runnable harness for the annotated example.
 | <a id="e-f29"></a>E-F29 | `x = new Flock("x")`; `x.put(["k"], 1, 500)`; `x.setPeerId("y")`; `x.put(["k"], 2, 600)`; `x.put(["a"], 0, 950)`; `x.put(["b"], "old", 2000)`. Then the export of E-F17(a) applied with `x.importFile`, and on fresh copies of `x` with `strictImportFile`, `recoverImportFile`, and `merge` of the exporting document itself. `getEntry`, `exportJson()`, `version()` and `inclusiveVersion()` before and after. Also `w = new Flock("p")`; `w.put(["a"], 1, 1000)`; `w.put(["z"], 9, 1000)`; `w.importFile` of the same export | Before, `x` has `version()` of `y` at `2000,0` and `inclusiveVersion()` of `x` at `500,0` and `y` at `2000,0`. After each of the three imports, and after the merge, it holds `["a"]` with value 2 at `1001,0,q`, `["b"]` with value `"old"` at `2000,0,y` and `["k"]` with value 2 at `600,0,y`, and `getEntry` agrees. `version()` lists `q` at `1001,0` and `y` at `2000,0`. `inclusiveVersion()` lists `q` at `1001,0`, `r` at `1500,0`, `x` at `500,0` and `y` at `2000,0`: the file's tombstone for `["b"]` at `1500,0,r` lost to the local entry and is counted there, and the peer `p`, overwritten before the export, appears in neither vector. After its import, `w` holds `["a"]` at `1001,0,q`, the tombstone `["b"]` at `1500,0,r` and `["z"]` at `1000,1,p`, and both vectors list `p` at `1000,1`, `q` at `1001,0` and `r` at `1500,0`. | Observed |
 | <a id="e-f30"></a>E-F30 | A third reader, written from the snapshot format page alone as it stood before the clarifications that this row led to, by an author with no access to the package, the probe scripts, the other readers, this index, or any test file. It was run over the 1,500 exports of [E-F24](#e-f24), the plain-form file of [E-F19](#e-f19)(b), and files L1 to G16 of the [hand-made files](#hand-made-snapshot-files) table, each first rebuilt from its base and splices and checked against its SHA-256. Its author reported 24 points on which the page was unclear or silent; nine further files, G17 to G24 and V18, were made to settle those that a probe could settle, and it was run over them unchanged | It accepted all 1,500 exports and agreed with `exportJson()` on all 803,315 entries under the comparison of E-F24, with identical JSON text for the same 778,345. It decoded the plain-form file to its 100 entries. For each of the 95 files L1 to G16 it returned the verdict that the page then recommended: 54 corrupt, 14 unsupported and 27 accepted, the three files on which the page leaves the choice among the accepted; and for each accepted file its entries are those that `strictFromFile` gave. Of the nine later files it rejected G17 to G21 and G24 as corrupt and accepted V18, as the page now recommends, and accepted G22 and G23, the out-of-range integer key parts, a case its author had reported as unspecified. The page has since given the unrecognized input of L1 to L6 a verdict of its own; this reader, written before that, classes those six as corrupt. The first reader of E-F24 draws the distinction and returns the recommended verdict for all 104 files: 6 unrecognized, 14 unsupported, 56 corrupt and 28 accepted, the three files on which the page leaves the choice among the accepted. | Observed |
 
-_Table 9: Evidence for the snapshot format._
+_Table 13: Evidence for the snapshot format._
 
 ## Hand-made snapshot files
 
-Each row of Table 11 is one file that was assembled by hand and given to the
+Each row of Table 15 is one file that was assembled by hand and given to the
 package. A file is stated as a base and a list of splices, so that it can be
 rebuilt exactly. The files were built and probed in the environment that the
 [snapshot format probes](#snapshot-format-probes) section names.
 
 A base is the export of a new document that imported one JSON bundle:
 `f = new Flock("z")`, then `f.importJson({version: 0, entries: E})`, then
-`f.exportFile()`, where `E` is the entries object that Table 10 gives.
+`f.exportFile()`, where `E` is the entries object that Table 14 gives.
 
 | Base | Entries object `E` | Bytes | SHA-256 |
 | ---- | ------------------ | ----- | ------- |
@@ -1341,7 +1341,7 @@ A base is the export of a new document that imported one JSON bundle:
 | B6 | `{"[5]":{"c":"1000,0,p","d":1}}` | 299 | `a3fb9bb229c1d25fb497a983b8295007d3a9469c59d6c5165ffd2c42900a9e4d` |
 | B7 | `{"[3.5]":{"c":"1000,0,p","d":1}}` | 320 | `93d18e8d03bff32e9b8a035678b7ba784c7fe2103b8e07ea3642393e3e0efc23` |
 
-_Table 10: The package exports from which the hand-made files start._
+_Table 14: The package exports from which the hand-made files start._
 
 A splice `@o -n +h` acts at byte offset `o` of the base, counted from zero
 and written in decimal. It removes `n` bytes there and puts the bytes `h`,
@@ -1481,5 +1481,5 @@ structural faults of [E-F21](#e-f21), V for the valid variations of
 | <a id="h-v18"></a>V18 | Physical times 0 and 2^63 - 1 in one clock group: a difference written as the `uvar` of 2^64 - 2 | B3: `@8 -4 +ed5ccac6; @17 -1 +2b; @21 -5 +72cc4794ca; @103 -1 +36; @146 -2 +3430; @187 -1 +38; @195 -2 +3335; @218 -2 +3833; @227 -1 +3136; @276 -15 +0000ffffffffffffffffff00000b020200feffffffffffffffff010100; @299 -2 +ffffffffffffffffff00` | 324 | `4e4d04c4030756f4ada549913f7e2d9362e4b37018f03c080321a4ac68fbe59a` | `O O O O O O` | Accepts. `["a"]` at `0,0,p` and `["b"]` at `9223372036854775807,0,p`. |
 | <a id="h-g24"></a>G24 | Physical times -1 and 2^63 - 1 in one clock group: a difference that needs a `uvar` of 2^64 | B3: `@8 -4 +a1a2784b; @17 -1 +2b; @21 -5 +6f17265cca; @103 -1 +36; @146 -2 +3430; @187 -1 +38; @195 -2 +3335; @218 -2 +3833; @227 -1 +3136; @276 -16 +7f00ffffffffffffffffff00000b02027f80808080808080808002010000; @299 -2 +ffffffffffffffffff00` | 324 | `b8dbf2ca9b43b6fec1994f79daf35ae853bef383d1235cbbc398eb5587d2fdd3` | `E T E E T E` | Corrupt |
 
-_Table 11: The hand-made snapshot files, their bytes, and the package's
+_Table 15: The hand-made snapshot files, their bytes, and the package's
 response to each._
