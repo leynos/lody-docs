@@ -221,7 +221,8 @@ receives the same clock as the `put`. A `delete` of a key that holds no value
 | Explicit timestamp lower than the superseded entry's `physicalTime` | `(T, 0)`, held by the target | `T − 5` | `(T, 1, peer-a)` | `X-LOWER-…` |
 | Explicit timestamp equal to it | `(T, 0)`, held by the target | `T` | `(T, 1, peer-a)` | `X-EQUAL-…` |
 | Explicit timestamp higher than it | `(T, 0)`, held by the target | `T + 5` | `(T + 5, 0, peer-a)` | `X-HIGHER-…` |
-| Explicit timestamp above the target's time, below an unrelated key's | `(T + 100, 0)`, held by the unrelated key; the target is at `(T, 0)` | `T + 50` | `(T + 100, 1, peer-a)` | `S-UNRELATED-100`, `S-UNRELATED-200`, `S-UNRELATED-DELETE` |
+| Explicit timestamp above the target's time, below an unrelated key's | `(T + 100, 0)`, held by the unrelated key; the target is at `(T, 0)` | `T + 50` | `(T + 100, 1, peer-a)` | `S-UNRELATED-100`, `S-UNRELATED-DELETE` |
+| The same, with the unrelated key 100 ms later | `(T + 200, 0)`, held by the unrelated key; the target is at `(T, 0)` | `T + 50` | `(T + 200, 1, peer-a)` | `S-UNRELATED-200` |
 | Several writes within one millisecond, to one key or to several | Empty replica | `T` each time | `(T, 0)`, `(T, 1)`, `(T, 2)` and so on, in call order | `B-SAME-KEY`, `B-DIFFERENT-KEYS` |
 | Three writes in one commit | Empty replica | `T` each time | `(T, 0)`, `(T, 1)`, `(T, 2)`, in call order | `B-TXN`, `B-COMMIT` |
 | After importing an entry with clock `(F, 2, peer-r)`, on any key | `(F, 2)` | `T` | `(F, 3, peer-a)`, then `(F, 4, peer-a)` | `I-JSON-UNRELATED`, `I-JSON-TARGET-PUT` |

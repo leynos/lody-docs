@@ -1,5 +1,5 @@
 /**
- * Unit tests for `docs/flock-protocol/probes/local-write-clock/rule.mjs`, the
+ * @file Unit tests for `docs/flock-protocol/probes/local-write-clock/rule.mjs`, the
  * statement of the local write clock rule that the probe checks the package
  * against. The rule module never loads `@loro-dev/flock-wasm`, so these tests
  * need no package. The clock examples are the worked cases of the data model.

@@ -1,5 +1,5 @@
 /**
- * Property tests for `docs/flock-protocol/probes/local-write-clock/rule.mjs`.
+ * @file Property tests for `docs/flock-protocol/probes/local-write-clock/rule.mjs`.
  *
  * Each property is checked over several thousand replicas and writes drawn
  * from a seeded generator, so a failure names the sample that reproduces it.

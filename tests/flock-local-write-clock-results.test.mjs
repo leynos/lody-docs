@@ -1,5 +1,5 @@
 /**
- * Behavioural tests of the committed probe results in
+ * @file Behavioural tests of the committed probe results in
  * `docs/flock-protocol/probes/results-local-write-clock.json`.
  *
  * The results are what `@loro-dev/flock-wasm` 0.5.0 was observed to do. These

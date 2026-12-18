@@ -1,5 +1,5 @@
 /**
- * Shared helpers for the tests of the local write clock rule: the constants
+ * @file Shared helpers for the tests of the local write clock rule: the constants
  * the documents use, a seeded random source, and generators of replicas and
  * writes in the form the rule module takes them.
  */

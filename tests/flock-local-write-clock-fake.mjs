@@ -1,5 +1,5 @@
 /**
- * A stand-in replica for testing the probe's own code without the package.
+ * @file A stand-in replica for testing the probe's own code without the package.
  *
  * The stand-in offers the few public calls the harness and the replay make,
  * and allocates clocks by the rule module. It can also be built with a fault,

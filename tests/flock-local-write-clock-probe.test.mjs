@@ -1,5 +1,5 @@
 /**
- * Behavioural tests of the probe's own code in
+ * @file Behavioural tests of the probe's own code in
  * `docs/flock-protocol/probes/`: how the harness records and compares a write,
  * the seeded replay, the summary, the exit status and the results layout.
  *
