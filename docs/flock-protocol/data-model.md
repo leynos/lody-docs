@@ -1881,10 +1881,11 @@ above the range the reading is forced: the clock holds the whole number below
 A new replica gives every offered time of `0` or less the same clock, so
 dropping a fraction, rounding down and raising a negative number to zero
 cannot be told apart, and a negative timestamp never exceeds a replica's
-highest time. This section treats each as offering `0`, which is the
-convention the local write clock section adopts
-([inputs](#inputs)). A `delete` given the same timestamps agreed with the
-same readings.
+highest time. Table 18 therefore gives `0`, or any time below it. The local
+write clock section adopts a convention of its own for these timestamps, that
+a negative one loses its fraction and stays negative ([inputs](#inputs)); it
+predicts the same clocks, because no stored time is below `0`. A `delete`
+given the same timestamps agreed with the same readings.
 
 Source: [E-CL12](evidence.md#e-cl12), observed.
 
