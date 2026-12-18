@@ -1096,7 +1096,7 @@ values that are easy to confuse:
 | Server lower bound | A version vector over the records this replica knows the stream to hold: those it has read from the stream and those it has appended to it | Inferred by the replica as it reads and appends |
 | Version summary | `version()` or `inclusiveVersion()` of the local Flock | The local replica's own state and history |
 
-_Table 8: The three values involved in a replica's replication state._
+_Table 14: The three values involved in a replica's replication state._
 
 A _checkpoint_ is a fourth thing: the stored record that binds a cursor to one
 replica's copy of the data, described under
@@ -1227,7 +1227,7 @@ says that one server implementation writes an offset as a zero-padded decimal
 count of bytes ([E-F7](evidence.md#e-f7)), and the stand-in did the same.
 The form of the hosted gateway's offsets was not observed.
 
-Three offsets matter to coverage (Table 14).
+Three offsets matter to coverage (Table 15).
 
 | Offset | Where a reader finds it | What it means |
 | ------ | ----------------------- | ------------- |
@@ -1235,7 +1235,7 @@ Three offsets matter to coverage (Table 14).
 | Next offset | The `Stream-Next-Offset` header of a bootstrap or read response, or the `streamNextOffset` of a `control` event ([E-F3](evidence.md#e-f3), [E-F4](evidence.md#e-f4), [E-F6](evidence.md#e-f6)) | The position after everything the response returned. It is what a reader stores as its cursor |
 | Retained floor | No header of a bootstrap, read or `HEAD` response gives it ([E-F3](evidence.md#e-f3), [E-F6](evidence.md#e-f6)) | The earliest position the server still holds. A read from an earlier offset is answered `410 Gone` ([E-F3](evidence.md#e-f3)) |
 
-_Table 14: The offsets that decide whether a snapshot and a tail cover the
+_Table 15: The offsets that decide whether a snapshot and a tail cover the
 history._
 
 The writer was observed to publish a snapshot at the offset its own cursor
@@ -1279,7 +1279,7 @@ The last case is the one a host must guard against: the client cannot detect
 a gap between the snapshot and the tail, and it moves its cursor past the
 gap.
 
-Table 15 gives what the client did with bootstrap responses whose metadata
+Table 16 gives what the client did with bootstrap responses whose metadata
 was missing or inconsistent ([E-F32](evidence.md#e-f32)).
 
 | Bootstrap response | What the client did |
@@ -1291,7 +1291,7 @@ was missing or inconsistent ([E-F32](evidence.md#e-f32)).
 | A next offset earlier than the snapshot offset | Accepted it and stored that next offset as the cursor |
 | No `Stream-Up-To-Date` | Made one read from the next offset, then went on as usual |
 
-_Table 15: What the client did with missing or inconsistent bootstrap
+_Table 16: What the client did with missing or inconsistent bootstrap
 metadata._
 
 #### Deciding coverage
@@ -1363,7 +1363,7 @@ bootstrap agrees with the stream. It takes two things on trust.
   stored bytes of the range asked for, and that `410` is answered as
   documented. Neither was tested against the hosted gateway.
 
-Table 16 applies the steps to the stream of the probes. For its first five
+Table 17 applies the steps to the stream of the probes. For its first five
 rows the bootstrap response and the answer to the read were captured from the
 stand-in, which is written to follow the documented rule, and the independent
 decoder reached the decision shown from those captures alone
@@ -1380,7 +1380,7 @@ The last row follows from step 1.
 | Records dropped and no snapshot | `-1` | 77 | `410` from `-1` | Not covered |
 | A header missing, or the snapshot offset and the first part in disagreement | Any | Any | Not made | Indeterminate |
 
-_Table 16: Worked coverage decisions for a stream of four records with a
+_Table 17: Worked coverage decisions for a stream of four records with a
 snapshot at offset 154._
 
 In every case that is not "covered", a host should apply nothing to its
@@ -1401,14 +1401,14 @@ offers it is not known.
 
 Nothing in this repository tests the decision. The independent decoder ran a
 fixed set of cases over saved bytes ([E-F28](evidence.md#e-f28)); that is a
-check of examples, not a property test, and the worked decisions of Table 16
+check of examples, not a property test, and the worked decisions of Table 17
 are examples too. An implementation should carry tests of its own.
 
 - **A property test of the steps.** Generate the bootstrap headers, present
   and absent; a first part that is empty or not; tail parts; and a sequence
   of read responses with their statuses, next offsets and bodies, including
   reads that return only part of the range. Check the result against steps 1
-  to 8 written out as a reference function, with the rows of Table 16 and
+  to 8 written out as a reference function, with the rows of Table 17 and
   the variations of [E-F28](evidence.md#e-f28) as fixed examples. Properties
   worth stating on their own: the answer is never "covered" when a read was
   answered `410`, or when the bootstrap tail is not the beginning of the
@@ -1468,7 +1468,7 @@ stale offset stages a bootstrap in the same manner, in a temporary replica
 
 ### Concurrent appends
 
-Several replicas append to one stream without coordinating. Table 17
+Several replicas append to one stream without coordinating. Table 18
 separates what the client was seen to do, what the protocol document says a
 server does, and what is not known about Lody's gateway.
 
@@ -1480,7 +1480,7 @@ server does, and what is not known about Lody's gateway.
 | Duplicates on the stream | When the stand-in ignored the producer headers, the record was stored twice. A reader that applied both ended equal to the writer ([E-F38](evidence.md#e-f38)) | A server that does not store a record and its producer state together may accept a retry twice after a crash, and may forget a producer after a time ([E-F8](evidence.md#e-f8)) | Whether the gateway ever stores a record twice |
 | A restarted writer | Each new instance of the client chose a new random producer identifier and began at epoch 0, sequence 0. After an append that was stored but never acknowledged, the restarted replica read its own record back and did not append it again ([E-F39](evidence.md#e-f39)) | A producer that restarts is expected to raise its epoch ([E-F8](evidence.md#e-f8)) | Nothing further |
 
-_Table 17: Ordering and de-duplication of appends: observed, documented and
+_Table 18: Ordering and de-duplication of appends: observed, documented and
 unknown._
 
 The three producer headers are `Producer-Id`, `Producer-Epoch` and
