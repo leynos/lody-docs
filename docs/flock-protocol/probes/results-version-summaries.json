@@ -1,0 +1,1013 @@
+{
+  "probe": "version-summaries",
+  "package": {
+    "name": "@loro-dev/flock-wasm",
+    "version": "0.5.0",
+    "licence": "AGPL-3.0-only",
+    "entry": "nodejs/index.js",
+    "integrity": "sha512-gfjAXSd/OewCCH1wVnOhmFdXD40p0ZPGHfGW/tIxBvqO+qcvtdH37QTYWi4PQdKXMHHH7jfGXX4Oitguf+0pkg=="
+  },
+  "runtime": {
+    "node": "v22.23.4"
+  },
+  "notes": [
+    "A vector maps a peer id to { physicalTime, logicalCounter }.",
+    "\"documented\" is what the data model gives for the step: two vectors and, where given, a winner.",
+    "A winner is the clock text of the entry a key holds, with its value unless it is a tombstone.",
+    "\"entryHasData\" is whether getEntry() gave data; \"getReturnsUndefined\" is whether get() gave undefined.",
+    "A tombstone has entryHasData false and getReturnsUndefined true; any other mixture disagrees.",
+    "\"reported\" is what version() and inclusiveVersion() returned, and the winner that was read.",
+    "\"computed\" comes from the rule module in the probe source, not from the package.",
+    "The comparison draws its steps from a seeded generator, so a seed repeats exactly."
+  ],
+  "summary": {
+    "examples": 3,
+    "exampleSteps": 13,
+    "exampleStepsDisagreeing": 0,
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "statesCompared": 87786,
+    "statesWithDifferingSummaries": 46608,
+    "comparisonDisagreements": 0
+  },
+  "comparison": [
+    {
+      "seed": 1,
+      "runs": 300,
+      "stepsPerRun": 60,
+      "replicas": 4,
+      "statesCompared": 17582,
+      "statesWithDifferingSummaries": 9507,
+      "disagreementCount": 0,
+      "disagreements": []
+    },
+    {
+      "seed": 2,
+      "runs": 300,
+      "stepsPerRun": 60,
+      "replicas": 4,
+      "statesCompared": 17580,
+      "statesWithDifferingSummaries": 9291,
+      "disagreementCount": 0,
+      "disagreements": []
+    },
+    {
+      "seed": 3,
+      "runs": 300,
+      "stepsPerRun": 60,
+      "replicas": 4,
+      "statesCompared": 17583,
+      "statesWithDifferingSummaries": 9357,
+      "disagreementCount": 0,
+      "disagreements": []
+    },
+    {
+      "seed": 4,
+      "runs": 300,
+      "stepsPerRun": 60,
+      "replicas": 4,
+      "statesCompared": 17522,
+      "statesWithDifferingSummaries": 9169,
+      "disagreementCount": 0,
+      "disagreements": []
+    },
+    {
+      "seed": 5,
+      "runs": 300,
+      "stepsPerRun": 60,
+      "replicas": 4,
+      "statesCompared": 17519,
+      "statesWithDifferingSummaries": 9284,
+      "disagreementCount": 0,
+      "disagreements": []
+    }
+  ],
+  "examples": [
+    {
+      "id": "EMPTY",
+      "title": "A new replica, then its first write",
+      "steps": [
+        {
+          "replica": "A",
+          "op": "create",
+          "documented": {
+            "version": {},
+            "inclusive": {}
+          },
+          "reported": {
+            "version": {},
+            "inclusive": {}
+          },
+          "computed": {
+            "version": {},
+            "inclusive": {}
+          },
+          "agrees": true
+        },
+        {
+          "replica": "A",
+          "op": "put",
+          "key": [
+            "k1"
+          ],
+          "value": "x",
+          "now": 100,
+          "documented": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k1"
+              ],
+              "clock": "100,0,A",
+              "value": "x"
+            }
+          },
+          "reported": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k1"
+              ],
+              "clock": "100,0,A",
+              "entryHasData": true,
+              "getReturnsUndefined": false,
+              "value": "x"
+            }
+          },
+          "computed": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        }
+      ]
+    },
+    {
+      "id": "OVERWRITE-THEN-DELETE",
+      "title": "Table 1 of the data model: an overwrite, then a delete, across three peers",
+      "steps": [
+        {
+          "replica": "A",
+          "op": "put",
+          "key": [
+            "k"
+          ],
+          "value": "a1",
+          "now": 100,
+          "documented": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "100,0,A",
+              "value": "a1"
+            }
+          },
+          "reported": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "100,0,A",
+              "entryHasData": true,
+              "getReturnsUndefined": false,
+              "value": "a1"
+            }
+          },
+          "computed": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        },
+        {
+          "replica": "A",
+          "op": "put",
+          "key": [
+            "k"
+          ],
+          "value": "a2",
+          "now": 100,
+          "documented": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "100,1,A",
+              "value": "a2"
+            }
+          },
+          "reported": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "100,1,A",
+              "entryHasData": true,
+              "getReturnsUndefined": false,
+              "value": "a2"
+            }
+          },
+          "computed": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            }
+          },
+          "agrees": true
+        },
+        {
+          "replica": "B",
+          "op": "import",
+          "from": [
+            "A"
+          ],
+          "documented": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "100,1,A",
+              "value": "a2"
+            }
+          },
+          "reported": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "100,1,A",
+              "entryHasData": true,
+              "getReturnsUndefined": false,
+              "value": "a2"
+            }
+          },
+          "computed": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              }
+            }
+          },
+          "agrees": true
+        },
+        {
+          "replica": "B",
+          "op": "put",
+          "key": [
+            "k"
+          ],
+          "value": "b1",
+          "now": 101,
+          "documented": {
+            "version": {
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "101,0,B",
+              "value": "b1"
+            }
+          },
+          "reported": {
+            "version": {
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "101,0,B",
+              "entryHasData": true,
+              "getReturnsUndefined": false,
+              "value": "b1"
+            }
+          },
+          "computed": {
+            "version": {
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        },
+        {
+          "replica": "C",
+          "op": "import",
+          "from": [
+            "A",
+            "B"
+          ],
+          "documented": {
+            "version": {
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "101,0,B",
+              "value": "b1"
+            }
+          },
+          "reported": {
+            "version": {
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "101,0,B",
+              "entryHasData": true,
+              "getReturnsUndefined": false,
+              "value": "b1"
+            }
+          },
+          "computed": {
+            "version": {
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        },
+        {
+          "replica": "C",
+          "op": "delete",
+          "key": [
+            "k"
+          ],
+          "now": 102,
+          "documented": {
+            "version": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              },
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "102,0,C"
+            }
+          },
+          "reported": {
+            "version": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              },
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "102,0,C",
+              "entryHasData": false,
+              "getReturnsUndefined": true
+            }
+          },
+          "computed": {
+            "version": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "B": {
+                "physicalTime": 101,
+                "logicalCounter": 0
+              },
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        },
+        {
+          "replica": "A",
+          "op": "import",
+          "from": [
+            "C"
+          ],
+          "documented": {
+            "version": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "102,0,C"
+            }
+          },
+          "reported": {
+            "version": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "102,0,C",
+              "entryHasData": false,
+              "getReturnsUndefined": true
+            }
+          },
+          "computed": {
+            "version": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 1
+              },
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        },
+        {
+          "replica": "R",
+          "op": "construct",
+          "from": "C",
+          "documented": {
+            "version": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "102,0,C"
+            }
+          },
+          "reported": {
+            "version": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k"
+              ],
+              "clock": "102,0,C",
+              "entryHasData": false,
+              "getReturnsUndefined": true
+            }
+          },
+          "computed": {
+            "version": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "C": {
+                "physicalTime": 102,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        }
+      ]
+    },
+    {
+      "id": "FALLING-PAIR",
+      "title": "A peer's pair falls in version() when its latest winner is overwritten",
+      "steps": [
+        {
+          "replica": "X",
+          "peer": "A",
+          "op": "put",
+          "key": [
+            "k1"
+          ],
+          "value": 1,
+          "now": 100,
+          "documented": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k1"
+              ],
+              "clock": "100,0,A",
+              "value": 1
+            }
+          },
+          "reported": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k1"
+              ],
+              "clock": "100,0,A",
+              "entryHasData": true,
+              "getReturnsUndefined": false,
+              "value": 1
+            }
+          },
+          "computed": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        },
+        {
+          "replica": "X",
+          "op": "put",
+          "key": [
+            "k2"
+          ],
+          "value": 2,
+          "now": 200,
+          "documented": {
+            "version": {
+              "A": {
+                "physicalTime": 200,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 200,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k2"
+              ],
+              "clock": "200,0,A",
+              "value": 2
+            }
+          },
+          "reported": {
+            "version": {
+              "A": {
+                "physicalTime": 200,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 200,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k2"
+              ],
+              "clock": "200,0,A",
+              "entryHasData": true,
+              "getReturnsUndefined": false,
+              "value": 2
+            }
+          },
+          "computed": {
+            "version": {
+              "A": {
+                "physicalTime": 200,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 200,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        },
+        {
+          "replica": "X",
+          "peer": "B",
+          "op": "put",
+          "key": [
+            "k2"
+          ],
+          "value": 3,
+          "now": 300,
+          "documented": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              },
+              "B": {
+                "physicalTime": 300,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 200,
+                "logicalCounter": 0
+              },
+              "B": {
+                "physicalTime": 300,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k2"
+              ],
+              "clock": "300,0,B",
+              "value": 3
+            }
+          },
+          "reported": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              },
+              "B": {
+                "physicalTime": 300,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 200,
+                "logicalCounter": 0
+              },
+              "B": {
+                "physicalTime": 300,
+                "logicalCounter": 0
+              }
+            },
+            "winner": {
+              "key": [
+                "k2"
+              ],
+              "clock": "300,0,B",
+              "entryHasData": true,
+              "getReturnsUndefined": false,
+              "value": 3
+            }
+          },
+          "computed": {
+            "version": {
+              "A": {
+                "physicalTime": 100,
+                "logicalCounter": 0
+              },
+              "B": {
+                "physicalTime": 300,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "A": {
+                "physicalTime": 200,
+                "logicalCounter": 0
+              },
+              "B": {
+                "physicalTime": 300,
+                "logicalCounter": 0
+              }
+            }
+          },
+          "agrees": true
+        }
+      ]
+    }
+  ]
+}

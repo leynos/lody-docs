@@ -95,7 +95,7 @@ openapi: ## Validate the OpenAPI description
 
 lint: check-fmt ruff interrogate biome typecheck markdownlint nixie cloud-api-check evidence-check openapi ## Run every lint
 
-test: test-python test-node ## Run the tests of the scripts and the probe rule
+test: test-python test-node ## Run the tests of the scripts and the probe rules
 
 test-python: ## Test the evidence and model checkers
 	$(PYTEST) tests

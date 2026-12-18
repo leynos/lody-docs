@@ -97,14 +97,14 @@ bring the registration back. See [observations](observations.md).
 
 | Document | Contents |
 | -------- | -------- |
-| [Data model](data-model.md) | Flock semantics, the clock a local write receives, document ids, the Machine Flock key schema, row validation and ownership |
-| [Replication](replication.md) | Cloud Streams, the local data plane, mobile clients, persistence and checkpoints |
+| [Data model](data-model.md) | Flock semantics, version summaries, the clock a local write receives, document ids, the Machine Flock key schema, row validation and ownership |
+| [Replication](replication.md) | Cloud Streams, the cursor and its version vector, the local data plane, mobile clients, persistence and checkpoints |
 | [Sync coordinator](sync-coordinator.md) | The daemon's write path and upload state machine |
 | [Durable commands](durable-commands.md) | The command watcher, provider setup and cancellation, local project removal, retired commands |
 | [Formal model](formal-model.md) | The TLA+ modules, how they map to the code, results, and how to run TLC |
 | [Observations](observations.md) | Behaviours the model exposes, limits of the analysis, open questions |
 | [Evidence index](evidence.md) | Every cited source location, with a permalink, and every cited probe case |
-| [Probes](probes/) | The probe of the local write clock and its recorded results |
+| [Probes](probes/) | The probes of the local write clock and of the version summaries, with their recorded results |
 | [References](references.md) | Literature and upstream documentation |
 
 _Table 3: Documents in the Flock protocol set._
@@ -116,7 +116,9 @@ ablation models; `make tlc-liveness` runs the slower liveness models.
 
 - Citations of the form [E-S5](evidence.md#e-s5) point into the
   [evidence index](evidence.md), which gives the file, the lines and a
-  permalink at the documented commit.
+  permalink at the documented commit. Rows of the form
+  [E-V5](evidence.md#e-v5) instead record a type declaration, a passage of
+  documentation, or the observed behaviour of a published package.
 - Citations of the form [[1]](references.md#ref-1) point into the
   [references](references.md).
 - "Daemon" means the Lody command-line interface (CLI) running as the

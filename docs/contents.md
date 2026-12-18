@@ -65,8 +65,9 @@ store, to replicate machine state and to accept durable commands.
 - [Flock protocol overview](flock-protocol/README.md): the protocol on one
   page, the guarantees it gives, and the evidence for each.
 - [Data model](flock-protocol/data-model.md): what a Flock is, how conflicts
-  resolve, how to compute the clock of a local write, and the key schema of
-  the Machine Flock; read this before writing or parsing rows.
+  resolve, how `version()` and `inclusiveVersion()` are computed and
+  serialized, how to compute the clock of a local write, and the key schema
+  of the Machine Flock; read this before writing or parsing rows.
 - [Replication and persistence](flock-protocol/replication.md): how replicas
   exchange changes through the cloud stream and the local data plane, and the
   checkpoint rule that stops a replica skipping data after a crash.
