@@ -1291,24 +1291,36 @@ After a bootstrap, with snapshot offset `S` and next offset `N`:
    least one part, if `S` is `-1` while the first part has bytes, if `S` is
    an offset while the first part is empty, or if `N` sorts before `S`, the
    answer is **indeterminate**.
-2. Otherwise read from `S`, or from `-1` when there is no snapshot.
-3. An answer of `200` means that everything from `S` on is retained: the
-   snapshot and the tail **cover** the history.
-4. An answer of `410` means that records after the snapshot have been
-   dropped: the history is **not covered**.
-5. Any other answer leaves it **indeterminate**.
+2. Decode the snapshot and the tail by
+   [extracting the payloads](#extracting-the-payloads), without yet applying
+   anything to the durable replica. Keep the bytes of the later parts, joined
+   in order: this is the bootstrap tail.
+3. Read from `S`, or from `-1` when there is no snapshot. A server may return
+   only part of what it holds, so read again from each `Stream-Next-Offset`
+   until the bodies, joined in order, are at least as long as the bootstrap
+   tail, or a response says that the stream is up to date.
+4. If any of those reads is answered `410`, records after the snapshot have
+   been dropped: the history is **not covered**.
+5. If any is answered otherwise than `200` or `410`, the answer is
+   **indeterminate**.
+6. Compare the bootstrap tail with the first bytes of the joined bodies, over
+   the whole length of the tail. If the bodies are shorter, or the bytes
+   differ, the bootstrap left out something the server holds: the history is
+   **not covered**.
+7. Otherwise the snapshot and the tail **cover** the history. Apply them,
+   persist, and save `N` as the cursor.
 
-The body of the read in step 2 is the tail itself, starting at `S`. The bytes
-of the bootstrap's later parts, joined together, should be the beginning of
-it. A host can use either, and can treat a difference between them as a
-failure of coverage.
+A `200` in step 3 shows only that the server still holds everything from `S`
+on. It does not show that the bootstrap returned all of it, which is why the
+comparison in step 6 is required and not optional. The comparison needs no
+knowledge of the form of an offset.
 
 Table 16 applies the steps to the stream of the probes. For its first five
 rows the bootstrap response and the answer to the read were captured from the
 stand-in, which is written to follow the documented rule, and the independent
 decoder reached the decision shown from those captures alone
-([E-F28](evidence.md#e-f28), [E-F41](evidence.md#e-f41)). The last row
-follows from step 1.
+([E-F28](evidence.md#e-f28), [E-F41](evidence.md#e-f41)). The stand-in
+answered each read in one response. The last row follows from step 1.
 
 | Case | Snapshot offset | Floor | Read from the snapshot offset | Decision |
 | ---- | --------------- | ----- | ----------------------------- | -------- |
@@ -1322,10 +1334,10 @@ follows from step 1.
 _Table 16: Worked coverage decisions for a stream of four records with a
 snapshot at offset 154._
 
-In the two cases that are not "covered", a host should apply nothing and save
-no cursor. A fresh bootstrap may succeed where the first did not, because a
-snapshot can be published, and records dropped, between the two requests of
-the procedure.
+In every case that is not "covered", a host should apply nothing to its
+durable replica and save no cursor. A fresh bootstrap may succeed where the
+first did not, because a snapshot can be published, and records dropped,
+between the requests of the procedure.
 
 Two further signals exist and were not relied on. Where a server's offsets
 are counts of bytes, the sizes of the tail's records should add up to the
@@ -1366,9 +1378,13 @@ saved no cursor ([E-F21](evidence.md#e-f21), [E-F24](evidence.md#e-f24),
 [E-F32](evidence.md#e-f32), [E-F33](evidence.md#e-f33)). After a bootstrap it
 saved the cursor once, when the snapshot and the whole tail had been applied.
 
-A host should keep the same order, and add the coverage decision before the
-last step: apply, persist, decide that the history is covered, and only then
-save the cursor.
+A host should keep the same order and put the coverage decision in front of
+it: decide that the history is covered while the bootstrap is still held
+apart from the durable replica, and only then apply, persist and save the
+cursor. Applying first would leave an incomplete history in the replica
+whenever the decision went the other way. The client's own recovery from a
+stale offset stages a bootstrap in the same manner, in a temporary replica
+([E-F31](evidence.md#e-f31)).
 
 ### Concurrent appends
 
