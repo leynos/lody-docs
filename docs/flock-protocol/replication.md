@@ -1308,19 +1308,23 @@ After a bootstrap, with snapshot offset `S` and next offset `N`:
    whole length of the bootstrap tail. If the read tail is shorter, or the
    bytes differ, the bootstrap and the stream disagree: the history is **not
    covered**.
-7. Otherwise the snapshot and the read tail **cover** the history. Apply the
-   snapshot and then the read tail, persist, and save `R` as the cursor.
+7. Take the bundles out of the read tail by
+   [extracting the payloads](#extracting-the-payloads), as for any body of a
+   read by offset. If that fails, the answer is **indeterminate**.
+8. Otherwise the snapshot and the read tail **cover** the history. Apply the
+   snapshot's Flock file and then the bundles of step 7, persist, and save
+   `R` as the cursor.
 
 Three points of this procedure are deliberate.
 
 - A `200` in step 3 shows only that the server still holds everything from
   `S` on. It does not show that the bootstrap returned all of it, so the
   comparison in step 6 is required.
-- The host applies the read tail and saves `R`, not the bootstrap tail and
-  `N`. A bootstrap that lacks its last records then does no harm: those
-  records are in the read tail, and the cursor is the offset the server gave
-  for exactly the bytes applied. The read tail may also hold records appended
-  after the bootstrap, which `R` accounts for.
+- The host applies the bundles of the read tail and saves `R`, not those of
+  the bootstrap tail and `N`. A bootstrap that lacks its last records then
+  does no harm: those records are in the read tail, and the cursor is the
+  offset the server gave for exactly the bytes applied. The read tail may
+  also hold records appended after the bootstrap, which `R` accounts for.
 - The only use made of an offset's form is the comparison of two offsets as
   text, which the protocol permits ([E-F1](evidence.md#e-f1)).
 
