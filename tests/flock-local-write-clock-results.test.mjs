@@ -66,6 +66,31 @@ describe('the recorded summary', () => {
   });
 });
 
+describe('the recorded refusals of a timestamp that is not finite', () => {
+  it('cover put and delete, and leave the whole export unchanged', () => {
+    const steps = results.cases.find(
+      (/** @type {{ id: string }} */ entry) => entry.id === 'T-NOT-FINITE',
+    ).steps;
+    const seen = steps.map((/** @type {{ event: string, now: string }} */ step) => [
+      step.event,
+      step.now,
+    ]);
+    assert.deepEqual(seen, [
+      ['put', 'NaN'],
+      ['put', 'Infinity'],
+      ['put', '-Infinity'],
+      ['delete', 'NaN'],
+      ['delete', 'Infinity'],
+      ['delete', '-Infinity'],
+    ]);
+    for (const step of steps) {
+      assert.match(step.threw, /^TypeError/);
+      assert.equal(step.wholeExportUnchanged, true);
+      assert.equal(step.entry.clock, `${results.constants.T0},0,peer-a`);
+    }
+  });
+});
+
 describe('each recorded write', () => {
   it('has an outcome that matches the entry before and after it', () => {
     for (const step of writes) {

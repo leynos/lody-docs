@@ -1120,10 +1120,14 @@ probe could detect.
   plays no part. None of the 206 recorded writes that passed a timestamp
   called `Date.now()`, and the same timestamp gave the same clock with the
   wall clock a minute ahead and a minute behind. _Observed_
-  ([E-W2](evidence.md#e-w2)). A timestamp that is not a finite number is
-  refused with a `TypeError` before anything changes. Otherwise the
-  fractional part of the timestamp is discarded. _Observed_
-  ([E-W11](evidence.md#e-w11)). A timestamp above 2^63 − 1 is treated as
+  ([E-W2](evidence.md#e-w2)). A `put` or `delete` whose timestamp is `NaN`
+  or an infinity throws a `TypeError`, and the replica's whole export is the
+  same afterwards. The fractional part of a positive timestamp is discarded.
+  _Observed_ ([E-W11](evidence.md#e-w11)). A timestamp below 0 is treated
+  here as losing its fraction too. That is a convention, not an observation:
+  no stored time is below 0 ([E-W10](evidence.md#e-w10),
+  [E-W11](evidence.md#e-w11)), so every timestamp of 0 or less gives the same
+  clock however it is rounded. A timestamp above 2^63 − 1 is treated as
   2^63 − 1: this is _inferred_ from the one such timestamp tried, 1e300,
   which was stored as 2^63 − 1 ([E-W11](evidence.md#e-w11)). In the rest of
   this section, _the offered time_ means the whole number that results, so a
@@ -1352,7 +1356,10 @@ write offered at or below `highTime`. _Observed_ ([E-W9](evidence.md#e-w9)).
   told apart, and no case needed more than the stored entries.
 - **Rounding of negative fractions.** Every timestamp below 1 leaves an empty
   replica at physical time 0, so truncation and rounding down could not be
-  told apart there.
+  told apart there. The choice cannot change a clock, because no offered time
+  of 0 or less exceeds a `highTime`.
+- **A non-finite timestamp passed to `set`.** Only `put` and `delete` were
+  tried with `NaN` and the infinities.
 - **Lody's own write path.** The probe wrote to a bare Flock. `loro-repo`, the
   Streams transport and the daemon were not involved.
 - **Concurrency inside one replica.** Every call was synchronous and made from

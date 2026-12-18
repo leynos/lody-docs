@@ -266,9 +266,12 @@
       "id": "T-NOT-FINITE",
       "title": "timestamps that are not finite numbers",
       "steps": [
-        {"event":"put","now":"NaN","threw":"TypeError: now must be a finite number","entry":{"state":"missing","clock":null,"getEntry":null}},
-        {"event":"put","now":"Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"missing","clock":null,"getEntry":null}},
-        {"event":"put","now":"-Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"missing","clock":null,"getEntry":null}}
+        {"event":"put","now":"NaN","threw":"TypeError: now must be a finite number","entry":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"wholeExportUnchanged":true},
+        {"event":"put","now":"Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"wholeExportUnchanged":true},
+        {"event":"put","now":"-Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"wholeExportUnchanged":true},
+        {"event":"delete","now":"NaN","threw":"TypeError: now must be a finite number","entry":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"wholeExportUnchanged":true},
+        {"event":"delete","now":"Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"wholeExportUnchanged":true},
+        {"event":"delete","now":"-Infinity","threw":"TypeError: now must be a finite number","entry":{"state":"value","clock":"1700000000000,0,peer-a","value":"old","getEntry":"1700000000000,0,peer-a"},"wholeExportUnchanged":true}
       ]
     },
     {

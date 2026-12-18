@@ -8,6 +8,7 @@
  */
 
 import { T0, TARGET, OTHER, errorText, observe } from './harness.mjs';
+import { canonical } from './rule.mjs';
 
 /**
  * Register this module's cases.
@@ -133,16 +134,31 @@ function addTimeCases(add) {
     c.put(flock, TARGET, 'one', 0.9, T0);
   });
   add('T-NOT-FINITE', 'timestamps that are not finite numbers', (c) => {
-    for (const now of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-      const flock = c.replica('peer-a');
-      flock.put(OTHER, 'base', T0);
-      let threw = null;
-      try {
-        flock.put(TARGET, 'new', now);
-      } catch (error) {
-        threw = errorText(error);
+    for (const op of ['put', 'delete']) {
+      for (const now of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+        // Unrecorded fixture: the target and an unrelated key, both at T0.
+        const flock = c.replica('peer-a');
+        flock.put(TARGET, 'old', T0);
+        flock.put(OTHER, 'base', T0);
+        const before = canonical(flock.exportJson());
+        let threw = null;
+        try {
+          if (op === 'delete') {
+            flock.delete(TARGET, now);
+          } else {
+            flock.put(TARGET, 'new', now);
+          }
+        } catch (error) {
+          threw = errorText(error);
+        }
+        c.note({
+          event: op,
+          now: String(now),
+          threw,
+          entry: observe(flock, TARGET),
+          wholeExportUnchanged: canonical(flock.exportJson()) === before,
+        });
       }
-      c.note({ event: 'put', now: String(now), threw, entry: observe(flock, TARGET) });
     }
   });
   add('T-MAX-SAFE-INTEGER', 'timestamp 2^53 - 1, the largest safe integer', (c) => {
