@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseClock, predictWrite } from './rule.mjs';
+import { canonical, parseClock, predictWrite } from './rule.mjs';
 
 const PACKAGE_NAME = '@loro-dev/flock-wasm';
 const PACKAGE_VERSION = '0.5.0';
@@ -108,6 +108,16 @@ function stableClock(text) {
   return `${clock.time},${clock.counter},${stablePeer(clock.peer)}`;
 }
 
+/** Hide a generated peer id in a prediction, which is clock text or an outcome. */
+function stableResult(predicted) {
+  return predicted === 'no-op' || predicted === 'rejected' ? predicted : stableClock(predicted);
+}
+
+/** One key's entry exactly as `exportJson()` gives it, or `null` if it has none. */
+function exportedRecord(entries, key) {
+  return entries[JSON.stringify(key)] ?? null;
+}
+
 /** Describe a thrown value as one line of text. */
 function errorText(error) {
   return String(error).split('\n')[0];
@@ -198,22 +208,30 @@ function performWrite(flock, write) {
   if (write.wall !== undefined) {
     wall = write.wall;
   }
+  // The comparison uses the entry and the peer id exactly as exported. A
+  // generated peer id is hidden only in what is recorded, so that two
+  // different generated ids cannot pass for one.
   const entries = flock.exportJson().entries;
-  const predicted = predictWrite(entries, write, wall, stablePeer(flock.peerId()));
+  const predicted = predictWrite(entries, write, wall, flock.peerId());
+  const rawBefore = exportedRecord(entries, write.key);
   const step = describeWrite(flock, write);
   step.before = observe(flock, write.key);
   const call = callWrite(flock, write);
   step.wallReads = call.wallReads;
   step.after = observe(flock, write.key);
-  const changed = step.after.clock !== step.before.clock;
+  const rawAfter = exportedRecord(flock.exportJson().entries, write.key);
+  // Any difference in the exported entry counts as a change: its presence,
+  // its value, whether it is a tombstone, and its clock.
+  const changed = canonical(rawAfter) !== canonical(rawBefore);
   step.outcome = outcomeOf(changed, call.threw);
   if (call.threw !== null) {
     step.threw = call.threw;
   }
-  step.predicted = predicted;
+  step.predicted = stableResult(predicted);
   // Only a write that stored an entry and returned normally is compared by
   // its clock. A call that stored an entry and then threw agrees with nothing.
-  step.agrees = (step.outcome === 'written' ? step.after.clock : step.outcome) === predicted;
+  const observed = step.outcome === 'written' ? (rawAfter?.c ?? null) : step.outcome;
+  step.agrees = observed === predicted;
   step.maxPhysicalTime = maxPhysicalTime(flock);
   return step;
 }

@@ -31,7 +31,7 @@ import {
   summarize,
 } from '../docs/flock-protocol/probes/local-write-clock/report.mjs';
 import { COUNTER_MAX } from '../docs/flock-protocol/probes/local-write-clock/rule.mjs';
-import { createFakeFlock } from './flock-local-write-clock-fake.mjs';
+import { createFakeFlock, FOREIGN_PEER } from './flock-local-write-clock-fake.mjs';
 
 const ENTRY = fileURLToPath(
   new URL('../docs/flock-protocol/probes/local-write-clock.mjs', import.meta.url),
@@ -125,6 +125,44 @@ describe('recording one write', () => {
     assert.equal(steps[0].after.clock, steps[0].predicted);
     assert.equal(steps[0].outcome, 'written, but the call threw');
     assert.match(steps[0].threw, /then threw/);
+    assert.equal(steps[0].agrees, false);
+  });
+
+  it('compares generated peer ids before hiding them in the record', () => {
+    const generated = 'a'.repeat(64);
+    const honest = record('none', (c) => {
+      c.put(c.replica(generated), TARGET, 'new', T0);
+    });
+    assert.equal(honest[0].agrees, true);
+    assert.equal(honest[0].predicted, `${T0},0,<random 64-hex peer id>`);
+    const steps = record('writes-another-peer', (c) => {
+      c.put(c.replica(generated), TARGET, 'new', T0);
+    });
+    // Both ids are recorded alike, yet the write disagrees with the rule.
+    assert.notEqual(FOREIGN_PEER, generated);
+    assert.equal(steps[0].after.clock, steps[0].predicted);
+    assert.equal(steps[0].outcome, 'written');
+    assert.equal(steps[0].agrees, false);
+  });
+
+  it('records a refused delete that changed the entry as disagreeing', () => {
+    const atLimit = { '["target"]': { c: `${T0},${COUNTER_MAX},peer-r`, d: 'old' } };
+    const honest = record('none', (c) => {
+      const flock = c.replica('peer-a');
+      flock.importJson({ entries: atLimit });
+      c.delete(flock, TARGET, T0);
+    });
+    assert.deepEqual([honest[0].outcome, honest[0].agrees], ['rejected', true]);
+    const steps = record('spoils-a-refused-delete', (c) => {
+      const flock = c.replica('peer-a');
+      flock.importJson({ entries: atLimit });
+      c.delete(flock, TARGET, T0);
+    });
+    // The clock is as it was, but the value is gone.
+    assert.equal(steps[0].after.clock, steps[0].before.clock);
+    assert.equal(steps[0].after.state, 'tombstone');
+    assert.equal(steps[0].predicted, 'rejected');
+    assert.equal(steps[0].outcome, 'written, but the call threw');
     assert.equal(steps[0].agrees, false);
   });
 

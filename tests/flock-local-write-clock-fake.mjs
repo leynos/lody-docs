@@ -13,6 +13,9 @@ import {
   predictWrite,
 } from '../docs/flock-protocol/probes/local-write-clock/rule.mjs';
 
+/** A generated-looking peer id that no stand-in replica is opened with. */
+export const FOREIGN_PEER = 'f'.repeat(64);
+
 /**
  * The clock text a stand-in stores for a write the rule would store.
  *
@@ -20,20 +23,25 @@ import {
  * @param {string} predicted
  */
 function storedClock(fault, predicted) {
-  if (fault !== 'skips-a-counter') {
-    return predicted;
-  }
   const clock = parseClock(predicted);
-  return `${clock.time},${clock.counter + 1n},${clock.peer}`;
+  if (fault === 'skips-a-counter') {
+    return `${clock.time},${clock.counter + 1n},${clock.peer}`;
+  }
+  if (fault === 'writes-another-peer') {
+    return `${clock.time},${clock.counter},${FOREIGN_PEER}`;
+  }
+  return predicted;
 }
 
 /**
  * Build a stand-in replica class.
  *
- * @param {'none' | 'skips-a-counter' | 'throws-after-storing' | 'accepts-any-timestamp' | 'wrong-timestamp-error'} [fault]
+ * @param {'none' | 'skips-a-counter' | 'throws-after-storing' | 'accepts-any-timestamp' | 'wrong-timestamp-error' | 'writes-another-peer' | 'spoils-a-refused-delete'} [fault]
  *   how the stand-in departs from the rule: it stores a counter one too high;
  *   it stores the right clock and then throws; it treats a timestamp that is
- *   not finite as time 0; or it refuses such a timestamp with a `RangeError`
+ *   not finite as time 0; it refuses such a timestamp with a `RangeError`; it
+ *   stores the clock under another generated peer id; or, when it refuses a
+ *   delete, it first removes the value and keeps the clock
  */
 export function createFakeFlock(fault = 'none') {
   return class FakeFlock {
@@ -141,11 +149,24 @@ export function createFakeFlock(fault = 'none') {
       const wallTime = now === undefined ? Date.now() : 0;
       const predicted = predictWrite(this.entries, { ...write, now }, wallTime, this.peer);
       if (predicted === 'rejected') {
-        throw new Error('the counter cannot rise any further');
+        this.#refuse(write);
       }
       if (predicted !== 'no-op') {
         this.#store(write, storedClock(fault, predicted));
       }
+    }
+
+    /**
+     * Refuse a write at the counter limit.
+     *
+     * @param {{ op: string, key: unknown[] }} write
+     */
+    #refuse(write) {
+      const record = this.entries[JSON.stringify(write.key)];
+      if (fault === 'spoils-a-refused-delete' && write.op === 'delete' && record !== undefined) {
+        delete record.d;
+      }
+      throw new Error('the counter cannot rise any further');
     }
 
     /**
