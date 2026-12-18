@@ -1149,7 +1149,7 @@ the complete [sort key](#the-sort-key) of that key. In a file that holds one
 key, both bounds are that key. The files examined closely here held at most
 seventeen keys, all in one group. The
 [snapshot format](snapshot-format.md#records-section) describes record groups,
-and [E-F14](evidence.md#e-f14) records a 5,000-row export with five record
+and [E-SF14](evidence.md#e-sf14) records a 5,000-row export with five record
 groups.
 
 **Columns.** The parts of the keys are stored by position: one column for the
@@ -1350,7 +1350,7 @@ The JavaScript binding adds a limit of its own on integers, described under
   records the response to an integer written in more bytes than it needs and
   to a float that holds a whole number in the integer range: both strict
   loaders rejected the two non-minimal integer fixtures, and all six loaders
-  accepted the `3.0` float fixture ([E-F27](evidence.md#e-f27)). The package
+  accepted the `3.0` float fixture ([E-SF27](evidence.md#e-sf27)). The package
   was never seen to write any of them.
 - **Limits above the ceilings.** Whether a key of more than 4,096 parts, a
   string part of more than 1 MiB or a key of more than 4 MiB is accepted was
