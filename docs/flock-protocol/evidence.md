@@ -14,9 +14,9 @@ The **Basis** column says how each row was established:
   confirm them.
 - **Reported**: reported by a research pass and not independently re-read.
   Treat the line numbers as approximate.
-- **Observed**: behaviour of the published package, recorded by a probe that
-  called its public entry point and read its public outputs. The cited cases
-  are in the probe's result file.
+- **Observed**: behaviour of the published package, seen by calling its public
+  entry point and reading its public outputs. Each section that uses this
+  value says where its observations are recorded.
 - **Declared**: stated by the package's published type declarations.
 - **Documented**: stated by the package's published documentation.
 
@@ -180,7 +180,8 @@ the public interface were used. The packages were `@loro-dev/flock-wasm` 0.5.0
 and `@loro-dev/streams-crdt` 0.20.0, installed from npm into a scratch
 directory and run under Node.js 22.23.4.
 
-The **Basis** column uses three further values:
+The **Basis** column takes three of the values defined above. In these rows
+they mean:
 
 - **Observed**: the listed public calls were run with the listed input, and the
   outcome is what the package returned.
