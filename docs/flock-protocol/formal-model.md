@@ -291,10 +291,12 @@ models. Two measured behaviours lie outside the models altogether. A write
 offered at or below the replica's highest `physicalTime` is refused when the
 counter at that time has reached 2^63 − 1 ([E-W9](evidence.md#e-w9)); a write
 offered above it still succeeds. No feasible sequence of local writes reaches
-that counter, but an imported entry can carry it. And a replica that
-has merged an entry far in the future stores its later writes at that
+that counter, but an imported entry can carry it. And while an entry merged
+from far in the future holds a replica's highest `physicalTime`, the replica
+stores each value-changing write offered at or below that time at that
 `physicalTime` ([E-W7](evidence.md#e-w7)), which is skew beyond the bound of
-A8. No model was changed or re-run for these observations.
+A8. A write offered above the highest `physicalTime` is stored at its own
+offered time. No model was changed or re-run for these observations.
 
 TLC explores small finite instances. A property that holds for two replicas
 and two attempts is strong evidence, not proof, for larger ones. The
