@@ -1144,11 +1144,13 @@ codec for each position of a key up to the longest key in the file, and
 keys. A key appears in that table in two forms.
 
 **Index bounds.** The table starts with an index that gives the least and the
-greatest key of a block of rows. Each bound is a length followed by the
-complete [sort key](#the-sort-key) of that key. In a file that holds one key,
-both bounds are that key. The files examined closely held at most seventeen
-keys, all in one block; the index of a larger file is laid out differently and
-was not worked out.
+greatest key of each record group's rows. Each bound is a length followed by
+the complete [sort key](#the-sort-key) of that key. In a file that holds one
+key, both bounds are that key. The files examined closely here held at most
+seventeen keys, all in one group. The
+[snapshot format](snapshot-format.md#records-section) describes record groups,
+and [E-F14](evidence.md#e-f14) records a 5,000-row export with five record
+groups.
 
 **Columns.** The parts of the keys are stored by position: one column for the
 first part of every key, one for the second, and so on. A row has a value in a
@@ -1342,17 +1344,22 @@ The JavaScript binding adds a limit of its own on integers, described under
 
 - **Other tags and other spellings in a snapshot.** The public interface offers
   no way to make the package read a sort key of its caller's choosing, so it is
-  not known what the package does with a tag outside Table 5, with an integer
-  written in more bytes than it needs, with a float that holds a whole number
-  in the integer range, a zero, an infinity or a NaN, or with string bytes that
-  are not UTF-8. The package was never seen to write any of them.
+  not known what the package does with a tag outside Table 5, with a zero, an
+  infinity or a NaN, or with string bytes that are not UTF-8. For the tested
+  files, the [snapshot format](snapshot-format.md#what-the-package-does)
+  records the response to an integer written in more bytes than it needs and
+  to a float that holds a whole number in the integer range: both strict
+  loaders rejected the two non-minimal integer fixtures, and all six loaders
+  accepted the `3.0` float fixture ([E-F27](evidence.md#e-f27)). The package
+  was never seen to write any of them.
 - **Limits above the ceilings.** Whether a key of more than 4,096 parts, a
   string part of more than 1 MiB or a key of more than 4 MiB is accepted was
   not tried.
-- **The snapshot container.** The framing of the key table, including its
-  index, its length directory, its run-length and compressed forms and its
-  bitmaps, was observed only in small files and is not specified here. Whether
-  a third key column codec exists was not established; two were seen.
+- **The snapshot container.** This section does not specify the framing of the
+  key table: its index, its length directory, its run-length and compressed
+  forms and its bitmaps. The [snapshot format](snapshot-format.md) specifies
+  the container and the column encodings. Whether a third key column codec
+  exists was not established; two were seen.
 - **The float text between 2⁵³ and 2⁶³.** No float exists
   in that range of magnitudes, because every binary64 value there is a whole
   number in the integer range. The magnitude at which the package would switch
