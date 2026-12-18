@@ -16,9 +16,9 @@ The **Basis** column says how each row was established:
   Treat the line numbers as approximate.
 
 The rows under [JSON update bundles](#json-update-bundles),
-[tuple keys](#tuple-keys) and [local write clock](#local-write-clock), and row
-[E-U3](#e-u3), were established without reading any upstream implementation,
-and use three further labels:
+[tuple keys](#tuple-keys), [local write clock](#local-write-clock) and
+[clocks](#clocks), and row [E-U3](#e-u3), were established without reading
+any upstream implementation, and use three further labels:
 
 - **Observed**: behaviour seen by calling the public interface of the
   published package and comparing inputs with outputs.
@@ -656,3 +656,326 @@ rows E-W6 and E-W9 cover the writes that stored nothing or were refused.
 The probe was run from a scratch project holding only the pinned package, as
 the [developer's guide](../developers-guide.md#5-the-probes) describes. Case
 names ending in `…` stand for every case with that prefix.
+
+## Clocks
+
+These rows support the section on [clock representation and
+ordering](data-model.md#clock-representation-and-ordering). They come from
+black-box observation of `@loro-dev/flock-wasm` 0.5.0, from its type
+declarations and from its README. No implementation file of the package was
+read, and its WebAssembly binary was not disassembled. The package is published
+under `AGPL-3.0-only`; nothing here is copied or translated from it, and the
+descriptions are this study's own. For that reason the declared and documented
+rows cite line numbers and describe what the lines say in original words; they
+do not quote the lines, unlike the rows of the generated indexes elsewhere in
+this documentation.
+
+### How the clock observations were made
+
+The package was installed from the npm registry into an empty directory
+outside this repository, with install scripts disabled. The lock file npm wrote
+recorded the integrity value the registry publishes for 0.5.0,
+`sha512-gfjAXSd/OewCCH1wVnOhmFdXD40p0ZPGHfGW/tIxBvqO+qcvtdH37QTYWi4PQdKXMHHH7jfGXX4Oitguf+0pkg==`.
+
+```sh
+npm init -y
+npm install --ignore-scripts @loro-dev/flock-wasm@0.5.0
+grep integrity package-lock.json
+```
+
+Every observation used Node.js 22.23.4 and npm 10.9.9 on Linux, and the
+package's Node.js entry point, `nodejs/index.js`, which is what
+`require("@loro-dev/flock-wasm")` resolves to. The whole set was run a second
+time through the bundler entry point, `bundler/index.js`, and gave the same
+results. Each probe built new stores with fixed peer identifiers, passed
+explicit clocks or timestamps, and used small distinct values to tell entries
+apart, so a run is repeatable. The only outputs that vary between runs are the
+generated peer identifiers of E-CL7 and the wall-clock times of writes made
+without a timestamp.
+
+An entry was given a chosen clock by importing a one-entry bundle: a JSON
+update whose `c` member is the clock string under test. The outcome was read
+back from `scan()`, whose `raw` record holds the stored clock string, and from
+the batches delivered to a `subscribe` listener.
+
+The following script repeats the central cases: validation at both ends of
+each range, for each number and for the length of the peer identifier, one
+pair at each level of the comparison, the pair that separates
+UTF-8 order from UTF-16 order, an equal clock with different data, and one
+clock on two keys. It is original to this study. Save it as `clock-probe.cjs`
+beside `node_modules` and run `node clock-probe.cjs`.
+
+```js
+// clock-probe.cjs: validates clock strings and orders pairs of clocks.
+const { Flock } = require("@loro-dev/flock-wasm");
+
+const KEY = '["k"]';
+const show = (text) => JSON.stringify(text).replace(/[^\x20-\x7e]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`);
+const bundle = (c, d) => ({ version: 0, entries: { [KEY]: { c, d } } });
+
+// Prints how a new store reads one clock string, or that it refuses it.
+function validate(c) {
+  const flock = new Flock("reader");
+  try {
+    flock.importJson(bundle(c, "x"));
+    console.log(`${show(c)} accepted as ${show(flock.exportJson().entries[KEY].c)}`);
+  } catch (error) {
+    console.log(`${show(c)} rejected: ${error.message}`);
+  }
+}
+
+// Prints the entry one key holds after two entries arrive in each order.
+function order(a, b) {
+  const held = [[a, b], [b, a]].map(([first, second]) => {
+    const flock = new Flock("reader");
+    flock.importJson(bundle(first, `data of ${first}`));
+    flock.importJson(bundle(second, `data of ${second}`));
+    return flock.exportJson().entries[KEY].d;
+  });
+  console.log(`${show(a)} then ${show(b)} holds ${show(held[0])}`);
+  console.log(`${show(b)} then ${show(a)} holds ${show(held[1])}`);
+}
+
+const MAX = "9223372036854775807";
+const OVER = "9223372036854775808";
+for (const c of ["0,0,", "+5,007,a,b", "-0,0,p", `${MAX},${MAX},p`]) {
+  validate(c);
+}
+for (const c of [`${OVER},0,p`, `0,${OVER},p`, "-1,0,p", "0,-1,p", "1.5,0,p", "0,1.5,p"]) {
+  validate(c);
+}
+validate(`1,0,${"\u{e9}".repeat(63)}p`);
+validate(`1,0,${"\u{e9}".repeat(64)}`);
+order("2,0,a", "1,9,z");
+order("1,2,a", "1,1,z");
+order("1,1,\u{e000}", "1,1,\u{10000}");
+order("1,1,a", "1,1,ab");
+order("9007199254740993,0,a", "9007199254740992,9,z");
+
+// One clock with different data on one key, and one clock on two keys.
+const same = new Flock("reader");
+same.importJson(bundle("7,3,p", "first"));
+same.importJson(bundle("7,3,p", "second"));
+console.log(`equal clocks hold ${show(same.get(["k"]))}`);
+const shared = new Flock("reader");
+shared.importJson({ version: 0, entries: { '["a"]': { c: "7,3,p", d: 1 } } });
+shared.importJson({ version: 0, entries: { '["b"]': { c: "7,3,p", d: 2 } } });
+console.log(JSON.stringify(shared.exportJson().entries));
+```
+
+For screen readers: the following block is the script's output. The eleventh
+and twelfth lines are abridged here. Where an ellipsis stands, the script
+prints `\u{e9}` 63 times in the eleventh line, a peer identifier of 127 bytes,
+and 64 times in the twelfth, one of 128 bytes.
+
+```plaintext
+"0,0," accepted as "0,0,"
+"+5,007,a,b" accepted as "5,7,a,b"
+"-0,0,p" accepted as "0,0,p"
+"9223372036854775807,9223372036854775807,p" accepted as "9223372036854775807,9223372036854775807,p"
+"9223372036854775808,0,p" rejected: invalid clock string
+"0,9223372036854775808,p" rejected: invalid clock string
+"-1,0,p" rejected: invalid clock string
+"0,-1,p" rejected: invalid clock string
+"1.5,0,p" rejected: invalid clock string
+"0,1.5,p" rejected: invalid clock string
+"1,0,\u{e9}…\u{e9}p" accepted as "1,0,\u{e9}…\u{e9}p"
+"1,0,\u{e9}…\u{e9}" rejected: invalid peer id in bundle
+"2,0,a" then "1,9,z" holds "data of 2,0,a"
+"1,9,z" then "2,0,a" holds "data of 2,0,a"
+"1,2,a" then "1,1,z" holds "data of 1,2,a"
+"1,1,z" then "1,2,a" holds "data of 1,2,a"
+"1,1,\u{e000}" then "1,1,\u{10000}" holds "data of 1,1,\u{10000}"
+"1,1,\u{10000}" then "1,1,\u{e000}" holds "data of 1,1,\u{10000}"
+"1,1,a" then "1,1,ab" holds "data of 1,1,ab"
+"1,1,ab" then "1,1,a" holds "data of 1,1,ab"
+"9007199254740993,0,a" then "9007199254740992,9,z" holds "data of 9007199254740993,0,a"
+"9007199254740992,9,z" then "9007199254740993,0,a" holds "data of 9007199254740993,0,a"
+equal clocks hold "first"
+{"[\"a\"]":{"c":"7,3,p","d":1},"[\"b\"]":{"c":"7,4,p","d":2}}
+```
+
+A second script checks that the written rules are sufficient
+([E-CL16](#e-cl16)). It holds a validator and a comparator written from the
+[clock string](data-model.md#the-clock-string) and
+[ordering](data-model.md#ordering-two-clocks) rules alone, and compares them
+with the package on generated inputs. Its generator starts from a fixed seed,
+so every run draws the same inputs and prints the same two lines. It is
+original to this study. Save it as `clock-crosscheck.cjs` beside
+`node_modules` and run `node clock-crosscheck.cjs`.
+
+Both scripts were also run through the bundler entry point, and each printed
+the same output as it did through the Node.js entry point. For that run the
+first statement of the script became an `import` of
+`./node_modules/@loro-dev/flock-wasm/bundler/index.js`, the file was saved
+with the extension `.mjs`, and Node.js was started with
+`--experimental-wasm-modules`.
+
+```js
+// clock-crosscheck.cjs: compares rules written from the data model with the package.
+const { Flock } = require("@loro-dev/flock-wasm");
+
+const MAX = 9223372036854775807n;
+const KEY = '["k"]';
+const utf8 = new TextEncoder();
+const bundle = (c, d) => ({ version: 0, entries: { [KEY]: { c, d } } });
+
+// The validator: returns the parts of a clock string, or null to refuse it.
+function parse(c) {
+  const first = c.indexOf(",");
+  const second = c.indexOf(",", first + 1);
+  if (first < 0 || second < 0) return null;
+  const number = (text) => {
+    if (!/^(\+?[0-9]+|-0+)$/u.test(text)) return null;
+    const value = text.startsWith("-") ? 0n : BigInt(text.replace(/^\+/u, ""));
+    return value > MAX ? null : value;
+  };
+  const time = number(c.slice(0, first));
+  const counter = number(c.slice(first + 1, second));
+  const peer = c.slice(second + 1).toWellFormed();
+  if (time === null || counter === null || utf8.encode(peer).length > 127) return null;
+  return { time, counter, peer };
+}
+
+// The comparator: negative when a loses to b, positive when it wins, 0 when equal.
+function compare(a, b) {
+  if (a.time !== b.time) return a.time < b.time ? -1 : 1;
+  if (a.counter !== b.counter) return a.counter < b.counter ? -1 : 1;
+  const x = utf8.encode(a.peer);
+  const y = utf8.encode(b.peer);
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  }
+  return x.length - y.length;
+}
+
+// A fixed-seed generator (mulberry32), so every run draws the same inputs.
+let seed = 12345;
+const below = (n) => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) % n;
+};
+const pick = (list) => list[below(list.length)];
+const NUMBERS = [
+  "0", "1", "2", "9", "10", "007", "+3", "-0", "-00", "-1", "1.5", "1e2", "", " 1",
+  "9007199254740992", "9007199254740993", "9223372036854775806", "9223372036854775807",
+  "9223372036854775808", "18446744073709551615", "+0009223372036854775807", "0x1", "\u{661}",
+];
+const PIECES = [
+  "", "a", "b", "A", "z", ",", " ", "\u{0}", "\u{7f}", "\u{80}", "\u{e9}", "e\u{301}", "\u{7ff}",
+  "\u{800}", "\u{d7ff}", "\u{e000}", "\u{ffff}", "\u{10000}", "\u{1f600}", "\u{10ffff}", "\u{d800}", "9", "10",
+];
+// Zero to three pieces; one peer in ten is padded with "a" to 125 to 130 bytes.
+function peer() {
+  let text = "";
+  for (let count = below(4); count > 0; count--) text += pick(PIECES);
+  if (below(10) !== 0) return text;
+  return text + "a".repeat(125 + below(6) - utf8.encode(text.toWellFormed()).length);
+}
+function clock() {
+  const parts = [pick(NUMBERS), pick(NUMBERS), peer()];
+  return below(25) === 0 ? parts.slice(0, 2).join(",") : parts.join(",");
+}
+
+// Validation: the written rules and the package must give one verdict and one form.
+const valid = [];
+let mismatches = 0;
+for (let i = 0; i < 4000; i++) {
+  const c = clock();
+  const mine = parse(c);
+  const expected = mine && `${mine.time},${mine.counter},${mine.peer}`;
+  let observed = null;
+  try {
+    const flock = new Flock("reader");
+    flock.importJson(bundle(c, 1));
+    observed = flock.exportJson().entries[KEY].c;
+  } catch {
+    observed = null;
+  }
+  if (expected !== observed) mismatches++;
+  if (mine) valid.push(c);
+}
+
+// Ordering: a pair arrives at a new store in one order; the result is the data held.
+const held = (first, second) => {
+  const flock = new Flock("reader");
+  flock.importJson(bundle(first, "first"));
+  flock.importJson(bundle(second, "second"));
+  return flock.exportJson().entries[KEY].d;
+};
+// Checks one pair, and returns how the written comparator orders it.
+function check(a, b) {
+  const order = compare(parse(a), parse(b));
+  // The greater clock wins from either position; of two equal clocks the first stays.
+  const afterAB = order >= 0 ? "first" : "second";
+  const afterBA = order > 0 ? "second" : "first";
+  if (held(a, b) !== afterAB || held(b, a) !== afterBA) mismatches++;
+  return order;
+}
+let equal = 0;
+for (let i = 0; i < 4000; i++) {
+  if (check(pick(valid), pick(valid)) === 0) equal++;
+}
+console.log(`validated 4000 strings, ${valid.length} valid; ordered 4000 pairs, ${equal} equal; mismatches ${mismatches}`);
+
+// Peer ordering: pairs that share both numbers, so the peer identifier decides.
+const shortPeer = () => {
+  for (;;) {
+    const text = peer();
+    if (utf8.encode(text).length <= 127) return text;
+  }
+};
+let samePeer = 0;
+let utf16Differs = 0;
+for (let i = 0; i < 4000; i++) {
+  const p = shortPeer();
+  const q = shortPeer();
+  if (check(`1,1,${p}`, `1,1,${q}`) === 0) samePeer++;
+  const byUtf8 = Math.sign(compare({ time: 1n, counter: 1n, peer: p }, { time: 1n, counter: 1n, peer: q }));
+  if (byUtf8 !== (p < q ? -1 : p > q ? 1 : 0)) utf16Differs++;
+}
+console.log(`ordered 4000 pairs by peer, ${samePeer} equal, ${utf16Differs} where UTF-16 order differs; mismatches ${mismatches}`);
+```
+
+For screen readers: the following block is the second script's output. A
+mismatch count of zero in both lines means the written rules and the package
+agreed on every input.
+
+```plaintext
+validated 4000 strings, 1390 valid; ordered 4000 pairs, 10 equal; mismatches 0
+ordered 4000 pairs by peer, 266 equal, 56 where UTF-16 order differs; mismatches 0
+```
+
+The count of mismatches runs on from the first line to the second. To learn
+whether the script would notice a wrong rule, twelve altered copies were run,
+each with one rule changed; E-CL16 lists them. Each altered copy reported
+mismatches, stopped with an error, or both.
+
+### Clock evidence
+
+The **Location** of an observed row is the calls and inputs that produced it,
+because there is no source line to cite.
+
+| Id | Location | Shows | Basis |
+| -- | -------- | ----- | ----- |
+| <a id="e-cl1"></a>E-CL1 | [`@loro-dev/flock-wasm@0.5.0` `nodejs/index.d.ts`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/nodejs/index.d.ts) lines 12–15, 33–37, 66–70, 153, 155–156, 163, 173, 181 | The decoded clock is declared as two `number` members, `physicalTime` and `logicalCounter`, and a `string` member, `peerId`; a version vector entry is declared as the two `number` members. An export record's `c` member is declared as a `string`. The peer identifier is an optional `string` argument of the constructor and of `Flock.fromFile`, and a required one of `Flock.fromJson` and `setPeerId`. `put` and `delete` take an optional `number` named `now`. The declarations state no range, format or ordering rule. | Declared |
+| <a id="e-cl2"></a>E-CL2 | [`@loro-dev/flock-wasm@0.5.0` `README.md`](https://unpkg.com/@loro-dev/flock-wasm@0.5.0/README.md) lines 55–59, 200–202, 284, 292–293, 1095–1096, 1121–1123, 1137 | The documentation orders conflicting entries by physical time, then logical counter, then peer identifier, and calls the last comparison lexicographic without saying what is compared. It describes a peer identifier as a UTF-8 string of fewer than 128 bytes, says one is generated at random as 64 hexadecimal characters when the caller gives none, and says `setPeerId` applies to later local writes. It describes `physicalTime` as a wall-clock time in milliseconds, `logicalCounter` as a tie-breaking counter, and the `c` member as the three parts joined by commas. | Documented |
+| <a id="e-cl3"></a>E-CL3 | `importJson({ version: 0, entries: { '["k"]': { c, d: "x" } } })` into a new store, then `scan()` and `getEntry(["k"])`, for the `c` values `"0,0,"`, `"0,0"`, `"0"`, `""`, `",,"`, `"1,2,a,b"`, `"1,2,,"`, `"1,2, a "`, `"1 ,2,a"`, `"1, 2,a"`, `0`, `null`, `undefined`, `true`, `["1", "2", "a"]` and `{ physicalTime: 1, logicalCounter: 2, peerId: "a" }`; also `put(["k"], "v", 1000)` on a store with peer `alice`, then `exportJson()` | A local write exported `c` as `1000,0,alice`. `"0,0,"` was accepted with an empty peer identifier. `"1,2,a,b"`, `"1,2,,"` and `"1,2, a "` were accepted with the peer identifiers `a,b`, `,` and space-`a`-space, and exported unchanged. `"0,0"`, `"0"`, `""`, `",,"`, `"1 ,2,a"` and `"1, 2,a"` were refused with the message `invalid clock string`. Every value that was not a string was refused with a message saying a string was expected. A record with a valid `c` and no `d` was accepted as a tombstone. | Observed |
+| <a id="e-cl4"></a>E-CL4 | The same import with `c` set to `n,0,p` and then to `0,n,p`, for each `n` among `0`, `1`, `9007199254740991`, `9007199254740992`, `9007199254740993`, `9223372036854775807`, `9223372036854775808`, `18446744073709551615`, `18446744073709551616`, `99999999999999999999999999`, `-1`, `-0`, `-00`, `+0`, `+00`, `+5`, `007`, `00`, a `7` after 31 zeros, `+0009223372036854775807`, `9223372036854775808` after 21 zeros, a minus sign and 31 zeros, `1.0`, `1.5`, `1e3`, `1E3`, `1` with a leading space, a trailing space and a leading tab, the empty string, `0x10`, `1_000`, `NaN`, `Infinity`, U+0661, U+FF11, `--1`, `+-1`, `+` and `-`; and `c` set to `9223372036854775807,9223372036854775807,p` | Both positions gave the same verdict for every `n`. Accepted, and exported as the plain decimal value with no sign and no leading zeros: every whole number from `0` to `9223372036854775807` tried, with or without a plus sign or leading zeros, and every spelling of zero with a minus sign. Refused with `invalid clock string`: every value above `9223372036854775807`, `-1`, `--1`, `+-1`, a bare sign, and every other form listed. `9223372036854775807,9223372036854775807,p` was accepted and exported unchanged. | Observed |
+| <a id="e-cl5"></a>E-CL5 | A new store for each of the clocks `9007199254740992,0,p`, `0,9007199254740992,p`, `9007199254740993,1,p`, `1,9007199254740993,p`, `9223372036854775807,0,p`, `0,9223372036854775807,p`, `9007199254740993,9007199254740993,p` and `9007199254740991,9007199254740991,p`, each holding `["k"]` at that clock, imported as in E-CL3; then `scan()`, `exportJson()`, `getEntry(["k"])`, `version()` and `inclusiveVersion()` | For each of the first seven stores, which have one or both numbers above `9007199254740991`, `scan()` and `exportJson()` returned the clock string with every digit intact, and `getEntry`, `version` and `inclusiveVersion` each threw an error saying the value cannot be represented as a JavaScript number. For the last store all five calls succeeded and returned `9007199254740991` for both numbers. | Observed |
+| <a id="e-cl6"></a>E-CL6 | `new Flock(id)` followed by `put(["k"], 1, 5)`, `peerId()`, `scan()` and `getEntry`; `setPeerId(id)`; `Flock.fromJson({ version: 0, entries: {} }, id)`; and an import of `c` set to `1,2,` followed by `id`; for each `id` in [Table 15](data-model.md#peer-identifiers) and for `"a,b,,c"`, `" a b "`, `"ABC"`, `a` U+0000 `b` U+000A U+0009 U+007F, U+10000, `e` U+0301, and `a` U+D800 `b`. Also `new Flock(x)` for `x` among `123`, `null`, `{}` and `true` | Every identifier of at most 127 UTF-8 bytes was accepted by all four routes and came back unchanged from `peerId()`, from the clock string and from `getEntry`, except the one holding an unpaired surrogate, which came back from every route as `a` U+FFFD `b`. Every identifier of 128 bytes was refused: by the constructor, `setPeerId` and `fromJson` with a `TypeError`, and by the import with the message `invalid peer id in bundle`. Each `x` that was not a string was refused with a `TypeError`. | Observed |
+| <a id="e-cl7"></a>E-CL7 | `new Flock().peerId()`, 40 times | Forty different strings, each matching `^[0-9a-f]{64}$`. | Observed |
+| <a id="e-cl8"></a>E-CL8 | For each pair of clocks in [Table 17](data-model.md#examples-at-each-level) decided by a number, entry A (data `"A"`) and entry B (data `"B"`) for `["k"]` were applied to a new store in the order A, B and in the order B, A, three times over: by two `importJson` calls, by two `merge` calls from stores each holding one entry, and by two `importFile` calls on those stores' `exportFile()` bytes. Also a tombstone at `2,0,a` against a value at `1,0,a`, and a tombstone at `1,0,a` against a value at `2,0,a` | For every pair, all six runs ended with the same entry: the one Table 17 names as the winner. The store delivered one event when the second arrival won and none when it lost. The entry at `2,0,a` won both tombstone pairs. | Observed |
+| <a id="e-cl9"></a>E-CL9 | The procedure of E-CL8 for each pair in Table 17 decided by the peer identifier, and for `1,1,` U+FF5E against `1,1,` U+1F600, `1,1,Z` against `1,1,a`, `a` repeated 127 times against `a` repeated 126 times then `b`, and a tombstone at `1,1,a` against a value at `1,1,b` | For every pair, all six runs ended with the same entry: the one whose peer identifier has the greater UTF-8 bytes, taking a longer identifier as greater than its own prefix. In particular U+10000 won against U+E000 and against U+FFFF, and U+1F600 won against U+FF5E; UTF-16 code unit order gives the opposite answer for all three. `a` won against `Z`, the identifier ending in `b` won, and the value at `1,1,b` won. | Observed |
+| <a id="e-cl10"></a>E-CL10 | The procedure of E-CL8 with both entries at `7,3,p`, for data `"A"` and `"A"`, data `"A"` and `"B"`, and data `"A"` and a tombstone; with both at `0,0,` and data `"A"` and `"B"`; and with A at `7,3,p` and B sent as `+07,003,p`. Two `importJson` calls at `7,3,p` with data `"A"` and metadata `{ x: 1 }`, then `{ x: 2 }`. Stores X and Y holding `7,3,p` with data `"A"` and `"B"`, merged into each other three times, then `X.exportJson(Y.version())`, then `X.put(["k"], "C", 8)` and `Y.merge(X)`. Two stores both created as `new Flock("p")`, with `put(["k"], "A", 5)` on one and `put(["k"], "B", 5)` on the other, then merged into each other | In every run the store kept the entry that arrived first, the second arrival raised no error, and no event was delivered for it. For identical entries that left `"A"` in both orders. For differing entries the order A, B left A and the order B, A left B, through all three import paths, including the pair spelt `+07,003,p`. The first metadata stayed. X and Y still held `"A"` and `"B"` after three mutual merges, their version vectors were equal, and the export was empty; after the later write both held `"C"` at `8,0,X`. The two stores named `p` both exported `5,0,p`, and after merging each still held its own data. | Observed |
+| <a id="e-cl11"></a>E-CL11 | With A as `["a"]` at `7,3,p` and B as `["b"]` at `7,3,p`: both in one `importJson` bundle, in each member order; A then B and B then A by `importJson`, by `merge` and by `importFile`; A, B, then A again; A, then `["c"]` at `7,4,p`, then B; A, then `["c"]` at `7,4,q`, then B; `["a"]` at `7,3,p` with `["b"]` at `7,3,q` in one bundle. With both keys at `7,9223372036854775807,p`: A then B, and one bundle of A, B and `["c"]` at `8,0,p`. Stores X (A then B) and Y (B then A), merged for four rounds as `X.merge(Y)` then `Y.merge(X)`; and new stores X and Y built the same way, merged for four rounds as `Y.merge(X)` then `X.merge(Y)`. `scan()`, `version()` and the event batches after each | No call raised an error below the greatest counter. One bundle left `a` at `7,3,p` and `b` at `7,4,p` in both member orders. A then B left the same; B then A left `b` at `7,3,p` and `a` at `7,4,p`; the three import paths agreed. A again changed nothing. With `c` at `7,4,p`, `b` went to `7,5,p`; with `c` at `7,4,q`, `b` went to `7,4,p`. `7,3,p` and `7,3,q` were both kept. The version vector reported the moved clock. At `7,9223372036854775807,p` the second key raised an error naming the lack of a free logical counter; the single bundle left only `a` stored and delivered no event. `X.merge(Y)` then `Y.merge(X)` left both stores with `a` at `7,5,p` and `b` at `7,4,p` after one round. `Y.merge(X)` then `X.merge(Y)` left X with `a` at `7,5,p` and `b` at `7,6,p` and Y with `a` at `7,4,p` and `b` at `7,5,p` after one round, and X with `7,11,p` and `7,12,p` and Y with `7,10,p` and `7,11,p` after four. | Observed |
+| <a id="e-cl12"></a>E-CL12 | On a new store with peer `local`: `put(["k"], "x", now)`, and `delete(["k"], now)` after `put(["k"], "x", 10)`, for each `now` in [Table 18](data-model.md#local-clock-assignment) and for `0` and `2 ** 53 - 1`; seven `put` calls on seven keys at times `1000`, `1000`, `500`, `1000`, `1001`, `1001`, `0`; five `put` calls on five keys at time `1000`; three `put` calls on one key at time `1000`; an import of `["k"]` at `5000,7,zed` followed by `put` on that key and on another at time `1000`; and two `put` calls at time `0` | `put` gave the clocks in Table 18. Times `0`, `-1`, `-1000`, `0.5` and `-0.5` on the new store gave `0,1,local`, so the treatment of a negative or fractional time below `1` cannot be told from these clocks; `1` and `1.9` gave `1,0,local`; `9007199254740992` and `2 ** 53 - 1` gave themselves with counter `0`; an omitted, `undefined` or `null` time gave the wall-clock time with counter `0`; `2 ** 63`, `1e20` and `1e300` gave `9223372036854775807,0,local`. `delete` after the write at time `10` gave `10,1,local` for every `now` tried that was `1.9` or less. For `2 ** 53 - 1` and `9007199254740992` it gave that time with counter `0`; for `2 ** 63`, `1e20` and `1e300` it gave `9223372036854775807,0,local`; and for `null` it gave the wall-clock time with counter `0`. The seven writes took `1000,0`, `1000,1`, `1000,2`, `1000,3`, `1001,0`, `1001,1` and `1001,2`. The five keys took counters `0` to `4`. The key written three times ended at `1000,2`. After the import, the two writes took `5000,8,local` and `5000,9,local`. The two writes at time `0` took `0,1` and `0,2`. `NaN`, both infinities and the string `"5"` raised a `TypeError` from `put` and from `delete`, and a new store given one of them by `put` held no entry afterwards. | Observed |
+| <a id="e-cl13"></a>E-CL13 | A store with peer `local` holding one imported entry `["k"]`, then `put` on that key, `put` on another key, and `delete` of that key, for each of: the entry at `1000,9223372036854775807,local` with `now` of `1000`, `1001` and `999`; at `1000,9223372036854775807,zed` with `now` of `1000`; at `9223372036854775807,9223372036854775807,local` and at `9223372036854775807,9223372036854775807,zed` with `now` of `1000`; and at `9223372036854775807,5,local` with `now` of `1000` | With the counter at its greatest value and `now` at or below the entry's time, all three calls raised an error naming a logical counter overflow, the store was unchanged and no event was delivered; this held for the entry from `zed` as for the entry from `local`. With `now` of `1001` all three succeeded at `1001,0,local`. With both numbers at their greatest value all three calls failed for both peers. With the entry at `9223372036854775807,5,local` all three succeeded at `9223372036854775807,6,local`. | Observed |
+| <a id="e-cl14"></a>E-CL14 | A store holding `["a"]` at `9223372036854775807,9223372036854775807,p`, `["b"]` at `0,0,`, `["c"]` at `9007199254740993,1,` U+10000, `["d"]` at `1,1,` with `a` repeated 127 times, and `["e"]` at `1,2,` with U+1F600 repeated 31 times then `aaa`; then `Flock.fromFile(store.exportFile(), "d")` and `scan()` on both | The copy's five raw records equalled the original's, clock strings included. The peer identifiers in the copy were 1, 0, 4, 127 and 127 bytes long in UTF-8. | Observed |
+| <a id="e-cl15"></a>E-CL15 | One `importJson` bundle of `["a"]` at `1,0,p` with `["z"]` at `1.5,0,p`; of `["a"]` at `1.5,0,p` with `["z"]` at `1,0,p`; and of `["a"]` at `1,0,p` with `["z"]` at `1,0,` and 128 bytes. Then `importJsonStr` and `Flock.fromJson` for the clock strings `+5,007,p`, `1.5,0,p`, `9223372036854775808,0,p`, `0,0` and `1,2,` with 128 bytes | Each of the three bundles raised an error, left the store empty and delivered no event. `importJsonStr` and `Flock.fromJson` accepted `+5,007,p` as `5,7,p` and refused the other four with the same messages as `importJson`. | Observed |
+| <a id="e-cl16"></a>E-CL16 | The script `clock-crosscheck.cjs`, given in full [above](#how-the-clock-observations-were-made): a validator and a comparator written from the [clock string](data-model.md#the-clock-string) and [ordering](data-model.md#ordering-two-clocks) rules alone, run against the package with a generator of fixed seed `12345`. It draws 4,000 clock strings from 23 numeric spellings, valid and invalid, and from peer identifiers of zero to three pieces out of 23, which cover characters of one, two, three and four UTF-8 bytes, a comma and an unpaired surrogate; one identifier in ten is padded to between 125 and 130 bytes, and one string in 25 is cut to a single comma. It then imports 4,000 pairs of the accepted strings, and 4,000 pairs that share both numbers and differ at most in the peer identifier, each pair in both orders as in E-CL8. Twelve altered copies of the script were also run, each with one rule changed: peer identifiers compared as UTF-16 code units; a prefix ranked above the longer identifier; the counter comparison removed; the time comparison removed; any negative number accepted; a limit of 128 bytes; a limit of 126 bytes; 9223372036854775808 accepted; a plus sign refused; unpaired surrogates left unreplaced; the string split at its last comma; and the second arrival kept on equal clocks | The written rules and the package agreed on every string: 1,390 accepted with the same canonical form, and 2,610 refused. They agreed on the entry held after both arrival orders for every pair: 4,000 pairs of accepted strings, of which 10 were equal clocks, and 4,000 pairs decided by the peer identifier, of which 266 were equal and 56 had UTF-8 byte order and UTF-16 code unit order disagreeing. The script reported no mismatch. Every one of the twelve altered copies failed: each reported mismatches, stopped with an error, or both. | Observed |
+| <a id="e-cl17"></a>E-CL17 | `importJsonStr` given JSON text whose `c` string spells a surrogate with a six-character escape, and `importJson` given the same string as a JavaScript value, for the peer identifiers `a` U+D800 `b`, `a` U+DC00 `b`, U+DC00 U+D800, U+D800 U+DC00, 124 `a` then U+D800, and 125 `a` then U+D800; the same for the clocks `1` U+D800 `,2,p`, `1,2` U+D800 `,p` and `1,` U+DC00 `2,p`; `new Flock(id)` for the two long identifiers; and the procedure of E-CL8 through `importJson` for the peer U+D800 against each of the peers U+FFFD, U+FFFC and U+FFFE at `1,1` | `importJsonStr` and `importJson` agreed in every case. Each unpaired surrogate came back as U+FFFD: `a` U+FFFD `b` for the first two identifiers and U+FFFD U+FFFD for the third. The pair in the right order came back as U+10000. The identifier of 124 `a` and one surrogate was accepted, by the constructor as well; the one of 125 was refused, with `invalid peer id in bundle` on import and a `TypeError` from the constructor. Each of the three clocks with a surrogate in one of its numbers was refused with `invalid clock string`. Against U+FFFD the entry that arrived first stayed in both orders, as for equal clocks; U+FFFE won in both orders; and the entry sent with U+D800 won against U+FFFC in both orders. | Observed |
+
+_Table 11: Evidence for clock representation and ordering._

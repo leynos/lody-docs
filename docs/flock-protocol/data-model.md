@@ -1,7 +1,8 @@
 # Data model
 
 This page describes what a Flock is, how Lody names its Flock documents, the
-key schema of the Machine Flock, and how a Flock key is encoded and ordered.
+key schema of the Machine Flock, how a Flock key is encoded and ordered, and
+how a Flock clock is represented, validated and ordered.
 
 ## Flock semantics
 
@@ -23,39 +24,55 @@ any JSON value ([E-U1](evidence.md#e-u1)).
 `(physicalTime, logicalCounter, peerId)`. When two replicas hold different
 entries for one key, the entry with the higher `physicalTime` wins; on a tie
 the higher `logicalCounter` wins; on a further tie the lexicographically
-greater `peerId` wins ([E-U1](evidence.md#e-u1)). This is a total order on
-clocks. It is a total order on entries only if equal clocks imply equal
-entries, that is, if no peer issues two different writes with one clock; the
-package states that the local clock advances on every local write
-([E-U3](evidence.md#e-u3)), and the [`FlockLWW`](../../tla/FlockLWW.tla)
-model assumes the same. Under that assumption, merge is commutative,
-associative and idempotent, which is the condition for a state-based CRDT to
-converge [[1]](references.md#ref-1). The tie-break by process identifier
-follows Lamport's construction of a total order from logical clocks
+greater `peerId` wins ([E-U1](evidence.md#e-u1)). The two numbers are compared
+as integers and the two identifiers by their UTF-8 bytes; the type and range
+of each part, the form of a clock in a payload and worked examples at each
+level are given under
+[clock representation and ordering](#clock-representation-and-ordering). This
+is a total order on clocks. It is a total order on entries only if equal clocks
+imply equal entries: any two entries for one key that carry the same clock are
+the same entry. That is the assumption convergence rests on, and the
+[`FlockLWW`](../../tla/FlockLWW.tla) model makes it. Under it, merge is
+commutative, associative and idempotent, which is the condition for a
+state-based CRDT to converge [[1]](references.md#ref-1). A peer that never
+issues one clock for two different writes helps to maintain the assumption,
+and the package states that the local clock advances on every local write
+([E-U3](evidence.md#e-u3)). That is not enough to guarantee it. Two replicas
+given one peer identifier can each issue the same clock, and a payload
+assembled by other software can pair a clock that a peer issued once with
+different data. Where the assumption fails, the published package keeps
+whichever entry a replica already holds, so replicas can disagree
+([equal clocks on one key](#equal-clocks-on-one-key)). The tie-break by process
+identifier follows Lamport's construction of a total order from logical clocks
 [[3]](references.md#ref-3).
 
-For screen readers: the following flowchart shows how two different entries for
-one key are ordered. If their physical times differ, the entry with the higher
-physical time wins. Otherwise, if their logical counters differ, the entry with
-the higher counter wins. Otherwise the entry with the lexicographically greater
-peer identifier wins.
+For screen readers: the following flowchart shows how two entries for one key
+are ordered. If their physical times differ, the entry with the higher physical
+time wins. Otherwise, if their logical counters differ, the entry with the
+higher counter wins. Otherwise, if their peer identifiers differ, the entry
+whose peer identifier has the greater UTF-8 bytes wins. Otherwise the two
+clocks are equal, and the entry the replica already holds stays.
 
 ```mermaid
 flowchart TD
     A{"physicalTime<br/>differs?"}
     B{"logicalCounter<br/>differs?"}
+    C{"peerId<br/>differs?"}
     W1["Higher physicalTime wins"]
     W2["Higher logicalCounter wins"]
-    W3["Greater peerId wins"]
+    W3["peerId with the greater<br/>UTF-8 bytes wins"]
+    E["Clocks are equal:<br/>the entry already held stays"]
 
     A -- yes --> W1
     A -- no --> B
     B -- yes --> W2
-    B -- no --> W3
+    B -- no --> C
+    C -- yes --> W3
+    C -- no --> E
 ```
 
 _Figure 1: The order in which the parts of a clock decide between two entries
-for one key._
+for one key, and what happens when no part differs._
 
 **Deletes.** A delete writes a _tombstone_: an entry with a clock and no data.
 A tombstone competes exactly like a value. A delete with a lower clock than an
@@ -536,7 +553,9 @@ package returned them whatever the order of insertion._
 This order is the _logical_ order of keys. Three other orders are distinct from
 it and must not be confused with it:
 
-- The order of **clocks**, described under [Flock semantics](#flock-semantics),
+- The order of **clocks**, described under [Flock semantics](#flock-semantics)
+  and specified under
+  [clock representation and ordering](#clock-representation-and-ordering),
   decides which entry wins for one key. It says nothing about the order of
   keys.
 - The order of **members** in a JSON update is not the key order. In the
@@ -1366,3 +1385,610 @@ write offered at or below `highTime`. _Observed_ ([E-W9](evidence.md#e-w9)).
   Streams transport and the daemon were not involved.
 - **Concurrency inside one replica.** Every call was synchronous and made from
   one thread.
+
+## Clock representation and ordering
+
+This section specifies a Flock clock closely enough for an independent reader
+to validate a clock read from a JSON update and to order any two clocks. It
+describes `@loro-dev/flock-wasm` 0.5.0, the version Lody pins
+([E-U0](evidence.md#e-u0)).
+
+Every statement here was established in one of three ways, and its citation
+says which: **observed** behaviour of the published package, called through its
+public interface with synthetic inputs; a **type declaration** shipped in the
+package; or the package's **documentation**. No implementation file was read.
+The [evidence index](evidence.md#clocks) records the inputs, the outputs and a
+script that repeats the central cases. The scope is the clock string of a JSON
+update, which is the form an update takes on the stream
+([what is appended](replication.md#what-is-appended)). The bundle that carries
+the string is specified under
+[JSON update bundles](replication.md#json-update-bundles), whose
+[clock text](replication.md#clock-text) subsection states these rules in
+brief; this section gives them in full. The clock a replica gives its own
+writes is specified under [local write clock](#local-write-clock);
+[local clock assignment](#local-clock-assignment) below relates the two. How a
+binary snapshot lays out a clock was not examined.
+
+### The parts of a clock
+
+A clock has three parts. Table 13 gives the type and range of each.
+
+| Part | Type | Accepted |
+| ---- | ---- | -------- |
+| `physicalTime` | Integer | Every value from `0` to `9223372036854775807` (2⁶³ − 1), inclusive |
+| `logicalCounter` | Integer | Every value from `0` to `9223372036854775807` (2⁶³ − 1), inclusive |
+| `peerId` | Unicode string | Every string whose UTF-8 encoding is from 0 to 127 bytes long, inclusive |
+
+_Table 13: The parts of a clock, with what the published package accepts for
+each. The bound on a peer identifier is a length; which of two identifiers is
+the greater is a separate matter, covered under
+[ordering two clocks](#ordering-two-clocks)._
+
+Sources: [E-CL4](evidence.md#e-cl4), [E-CL6](evidence.md#e-cl6), both observed.
+
+The bounds in Table 13 are observed: each number was accepted at `0` and at
+2⁶³ − 1 and refused at 2⁶³, and a peer identifier was accepted at 0 and at 127
+bytes and refused at 128. That _every_ value between the bounds is accepted is
+an inference. It rests on the values sampled inside each range, and on 1,390
+generated clock strings that the rule accepted and the package accepted too
+([E-CL16](evidence.md#e-cl16), observed); no finite set of probes can
+establish it outright. The same holds for the grammar in the next subsection,
+which states the simplest rule that fits every string tried.
+
+Each number is a whole number in the non-negative half of a signed 64-bit
+integer. The two numbers have the same range, and each was accepted at both
+ends of it independently of the other. A reader can hold each in an unsigned
+64-bit integer, provided it refuses a value above 2⁶³ − 1.
+
+The documentation calls `physicalTime` a wall-clock time in milliseconds and
+`logicalCounter` a counter that breaks ties ([E-CL2](evidence.md#e-cl2),
+documentation). Nothing ties an accepted `physicalTime` to the present: `0`
+and 2⁶³ − 1 were both accepted ([E-CL4](evidence.md#e-cl4), observed).
+
+The type declarations give both numbers the JavaScript type `number` and the
+peer identifier the type `string` ([E-CL1](evidence.md#e-cl1), type
+declaration). A JavaScript `number` tells every whole number from its
+neighbours only up to 2⁵³ − 1, which is `9007199254740991`, the greatest _safe
+integer_. Above that, some whole numbers can still be held exactly, 2⁵³ among
+them, but others cannot: 2⁵³ + 1 becomes 2⁵³. The package stores values above
+the safe range exactly and orders them exactly, but does not hand them back as
+numbers: for an entry with either part above 2⁵³ − 1, including 2⁵³ itself,
+`getEntry()`, `version()` and `inclusiveVersion()` each threw an error, while
+`exportJson()` and the `raw` record of `scan()` still returned the exact digits
+in the clock string ([E-CL5](evidence.md#e-cl5), observed). A reader must
+therefore treat the clock string as the authoritative form, and must not parse
+either number into a floating-point value.
+
+### The clock string
+
+In a JSON update each entry is a record whose member `c` holds the clock as
+one string ([E-CL1](evidence.md#e-cl1), type declaration;
+[E-CL2](evidence.md#e-cl2), documentation):
+
+```plaintext
+physicalTime,logicalCounter,peerId
+```
+
+A reader validates and decodes a clock string in four steps. Every step is
+observed behaviour ([E-CL3](evidence.md#e-cl3), [E-CL4](evidence.md#e-cl4),
+[E-CL6](evidence.md#e-cl6)).
+
+1. Require `c` to be a JSON string. A number, `null`, a boolean, an array, an
+   object and a missing member were each refused.
+2. Split the string at its first two commas. The text before the first comma
+   is `physicalTime`, the text between the first and second is
+   `logicalCounter`, and everything after the second is `peerId`. A string
+   with fewer than two commas is refused. Later commas belong to the peer
+   identifier, so `1,2,a,b` has the peer identifier `a,b`.
+3. Read each number with the grammar below, then require its value to be at
+   most 2⁶³ − 1.
+4. Require the peer identifier to be at most 127 bytes long in UTF-8. It may be
+   empty. If the JSON text spelt the identifier with an escape for an unpaired
+   surrogate, replace each such surrogate with U+FFFD before measuring; see
+   [unpaired surrogates](#peer-identifiers).
+
+For screen readers: the following grammar, in the notation of
+[RFC 5234](https://www.rfc-editor.org/rfc/rfc5234), says that a number is
+either an optional plus sign followed by one or more ASCII digits, or a minus
+sign followed by one or more zeros.
+
+```plaintext
+number = [ "+" ] 1*DIGIT / "-" 1*"0"
+DIGIT  = %x30-39
+```
+
+The grammar admits three spellings that the package never writes itself: a
+leading plus sign, leading zeros, and a negative zero. Each is read as the
+plain value, and the package writes every clock back in one canonical form: no
+sign and no leading zeros. Two spellings of one value are the same clock: an
+entry sent as `+07,003,p` tied with a resident entry at `7,3,p`
+([E-CL10](evidence.md#e-cl10), observed). No clock string that the package
+produced contained a sign or a leading zero, so a reader that refuses the three
+spellings is stricter than the package but loses nothing the package writes.
+The minus sign is accepted before zero alone: the brief statement in the
+bundle reference, that a minus sign in a number is refused, holds for every
+value but zero. So does the remark under
+[limits of the counter and the time](#limits-of-the-counter-and-the-time)
+that a negative counter or time cannot be imported.
+
+Nothing else is a number. In particular, the package refused each of these in
+either numeric position: a negative value other than zero, a fraction
+(including `1.0`), an exponent, a hexadecimal prefix, a digit separator,
+leading or trailing white space, an empty field, the words `NaN` and
+`Infinity`, and decimal digits from outside ASCII such as U+0661 and U+FF11.
+
+| Clock string | Result | Read as |
+| ------------ | ------ | ------- |
+| `0,0,` | Accepted | Time `0`, counter `0`, empty peer identifier |
+| `9223372036854775807,9223372036854775807,p` | Accepted | Both numbers at their greatest value |
+| `1,2,a,b` | Accepted | Peer identifier `a,b` |
+| `1,2,,` | Accepted | Peer identifier `,` |
+| `1,2, a` followed by a space | Accepted | Peer identifier of three characters: space, `a`, space |
+| `+5,007,p` | Accepted | `5,7,p` |
+| `-0,0,p` and `-00,0,p` | Accepted | `0,0,p` |
+| `00000000000000000000000000000007,0,p` | Accepted | `7,0,p` |
+| `9223372036854775808,0,p` | Refused | Above the greatest value |
+| `0,18446744073709551615,p` | Refused | Above the greatest value |
+| `-1,0,p` | Refused | Negative |
+| `1.5,0,p`, `1.0,0,p` and `1e3,0,p` | Refused | Not a whole number in decimal digits |
+| `1 ,2,a` and `1, 2,a` | Refused | White space in a number |
+| `,,` | Refused | Empty numbers |
+| `0,0` | Refused | Fewer than two commas |
+| `1,2,` followed by 128 bytes | Refused | Peer identifier too long |
+
+_Table 14: Clock strings given to the published package in a JSON update, and
+how it read them._
+
+Sources: [E-CL3](evidence.md#e-cl3), [E-CL4](evidence.md#e-cl4),
+[E-CL6](evidence.md#e-cl6), all observed.
+
+The package reports a bad number or a missing comma as an invalid clock string
+and an over-long peer identifier as an invalid peer identifier. In the three
+cases tried, a bundle holding one invalid clock beside a valid entry was
+refused as a whole: no entry was applied and no event was delivered
+([E-CL15](evidence.md#e-cl15), observed). `importJson`, `importJsonStr` and
+`Flock.fromJson` gave the same result for every clock string tried on all
+three.
+
+### Peer identifiers
+
+A peer identifier is a string of Unicode scalar values whose UTF-8 encoding is
+at most 127 bytes long ([E-CL1](evidence.md#e-cl1), type declaration;
+[E-CL2](evidence.md#e-cl2), documentation; [E-CL6](evidence.md#e-cl6),
+observed). The limit counts bytes, not characters: Table 15 shows the boundary
+for characters of one, two and four bytes.
+
+| Peer identifier | UTF-8 bytes | UTF-16 code units | Result |
+| --------------- | ----------- | ----------------- | ------ |
+| The empty string | 0 | 0 | Accepted |
+| `a` repeated 127 times | 127 | 127 | Accepted |
+| `a` repeated 128 times | 128 | 128 | Refused |
+| U+00E9 repeated 63 times, then `a` | 127 | 64 | Accepted |
+| U+00E9 repeated 64 times | 128 | 64 | Refused |
+| U+1F600 repeated 31 times, then `aaa` | 127 | 65 | Accepted |
+| U+1F600 repeated 32 times | 128 | 64 | Refused |
+
+_Table 15: Peer identifiers at the length limit. Each gave the same result as a
+constructor argument, in `setPeerId`, in `Flock.fromJson` and inside an
+imported clock string._
+
+Source: [E-CL6](evidence.md#e-cl6), observed.
+
+**Permitted characters.** No alphabet narrower than "any Unicode scalar value"
+was observed. An identifier containing commas, spaces, U+0000, a line feed, a
+tab, U+007F, upper-case letters, a combining mark or a character outside the
+Basic Multilingual Plane was accepted and came back unchanged
+([E-CL6](evidence.md#e-cl6), observed). The package does not fold case and does
+not normalize: `ABC` and `abc` are different peers, and so are U+00E9 and the
+pair `e`, U+0301 that renders identically.
+
+**Unpaired surrogates.** A JavaScript string may hold a surrogate code unit
+with no partner, which no UTF-8 string can. The package replaced each such
+unit with U+FFFD wherever an identifier entered it, so `a`, U+D800, `b` became
+`a`, U+FFFD, `b` ([E-CL6](evidence.md#e-cl6), observed). A stored peer
+identifier is therefore always valid Unicode.
+
+A reader of JSON text can still meet the case, because JSON can spell a lone
+surrogate with an escape, as in `"c": "1,2,a\ud800b"`, in text that is itself
+valid UTF-8. Given such text through `importJsonStr`, the package accepted the
+clock and stored the identifier with U+FFFD in place of the surrogate. It did
+the same for a lone low surrogate, and replaced each of two surrogates in the
+wrong order separately; an escaped pair in the right order was read as the one
+character it encodes ([E-CL17](evidence.md#e-cl17), observed). Three
+consequences follow for a reader that is to agree with the package:
+
+- It must not refuse the payload. A JSON parser that rejects an unpaired
+  surrogate escape, as some do by default, refuses a clock the package accepts.
+- It must apply the length limit after the replacement. U+FFFD is three bytes
+  in UTF-8: 124 `a` characters and one lone surrogate made 127 bytes and were
+  accepted; 125 and one made 128 and were refused.
+- It must compare the replaced identifier as U+FFFD, bytes `EF BF BD`. A clock
+  whose peer was sent as a lone U+D800 tied with a clock whose peer was sent as
+  U+FFFD, lost to the peer U+FFFE and beat the peer U+FFFC.
+
+A lone surrogate in either numeric position made the clock string invalid
+([E-CL17](evidence.md#e-cl17), observed).
+
+**How an identifier is supplied.** The caller may pass one to the constructor
+or to `Flock.fromFile`, must pass one to `Flock.fromJson`, and may change it
+later with `setPeerId`; later local writes carry the new identifier
+([E-CL1](evidence.md#e-cl1), type declaration; [E-CL2](evidence.md#e-cl2),
+documentation). A number, `null`, a boolean or an object in place of the
+string was refused with a `TypeError` ([E-CL6](evidence.md#e-cl6), observed).
+
+**How an identifier is generated.** When the caller passes none, the
+documentation says the package generates 64 hexadecimal characters at random
+([E-CL2](evidence.md#e-cl2), documentation). Forty identifiers generated this
+way were 40 different strings, each of exactly 64 characters from `0`–`9` and
+`a`–`f` ([E-CL7](evidence.md#e-cl7), observed). The generator, and any
+guarantee that two replicas never draw one identifier, were not established.
+A generated identifier is not special once issued: it is compared like any
+other.
+
+### Ordering two clocks
+
+To order clocks `A` and `B`, a reader applies three comparisons in turn and
+stops at the first that finds a difference.
+
+1. Compare `physicalTime` as integers. The greater is the greater clock.
+2. Compare `logicalCounter` as integers. The greater is the greater clock.
+3. Compare the UTF-8 encodings of the two peer identifiers byte by byte, each
+   byte as an unsigned value from 0 to 255. At the first position where the
+   bytes differ, the identifier with the greater byte is the greater clock. If
+   one encoding ends first and matches the other up to that point, the longer
+   identifier is the greater clock.
+
+If no comparison finds a difference, the clocks are equal. The greater clock
+wins the key, whether its entry is a value or a tombstone
+([E-CL8](evidence.md#e-cl8), [E-CL9](evidence.md#e-cl9), observed).
+
+The first two comparisons are exact at any size and are numeric, not textual.
+`9007199254740993` beat `9007199254740992` in both numeric positions, although
+the two become the same JavaScript `number`; `10` beat `9`, although `9` sorts
+later as text ([E-CL8](evidence.md#e-cl8), observed). The peer identifier is
+never read as a number: the peer `9` beat the peer `10`
+([E-CL9](evidence.md#e-cl9), observed).
+
+#### What the peer comparison compares
+
+"Lexicographic" could mean three things for a string: comparing UTF-8 bytes,
+comparing Unicode code points, or comparing UTF-16 code units, which is what
+the JavaScript `<` operator does. The first two always agree, because UTF-8
+was designed so that byte order and code point order coincide. UTF-16 order
+differs from both in one situation: a character at or above U+10000 is written
+in UTF-16 as two surrogates, each between `D800` and `DFFF`, so it sorts
+_below_ every character from U+E000 to U+FFFF, although its code point is
+greater.
+
+Table 16 shows the case that separates them. The published package chose the
+peer U+10000 over the peer U+E000, in both arrival orders and through three
+import paths ([E-CL9](evidence.md#e-cl9), observed). That is the UTF-8 and
+code point answer, and the opposite of the UTF-16 answer.
+
+| Encoding | U+E000 | U+10000 | Greater in this encoding |
+| -------- | ------ | ------- | ------------------------ |
+| UTF-8 bytes | `EE 80 80` | `F0 90 80 80` | U+10000 |
+| Code points | `E000` | `10000` | U+10000 |
+| UTF-16 code units | `E000` | `D800 DC00` | U+E000 |
+
+_Table 16: Two peer identifiers of one character each, in three encodings. The
+published package treats U+10000 as the greater._
+
+A reader must therefore compare UTF-8 bytes or, equivalently, code points. In
+Rust, the built-in ordering of `str` and of byte slices both give this order.
+An implementation in a language whose strings are UTF-16, such as JavaScript,
+Java or C#, must not use its native string comparison. Whether the package
+itself compares bytes or code points could not be established and does not
+matter: every stored identifier is valid Unicode, and on valid Unicode the two
+orders are the same.
+
+#### Examples at each level
+
+Table 17 gives pairs of clocks, the comparison that decides each pair, and the
+winner. Every row was observed with the two entries arriving in both orders,
+and through `importJson`, `merge` and `importFile`. For every row but the last,
+all six runs left the same entry.
+
+| Clock A | Clock B | Decided by | Winner | Why |
+| ------- | ------- | ---------- | ------ | --- |
+| `2,0,a` | `1,9,z` | `physicalTime` | A | 2 > 1; the later parts are not consulted |
+| `10,0,a` | `9,0,z` | `physicalTime` | A | Numeric: 10 > 9 |
+| `9007199254740993,0,a` | `9007199254740992,9,z` | `physicalTime` | A | Exact above 2⁵³ |
+| `9223372036854775807,0,a` | `9223372036854775806,9,z` | `physicalTime` | A | The greatest value beats its predecessor |
+| `1,2,a` | `1,1,z` | `logicalCounter` | A | Times tie; 2 > 1 |
+| `1,10,a` | `1,9,z` | `logicalCounter` | A | Numeric: 10 > 9 |
+| `1,9007199254740993,a` | `1,9007199254740992,z` | `logicalCounter` | A | Exact above 2⁵³ |
+| `1,9223372036854775807,a` | `1,9223372036854775806,z` | `logicalCounter` | A | The greatest value beats its predecessor |
+| `1,1,a` | `1,1,b` | `peerId` | B | Byte `62` > `61` |
+| `1,1,a` | `1,1,ab` | `peerId` | B | A is a prefix of B, so the longer wins |
+| `1,1,` | `1,1,a` | `peerId` | B | The empty identifier is the least of all |
+| `1,1,` | `1,1,` then U+0000 | `peerId` | B | Even one zero byte is longer than nothing |
+| `1,1,B` | `1,1,a` | `peerId` | B | Byte `61` > `42`: upper case sorts first |
+| `1,1,10` | `1,1,9` | `peerId` | B | Byte `39` > `31`: not read as a number |
+| `1,1,a,b` | `1,1,a` | `peerId` | A | The comma is part of the identifier |
+| `1,1,ab` | `1,1,a,b` | `peerId` | A | Byte `62` > `2C` |
+| `1,1,z` | `1,1,` then U+00E9 | `peerId` | B | Byte `C3` > `7A` |
+| `1,1,` then U+007F | `1,1,` then U+0080 | `peerId` | B | Byte `C2` > `7F` |
+| `1,1,` then U+00E9 | `1,1,e` then U+0301 | `peerId` | A | Byte `C3` > `65`: no normalization |
+| `1,1,` then U+E000 | `1,1,` then U+10000 | `peerId` | B | Byte `F0` > `EE`; UTF-16 order says A |
+| `1,1,` then U+FFFF | `1,1,` then U+10000 | `peerId` | B | Byte `F0` > `EF`; UTF-16 order says A |
+| `7,3,p` | `7,3,p` | Nothing | Neither | Equal clocks; see below |
+
+_Table 17: Pairs of clocks and the winner the published package chose._
+
+Sources: [E-CL8](evidence.md#e-cl8), [E-CL9](evidence.md#e-cl9),
+[E-CL10](evidence.md#e-cl10), all observed.
+
+As a check that these rules are sufficient, a validator and a comparator
+written from this section alone were run against the package on 4,000 generated
+clock strings, 4,000 pairs of valid clocks, and 4,000 further pairs that the
+peer identifier decides. They agreed with it on every one. Twelve copies of
+the check, each with one rule deliberately changed, all failed
+([E-CL16](evidence.md#e-cl16), observed).
+
+The script for that check is not a committed test, and nothing in this
+repository can re-run it: it calls the published package, which is kept out
+of the checkout. The
+[evidence](evidence.md#how-the-clock-observations-were-made) gives the whole
+script, its fixed seed and the output to expect, so a reader who installs the
+package as described there can repeat the same 12,000 cases.
+
+An implementation of a clock validator and comparator should carry its own
+tests, and both suit a property test, with a library such as Hypothesis,
+proptest or fast-check. Two input spaces matter:
+
+- **Clock strings.** Generate each number across the whole range, from `0` to
+  `9223372036854775807`, weighted towards `0`, `9007199254740991`,
+  `9007199254740992`, the greatest value and the first value above it, in
+  every spelling of the grammar and in the refused forms of Table 14. Generate
+  peer identifiers of 0 to 127 UTF-8 bytes and of 128 bytes and more, drawn
+  from characters of one, two, three and four bytes, with commas and with
+  unpaired surrogates. Check that the validator accepts exactly the strings
+  the [clock string](#the-clock-string) steps accept, and that an accepted
+  string yields the canonical form.
+- **Pairs of valid clocks.** Check that the comparator agrees with the three
+  steps of [ordering two clocks](#ordering-two-clocks): that it compares peer
+  identifiers as UTF-8 bytes, not UTF-16 code units; that it is a total
+  order, so exactly one of two unequal clocks wins and the answer does not
+  depend on the order of the arguments; and that two clocks compare equal
+  only when all three parts match after decoding, as
+  [equal clocks on one key](#equal-clocks-on-one-key) requires.
+
+The rows of Tables 14 to 17 serve as fixed examples beside the properties, as
+do the cases of [E-CL8](evidence.md#e-cl8), [E-CL9](evidence.md#e-cl9),
+[E-CL10](evidence.md#e-cl10), [E-CL11](evidence.md#e-cl11),
+[E-CL12](evidence.md#e-cl12), [E-CL13](evidence.md#e-cl13),
+[E-CL14](evidence.md#e-cl14), [E-CL15](evidence.md#e-cl15) and
+[E-CL16](evidence.md#e-cl16).
+
+A tombstone takes part in the same comparison. A tombstone at `2,0,a` replaced
+a value at `1,0,a`, a value at `2,0,a` replaced a tombstone at `1,0,a`, and a
+value at `1,1,b` replaced a tombstone at `1,1,a`
+([E-CL8](evidence.md#e-cl8), [E-CL9](evidence.md#e-cl9), observed).
+
+### Equal clocks on one key
+
+Two entries for one key have equal clocks when all three parts are equal. What
+a reader observes then depends on whether the rest of the entry matches
+([E-CL10](evidence.md#e-cl10), observed).
+
+- **The entries are identical.** Nothing changes, no event is delivered and no
+  error is raised. This is the ordinary case of an update arriving twice.
+- **The entries differ.** The replica keeps the entry it already holds and
+  discards the arrival. No error is raised and no event is delivered. The
+  package does not treat this as an error on any path tried: `importJson`,
+  `merge` and `importFile` all returned normally, both for two different
+  values and for a value and a tombstone. Two entries with one value and
+  different metadata, tried through `importJson` only, behaved the same way.
+
+Because the resident entry stays, the outcome depends on arrival order. One
+replica given data `A` then data `B` at clock `7,3,p` held `A`; another given
+`B` then `A` held `B`. The disagreement does not heal by synchronization.
+After three rounds of merging in both directions each replica still held its
+own data. Their version vectors were equal, so an export from one of them of
+everything newer than the other's version vector was empty. A later write to
+the key with a greater clock, once merged, replaced both and ended the
+disagreement.
+
+Arrival order here means the order of separate imports or merges. Inside one
+JSON update, two member names can name one key
+([keys in a JSON update](#keys-in-a-json-update)). One bundle that held `[1]`
+and `[1.0]` with equal clocks and different values imported without error and
+kept the value of the `[1.0]` member ([E-TK8](evidence.md#e-tk8), observed).
+In each of ten such pairs tried in both member orders, the member kept was
+the same whichever came first ([E-TK13](evidence.md#e-tk13), observed). Those
+ten pairs are all that was tried.
+
+This is the failure the convergence argument excludes by assumption: a peer
+that issues one clock for two different writes to a key breaks it. Local
+writes through the package did not do so in any case tried
+([local clock assignment](#local-clock-assignment)). The remaining sources of
+equal clocks with different data are ones the package does not prevent. Two
+new replicas that were both given the peer identifier `p`, and each wrote one
+key at time `5`, both issued `5,0,p`, and each still held its own data after
+merging in both directions ([E-CL10](evidence.md#e-cl10), observed). A payload
+assembled by other software is another such source.
+
+### One clock on two keys
+
+A clock identifies one write to one key. Local writes never gave two keys the
+same clock: five `put` calls on five keys with one timestamp took counters `0`
+to `4` ([E-CL12](evidence.md#e-cl12), observed). Two keys may share
+`physicalTime` and `logicalCounter` when their peer identifiers differ, because
+those are different clocks; both entries were kept unchanged
+([E-CL11](evidence.md#e-cl11), observed).
+
+A payload may nonetheless carry one whole clock on two keys. The package
+accepted it without an error but did not keep the same clock twice. The entry
+that arrived second kept its data and was moved to the next unused counter for
+that time and peer ([E-CL11](evidence.md#e-cl11), observed):
+
+- With key `a` at `7,3,p` resident, key `b` arriving at `7,3,p` was stored at
+  `7,4,p`. With the arrivals reversed, `b` kept `7,3,p` and `a` was stored at
+  `7,4,p`.
+- A counter already in use was skipped: with `7,4,p` held by a third key, the
+  arrival was stored at `7,5,p`. An entry at `7,4,q` did not block `7,4,p`.
+- The moved entry is exported, and counted in the version vector, under its new
+  clock, which its supposed writer never issued.
+- At the greatest counter there is no next value. A second key arriving at
+  `7,9223372036854775807,p` raised an error. When both keys arrived in one
+  bundle, the first was stored, the others were not, including a valid third
+  entry, and no event was delivered for the stored entry.
+
+Two replicas that receive the keys in opposite orders therefore hold different
+clocks for the same data. Whether further merging brings them together depended
+on the order of the merges. When `X` merged `Y` and then `Y` merged `X`, both
+settled at once on `a` at `7,5,p` and `b` at `7,4,p`. When `Y` merged `X` first,
+each merge moved both entries on again, and after four rounds the counters had
+reached `7,12,p` without the replicas agreeing.
+
+A reader should treat one clock on two keys as a malformed history. The
+package's repair is not a rule a second implementation can reproduce from this
+description: which key keeps the clock within one bundle, and whether repeated
+merging always settles, were not established.
+
+### Local clock assignment
+
+This subsection concerns the clock a replica gives its own writes. It matters
+to a reader in two ways: it shows which clocks a well-behaved peer can
+produce, and it is where the numeric limits bite. The rule itself is specified
+under [local write clock](#local-write-clock), from a separate and larger set
+of probes. The cases below were probed independently for this section. They
+agree with that rule, and add the treatment of some timestamps it does not
+list.
+
+**The timestamp argument.** `put` and `delete` take an optional `now`, a
+JavaScript `number` ([E-CL1](evidence.md#e-cl1), type declaration). Unlike a
+clock string, it is not validated against the range of `physicalTime`: a
+timestamp outside the range is still accepted. Table 18 gives the clock a new
+replica with peer `local` gave a `put` at each timestamp tried, and the whole
+number that, offered as the time, gives that clock under the rule.
+
+| `now` | Clock the write received | Equivalent time |
+| ----- | ------------------------ | --------------- |
+| Omitted, `undefined` or `null` | The wall-clock time, counter `0` | The current time in milliseconds |
+| `0` | `0,1,local` | `0` |
+| `1` | `1,0,local` | `1` |
+| `1.9` | `1,0,local` | `1` |
+| `0.5`, `-0.5`, `-1`, `-1000` | `0,1,local` | `0`, or any time below it |
+| `9007199254740992` | `9007199254740992,0,local` | `9007199254740992` |
+| `2 ** 63`, `1e20`, `1e300` | `9223372036854775807,0,local` | `9223372036854775807` |
+| `NaN`, `Infinity`, `-Infinity` | None: a `TypeError`, and nothing stored | None |
+| The string `"5"` | None: a `TypeError`, and nothing stored | None |
+
+_Table 18: Timestamps passed to `put` on a new replica of the published
+package, with the clock each write received._
+
+The second column is observed. The third is a reading of it, not an
+observation of a conversion inside the package. For `1.9` and for the values
+above the range the reading is forced: the clock holds the whole number below
+`1.9`, and the greatest value. For `0.5` and the negative timestamps it is not.
+A new replica gives every offered time of `0` or less the same clock, so
+dropping a fraction, rounding down and raising a negative number to zero
+cannot be told apart, and a negative timestamp never exceeds a replica's
+highest time. Table 18 therefore gives `0`, or any time below it. The local
+write clock section adopts a convention of its own for these timestamps, that
+a negative one loses its fraction, and so becomes zero or remains negative
+([inputs](#inputs)); it predicts the same clocks, because no stored time is
+below `0`. A `delete` given the same timestamps agreed with the same readings.
+
+Source: [E-CL12](evidence.md#e-cl12), observed.
+
+**The clock assigned.** Every observation made here agrees with
+[the rule](#the-rule) of the local write clock section. In this section's
+terms, let the replica's _high-water mark_ be the greatest pair of
+`physicalTime` and `logicalCounter` among the clocks it holds, from any peer,
+taking a new replica to hold `0,0`; that section calls it the replica's highest
+clock. The rule gives the clock of a write that stores an entry. A write that
+would [change nothing](#writes-that-change-nothing) receives no clock, and nor
+does one refused at the
+[counter limit](#limits-of-the-counter-and-the-time). For a write that stores
+an entry, offered at time `t`:
+
+- if `t` is greater than the mark's time, the clock is `t`, counter `0`;
+- otherwise the clock is the mark's time with the mark's counter plus one.
+
+The peer identifier is the replica's own. On a new replica, writes at times
+`1000`, `1000`, `500`, `1000`, `1001`, `1001` and `0` took the clocks `1000,0`,
+`1000,1`, `1000,2`, `1000,3`, `1001,0`, `1001,1` and `1001,2`. After importing
+an entry at `5000,7,zed`, two writes at time `1000` took `5000,8` and `5000,9`.
+The first write of a new replica at time `0` took `0,1`, so a local write did
+not produce the clock `0,0` in any case tried, although a payload may carry it
+([E-CL12](evidence.md#e-cl12), observed). These few cases would not establish
+the rule alone. The local write clock section rests it on 254 recorded writes
+and a seeded history of 4,000 further operations, all of which it predicted
+([E-W13](evidence.md#e-w13), observed).
+
+A local write that stored an entry thus took a clock above every clock the
+replica held.
+That observed rule is stronger than assumption A1, which asks only for a clock
+above the entry the write supersedes. The observed rule implies A1, and it
+also keeps a peer from issuing one clock for two entries it holds. A1 alone
+does not: it says nothing about a write to a key that holds no entry. One
+recorded case gave a clock out a second time: after a `txn()` whose callback
+threw, the next write received a clock that a write inside the failed
+transaction had been given. The entries written inside it had been removed
+([E-W5](evidence.md#e-w5), observed), so the replica still held no two entries
+with one clock.
+
+**At the greatest counter.** When the mark's counter is
+`9223372036854775807` and the write's time does not exceed the mark's time,
+there is no next counter. `put` and `delete` then raised an error, changed
+nothing and delivered no event. A write with a later time succeeded with
+counter `0` ([E-CL13](evidence.md#e-cl13), observed). The package fails the
+write; it does not wrap the counter round or reuse a clock.
+
+**At the greatest time.** With the mark at `9223372036854775807,5`, the next
+write took counter `6`. With both parts at their greatest value,
+every local write tried failed, and no timestamp can exceed the mark because
+`now` is capped at the same value. This held when the entry at the mark came
+from another peer ([E-CL13](evidence.md#e-cl13), observed). One accepted entry
+at `9223372036854775807,9223372036854775807` therefore stops local writes on
+every replica that merges it, for as long as the tested behaviour holds. A
+valid clock is not necessarily a harmless one, and a reader that also writes
+may want a tighter bound on the clocks it accepts than the package applies.
+
+### Snapshots
+
+A binary snapshot was checked only through the public round trip. A store
+held five entries: at `9223372036854775807,9223372036854775807,p`; at `0,0,`
+with the empty peer identifier; at `9007199254740993,1,` with the peer U+10000;
+and at `1,1,` and `1,2,` with two peer identifiers of 127 bytes, one of `a`
+repeated and one mostly of four-byte characters. It was written with
+`exportFile()` and read with `Flock.fromFile()`, and the copy exported the same
+five clock strings ([E-CL14](evidence.md#e-cl14), observed). The snapshot
+format therefore carried both numbers at each end of their range, one number
+above 2⁵³, and peer identifiers of the least and the greatest length. That it
+carries every clock between those is an inference from the five. Its layout is
+outside this section.
+
+### What was not established about clocks
+
+- **Whether the package compares peer identifiers as bytes or as code
+  points.** The two orders are identical on valid Unicode, and no public call
+  was found that stores an identifier that is not valid Unicode.
+- **How a default peer identifier is generated**, and what guarantees its
+  uniqueness. Only its shape and the documentation's description are known.
+- **The general rule for a clock reused on two keys**: the order in which the
+  entries of one bundle are taken, whether the repair always terminates across
+  replicas, and what state an error leaves beyond the cases in
+  [one clock on two keys](#one-clock-on-two-keys).
+- **Whether a refused bundle is always refused as a whole.** It was in three
+  cases of an invalid clock string; the duplicate at the greatest counter left
+  an earlier entry in place.
+- **The rule for a local clock beyond the writes recorded.** The rule fits
+  every write tried here and every write recorded under
+  [local write clock](#local-write-clock); it was fitted to observations and
+  not derived from a specification. That section lists what was not
+  established about it.
+- **That every value within the stated ranges is accepted.** The bounds were
+  observed at both ends; the interior was sampled, not exhausted.
+- **How a clock is laid out in a binary snapshot or an encoded version
+  vector**, and whether the binary import paths validate raw bytes as the JSON
+  path validates text. Only round trips of valid clocks were tried.
+- **Other versions and builds.** Every observation used version 0.5.0 under
+  Node.js. The package's Node.js and bundler entry points gave identical
+  results; its browser build was not run.
+- **`putMvr` and `putWithMeta` with hooks.** Their clocks were not probed.
+  Transactions were not probed for this section; the local write clock
+  section records them.
