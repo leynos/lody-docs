@@ -116,24 +116,42 @@ export function createFakeFlock(fault = 'none') {
       this.#write({ op: 'delete', key, now });
     }
 
+    /**
+     * The timestamp a write offers the rule, after the stand-in's own check
+     * of a timestamp that is not finite.
+     *
+     * @param {number | undefined} now
+     */
+    #timestamp(now) {
+      if (now === undefined || Number.isFinite(now)) {
+        return now;
+      }
+      if (fault !== 'accepts-any-timestamp') {
+        throw new TypeError('the timestamp is not a finite number');
+      }
+      return 0;
+    }
+
     /** @param {{ op: string, key: unknown[], value?: unknown, now?: number }} write */
     #write(write) {
-      if (write.now !== undefined && !Number.isFinite(write.now)) {
-        if (fault !== 'accepts-any-timestamp') {
-          throw new TypeError('the timestamp is not a finite number');
-        }
-        write.now = 0;
-      }
-      const wallTime = write.now === undefined ? Date.now() : 0;
-      const predicted = predictWrite(this.entries, write, wallTime, this.peer);
+      const now = this.#timestamp(write.now);
+      const wallTime = now === undefined ? Date.now() : 0;
+      const predicted = predictWrite(this.entries, { ...write, now }, wallTime, this.peer);
       if (predicted === 'rejected') {
         throw new Error('the counter cannot rise any further');
       }
-      if (predicted === 'no-op') {
-        return;
+      if (predicted !== 'no-op') {
+        this.#store(write, storedClock(fault, predicted));
       }
+    }
+
+    /**
+     * @param {{ op: string, key: unknown[], value?: unknown }} write
+     * @param {string} clock
+     */
+    #store(write, clock) {
       /** @type {{ c: string, d?: unknown }} */
-      const record = { c: storedClock(fault, predicted) };
+      const record = { c: clock };
       if (write.op !== 'delete') {
         record.d = write.value;
       }
