@@ -1308,10 +1308,11 @@ After a bootstrap, with snapshot offset `S` and next offset `N`:
    least one part, if `S` is `-1` while the first part has bytes, if `S` is
    an offset while the first part is empty, or if `N` sorts before `S`, the
    answer is **indeterminate**.
-2. Decode the snapshot and the tail by
-   [extracting the payloads](#extracting-the-payloads), without yet applying
-   anything to the durable replica. Keep the bytes of the later parts, joined
-   in order: this is the bootstrap tail.
+2. Decode the tail by [extracting the payloads](#extracting-the-payloads),
+   and, when `S` is an offset, the snapshot too. When `S` is `-1` there is no
+   snapshot, and the empty first part is not decoded. Apply nothing yet to
+   the durable replica. Keep the bytes of the later parts, joined in order:
+   this is the bootstrap tail.
 3. Read from `S`, or from `-1` when there is no snapshot. A server may return
    only part of what it holds, so read again from each `Stream-Next-Offset`
    until one is returned that equals `N` or sorts after it. Join the bodies
@@ -1329,8 +1330,9 @@ After a bootstrap, with snapshot offset `S` and next offset `N`:
    [extracting the payloads](#extracting-the-payloads), as for any body of a
    read by offset. If that fails, the answer is **indeterminate**.
 8. Otherwise the snapshot and the read tail **cover** the history. Apply the
-   snapshot's Flock file and then the bundles of step 7, persist, and save
-   `R` as the cursor.
+   snapshot's Flock file, when `S` is an offset, and then the bundles of
+   step 7; when `S` is `-1`, apply the bundles alone. Persist, and save `R`
+   as the cursor.
 
 Three points of this procedure are deliberate.
 
@@ -1394,6 +1396,37 @@ rule. The protocol document also describes an experimental way of reading a
 stream backwards, whose response says when it has reached the retained floor
 ([E-F9](evidence.md#e-f9)). It was not exercised, and whether Lody's gateway
 offers it is not known.
+
+#### Testing the decision
+
+Nothing in this repository tests the decision. The independent decoder ran a
+fixed set of cases over saved bytes ([E-F28](evidence.md#e-f28)); that is a
+check of examples, not a property test, and the worked decisions of Table 16
+are examples too. An implementation should carry tests of its own.
+
+- **A property test of the steps.** Generate the bootstrap headers, present
+  and absent; a first part that is empty or not; tail parts; and a sequence
+  of read responses with their statuses, next offsets and bodies, including
+  reads that return only part of the range. Check the result against steps 1
+  to 8 written out as a reference function, with the rows of Table 16 and
+  the variations of [E-F28](evidence.md#e-f28) as fixed examples. Properties
+  worth stating on their own: the answer is never "covered" when a read was
+  answered `410`, or when the bootstrap tail is not the beginning of the
+  read tail; nothing reaches the durable replica unless the answer is
+  "covered"; and the cursor saved is always the next offset of the last read
+  whose bytes were applied.
+- **A model check or a proof of the rule beneath them.** The statement that a
+  snapshot and the retained tail cover the history exactly when the retained
+  floor is no later than the snapshot offset is a lemma about an ideal
+  server, not an observation. It suits a bounded model check over a short
+  stream, or a proof. Its assumptions should be written as axioms: the
+  snapshot is the fold of every record before its offset; a read returns the
+  stored bytes of the range asked for; and a read is answered `410` exactly
+  when its offset lies before the floor. The first two are the things the
+  decision takes on trust above. They stay assumptions in such a model, and
+  are not made true by it. The existing
+  [formal model](formal-model.md#flockreplication) has no snapshots and does
+  not cover the lemma.
 
 #### Recovering from a stale offset
 
