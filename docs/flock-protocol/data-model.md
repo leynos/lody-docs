@@ -687,9 +687,13 @@ input is the empty tuple.
 
 The published package was never seen to write a part in more than one way: an
 integer always uses the fewest bytes, and a number in the integer range is
-never written as a float. Whether the package _accepts_ other spellings from a
-snapshot could not be tested; see
-[what was not established](#what-was-not-established).
+never written as a float. For the tested files, both strict loaders rejected
+each tested integer written with a redundant leading byte, and all six loaders
+accepted a floating-point part holding `3.0`, which the recover loaders gave
+as the integer `3` ([E-SF27](evidence.md#e-sf27)); the
+[snapshot format](snapshot-format.md#key-part-encoding) records the same
+outcomes. Whether the package _accepts_ other spellings from a snapshot was
+not tested; see [what was not established](#what-was-not-established).
 
 For the part types Flock accepts, these tags and byte layouts are the same as
 those of the FoundationDB tuple layer, whose

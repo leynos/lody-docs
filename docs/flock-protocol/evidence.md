@@ -1278,8 +1278,9 @@ Linux x86-64, unless a row names another version. In the **Probe** column,
 `flock.setPeerId(x)`; a document starts as `new Flock("p")` unless stated; and
 `c="t,n,x"` stands for an entry given to `importJson` with that clock text.
 "Export" means `exportFile()`. A "hand-made file" was assembled from the
-layouts in the snapshot format page, with both checksums recomputed. A name
-such as S13 or V8 is a row of the
+layouts in the snapshot format page, with both checksums recomputed except
+where the file is meant to carry a wrong or stale checksum (L14 to L16). A
+name such as S13 or V8 is a row of the
 [hand-made snapshot files](#hand-made-snapshot-files) table, which gives that
 file's bytes and the response of each loader. Bytes are hexadecimal. The
 [snapshot format](snapshot-format.md#reproducing-the-probes) page gives a
@@ -1349,8 +1350,10 @@ written in hexadecimal, in their place. A splice without `-n` removes
 nothing, and one without `+h` inserts nothing. Every offset refers to the
 unaltered base, and all the splices of a row are applied together. The
 splices include the changes to lengths, offsets and checksums that a fault
-entails, so nothing has to be recomputed. **Bytes** and **SHA-256** are the
-length and the digest of the resulting file.
+entails, so nothing has to be recomputed, except that a row testing a
+checksum failure or a stale checksum (L14 to L16) leaves the checksum wrong
+or stale as stated. **Bytes** and **SHA-256** are the length and the digest
+of the resulting file.
 
 The **Loaders** column gives the responses of `fromFile`, `strictFromFile`,
 `recoverFromFile`, `importFile`, `strictImportFile` and `recoverImportFile`,

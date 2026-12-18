@@ -219,9 +219,9 @@ timestamp list    P physical times, one per peer
 _Figure 3: The peers section._
 
 Identifiers are text, in strictly ascending order of their UTF-8 bytes. A
-peer's position in this list is its **peer index**. The physical time stored
-for a peer is the greatest physical time among that peer's clocks in the
-table; it carries no logical counter. Observed
+peer's position in this list is its **peer index**. When writing a table, the
+writer stores for each peer the greatest physical time among that peer's
+clocks in the table; it carries no logical counter. Observed
 ([E-SF17](evidence.md#e-sf17)).
 
 The package's loaders reject identifiers that are out of order and a clock
@@ -546,8 +546,10 @@ Three consequences follow. Observed ([E-SF17](evidence.md#e-sf17)).
   section and from the clocks.
 - **No version vector is stored.** The visible version vector, the one
   `version()` returns, can be derived: for each peer, take the greatest clock
-  among its entries, which is the last clock of that peer's last clock group.
-  The peers section holds only the physical-time half of that maximum.
+  among its entries across all tables. In one table that is the last clock of
+  the peer's last clock group, so compare that clock for the peer in every
+  table in which it appears and keep the greatest. The peers section of a
+  table holds only the physical-time half of that table's maximum.
 - **The information that distinguishes `inclusiveVersion()` is not in the
   file.** In the package, that vector also counts clocks a peer issued for
   entries since overwritten ([E-SF2](evidence.md#e-sf2)). After one test
@@ -1020,8 +1022,9 @@ g.importJson({
 ```
 
 Probes of malformed input assembled files by hand from the layouts on this
-page, changed one field, recomputed both checksums, and passed the bytes to
-every loader. The
+page, changed one field, and passed the bytes to every loader. Both checksums
+were recomputed except in the files that test a wrong or stale checksum (L14
+to L16). The
 [hand-made files](evidence.md#hand-made-snapshot-files) table records each
 such file exactly: the package export it starts from, the bytes removed and
 inserted, the length and SHA-256 of the result, and what each of the six
