@@ -88,10 +88,11 @@ bitmap with a padding bit set ([E-F21](evidence.md#e-f21),
 and its strict loaders reject a `uvar` that does not
 ([E-F27](evidence.md#e-f27)). The limit falls on the encoded `uvar`, not on
 the value it stands for, so a `zz` difference lies between -2^63 and
-2^63 - 1: an item of a list may exceed the one before it by at most 2^63 - 1
-and fall below it by at most 2^63. The time 0 followed by 2^63 - 1 can be
-written, and the package accepts it ([E-F26](evidence.md#e-f26)); -1
-followed by 2^63 - 1 cannot. An `svar` beyond 64 bits was not tried. A reader should treat as corrupt a `uvar` or `svar`
+2^63 - 1: an item of a list may exceed the one before it by at most
+2^63 - 1 and fall below it by at most 2^63. The time 0 followed by
+2^63 - 1 can be written, and the package accepts it
+([E-F26](evidence.md#e-f26)); -1 followed by 2^63 - 1 cannot. An `svar`
+beyond 64 bits was not tried. A reader should treat as corrupt a `uvar` or `svar`
 beyond 64 bits, and a list whose differences carry a value below zero where
 the list holds counters or row numbers, or outside the signed 64-bit range
 where it holds times.
