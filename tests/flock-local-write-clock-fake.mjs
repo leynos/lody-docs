@@ -30,10 +30,10 @@ function storedClock(fault, predicted) {
 /**
  * Build a stand-in replica class.
  *
- * @param {'none' | 'skips-a-counter' | 'throws-after-storing' | 'accepts-any-timestamp'} [fault]
- *   how the stand-in departs from the rule: it stores a counter one too high,
- *   it stores the right clock and then throws, or it treats a timestamp that
- *   is not finite as time 0
+ * @param {'none' | 'skips-a-counter' | 'throws-after-storing' | 'accepts-any-timestamp' | 'wrong-timestamp-error'} [fault]
+ *   how the stand-in departs from the rule: it stores a counter one too high;
+ *   it stores the right clock and then throws; it treats a timestamp that is
+ *   not finite as time 0; or it refuses such a timestamp with a `RangeError`
  */
 export function createFakeFlock(fault = 'none') {
   return class FakeFlock {
@@ -126,10 +126,13 @@ export function createFakeFlock(fault = 'none') {
       if (now === undefined || Number.isFinite(now)) {
         return now;
       }
-      if (fault !== 'accepts-any-timestamp') {
-        throw new TypeError('the timestamp is not a finite number');
+      if (fault === 'accepts-any-timestamp') {
+        return 0;
       }
-      return 0;
+      if (fault === 'wrong-timestamp-error') {
+        throw new RangeError('the timestamp is not a finite number');
+      }
+      throw new TypeError('the timestamp is not a finite number');
     }
 
     /** @param {{ op: string, key: unknown[], value?: unknown, now?: number }} write */

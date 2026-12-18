@@ -252,12 +252,12 @@ describe('the case for timestamps that are not finite', () => {
     assert.ok(results[0].steps.some((step) => step.threw === null && !step.wholeExportUnchanged));
   });
 
-  it('gives exit status 1 when the call throws something other than a TypeError', () => {
-    const steps = [{ event: 'put', threw: 'RangeError: no', wholeExportUnchanged: true }].map(
-      (step) => ({ ...step, holds: step.threw.startsWith('TypeError') }),
-    );
-    const summary = summarize([{ id: 'X', title: 'x', steps }], CLEAN_REPLAY);
-    assert.equal(summary.otherExpectationsNotHeld, 1);
+  it('gives exit status 1 for a replica that refuses them with another error', () => {
+    const results = run('wrong-timestamp-error');
+    assert.ok(results[0].steps.every((step) => step.wholeExportUnchanged && !step.holds));
+    assert.match(results[0].steps[0].threw, /^RangeError/);
+    const summary = summarize(results, CLEAN_REPLAY);
+    assert.equal(summary.otherExpectationsNotHeld, 6);
     assert.equal(exitStatus(summary), 1);
   });
 });
