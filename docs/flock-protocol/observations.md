@@ -185,11 +185,13 @@ Sources: [E-S15](evidence.md#e-s15), [E-K14](evidence.md#e-k14),
 [E-D12](evidence.md#e-d12), [E-U3](evidence.md#e-u3).
 
 The time a write offers is not always the `physicalTime` its entry is stored
-with. Here the offered time is the timestamp or wall clock reading with any
-fraction of a millisecond dropped. When a local write stores a new value or
-tombstone, Flock gives it the greater of the offered time and the highest
-`physicalTime` among the entries the replica already stores, on any key. Unless the offered time is the greater,
-the write also takes the next counter after the highest one at that time.
+with. Here the offered time is the timestamp or wall clock reading as a whole
+number of milliseconds, as the
+[data model](data-model.md#inputs) defines it. When a local write stores a new
+value or tombstone, Flock gives it the greater of the offered time and the
+highest `physicalTime` among the entries the replica already stores, on any
+key. Unless the offered time is the greater, the write also takes the next
+counter after the highest one at that time.
 A write that would change nothing stores no entry and takes no clock
 ([data model](data-model.md#local-write-clock), [E-W2](evidence.md#e-w2),
 [E-W3](evidence.md#e-w3), [E-W6](evidence.md#e-w6)). An offered time

@@ -1122,11 +1122,12 @@ probe could detect.
   wall clock a minute ahead and a minute behind. _Observed_
   ([E-W2](evidence.md#e-w2)). A timestamp that is not a finite number is
   refused with a `TypeError` before anything changes. Otherwise the
-  fractional part of the timestamp is discarded, and a timestamp above
-  2^63 − 1 is treated as 2^63 − 1. _Observed_
-  ([E-W11](evidence.md#e-w11)). In the rest of this section, _the offered
-  time_ means the whole number that results, so a timestamp of 100.9 offers
-  100.
+  fractional part of the timestamp is discarded. _Observed_
+  ([E-W11](evidence.md#e-w11)). A timestamp above 2^63 − 1 is treated as
+  2^63 − 1: this is _inferred_ from the one such timestamp tried, 1e300,
+  which was stored as 2^63 − 1 ([E-W11](evidence.md#e-w11)). In the rest of
+  this section, _the offered time_ means the whole number that results, so a
+  timestamp of 100.9 offers 100.
 - **The replica's current peer id**, which becomes the clock's `peerId`.
   _Observed_ ([E-W3](evidence.md#e-w3)).
 
@@ -1300,9 +1301,10 @@ for [replication](replication.md#replica-bound-checkpoints).
   saturate, or advance the physical time by itself. The next write whose
   offered time is above `highTime` succeeds with counter 0. _Observed_
   ([E-W9](evidence.md#e-w9)).
-- **The largest physical time is 2^63 − 1.** A larger timestamp is
-  stored as that value, and later writes count upwards from it. _Observed_
-  ([E-W11](evidence.md#e-w11)).
+- **The largest physical time is 2^63 − 1.** The larger timestamp tried,
+  1e300, was stored as that value, and the next write counted upwards from
+  it. _Observed_ ([E-W11](evidence.md#e-w11)). That every larger timestamp is
+  treated alike is _inferred_.
 - **Clock text outside those ranges cannot be imported.** A JSON import of a
   counter or physical time of 2^63 or more, a negative one, or a
   fractional one is refused. This shows what an import accepts, not how the
