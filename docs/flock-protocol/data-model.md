@@ -686,7 +686,9 @@ names.
 that follows gave the package's result for every number token it was compared
 on: 88,634 tokens made for the purpose and the 14,500 of
 [E-TK14](evidence.md#e-tk14), rejections included
-([E-TK16](evidence.md#e-tk16)). It was fitted to what the package returned. It
+([E-TK16](evidence.md#e-tk16)), and then a further 117,355 chosen by an
+independent reader who worked from this text alone
+([E-TK17](evidence.md#e-tk17)). It was fitted to what the package returned. It
 is not an account of how the package is built, and a token unlike those tried
 may behave otherwise.
 
@@ -712,18 +714,21 @@ token that does not have the form the steps describe is rejected.
 4. **Exponent.** If `e` or `E` follows, then an optional `+` or `-` and at
    least one digit must follow, and nothing may follow the digits. Let _x_ be
    the whole number the digits spell; leading zeros are allowed. If _x_
-   exceeds 2³¹ − 1, the token is rejected when _m_ is not zero and the exponent
-   has no `-`, and is otherwise the integer zero; in either case the procedure
-   ends here. If not, add _x_ to _e_, or subtract it when the exponent has a
-   `-`.
-5. **Plain whole numbers.** If the token had no fraction and no exponent, and
-   no digit was discarded, no binary64 arithmetic is done on a token that is
-   not negative: it is the integer _m_ when _m_ is below 2⁶³, and is rejected
-   otherwise. A negative token is the integer −_m_ when _m_ is at most 2⁶³.
-   When _m_ is greater, _m_ is converted to the nearest binary64 value, the
-   result is negated, and step 7 decides the class.
-6. **Scaling.** For every other token, convert _m_ to the nearest binary64
-   value _f_. Then apply the first of these that fits:
+   exceeds 2³¹ − 1, the token is rejected when _m_, as steps 2 and 3 left it,
+   is not zero and the exponent has no `-`, and is otherwise the integer zero;
+   in either case the procedure ends here. A token whose exponent is not
+   well formed is rejected however large _x_ is. If _x_ does not exceed
+   2³¹ − 1, add _x_ to _e_, or subtract it when the exponent has a `-`.
+5. **Plain whole numbers.** This step applies only to a token that had no
+   fraction and no exponent and lost no digit in step 2. No binary64
+   arithmetic is done on such a token when it is not negative: it is the
+   integer _m_ when _m_ is below 2⁶³, and is rejected otherwise. A negative
+   one is the integer −_m_ when _m_ is at most 2⁶³. When _m_ is greater, _m_
+   is converted to the nearest binary64 value, the result is negated, and
+   step 7 decides the class.
+6. **Scaling.** Every other token comes here, including a whole number that
+   lost digits in step 2. Convert _m_ to the nearest binary64 value _f_, once.
+   Then apply the first of these cases that fits:
    - If _e_ is from 0 to 308, multiply _f_ by the binary64 value nearest to
      10 to the power _e_. If the product is infinite, the token is rejected.
    - If _e_ is from −308 to −1, divide _f_ by the binary64 value nearest to
@@ -731,7 +736,8 @@ token that does not have the form the steps describe is rejected.
    - If _f_ is zero, the result is zero.
    - If _e_ is above 308, the token is rejected.
    - Otherwise _e_ is below −308: divide _f_ by the binary64 value nearest to
-     10³⁰⁸, add 308 to _e_, and apply this step again from its first case.
+     10³⁰⁸, add 308 to _e_, and go through these cases again with the new _f_
+     and _e_, without converting _m_ a second time.
 7. **Class.** Give the result the sign of the token. If it is a whole number
    in the integer range, the part is that integer, and negative zero is the
    integer zero. Otherwise the part is that float.
@@ -739,6 +745,10 @@ token that does not have the form the steps describe is rejected.
 Every conversion, multiplication and division in steps 5 and 6 is a single
 binary64 operation that rounds to the nearest value, and to the even one of two
 equally near. Nothing is carried at a greater precision between operations.
+Each power of ten is the binary64 value nearest to the exact power, which is
+what a correctly rounding conversion of the text `1e23` gives for 10²³; a power
+worked out by repeated multiplication, or by a library power function, can
+differ from it and would then give different keys.
 The inexactness the next paragraph describes comes from two places: digits
 beyond the capacity of _m_ are dropped without rounding, and the result of the
 one multiplication or division is rounded after _m_ and the power of ten have
@@ -1032,6 +1042,6 @@ The JavaScript binding adds a limit of its own on integers, described under
 - **The conversion of a number token beyond the tokens tried.** The procedure
   under [reading a number token](#reading-a-number-token) reproduced the
   package on every token compared, but it was fitted to results, and the
-  package's own rule was not seen. Tokens longer than about 370 characters,
-  and exponents of more than fourteen digits, were not tried.
+  package's own rule was not seen. The longest token tried had 38,452
+  characters and the longest exponent 60 digits.
 - **Other versions.** Every statement here is about 0.5.0.
