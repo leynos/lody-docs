@@ -253,7 +253,7 @@ Records reach a reader along three paths, each with its own outer encoding
 | Path | Request | What the response holds | Where a record ends |
 | ---- | ------- | ----------------------- | ------------------- |
 | Bootstrap | `GET {stream}/bootstrap` | A `multipart/mixed` body. The first part is the snapshot object, or is empty when `Stream-Snapshot-Offset` is `-1`. Each later part is one record ([E-F6](evidence.md#e-f6), [E-F18](evidence.md#e-f18)) | At the end of its part |
-| Read by offset | `GET {stream}?offset={offset}` | The stored bytes from that offset on: whole records, one after another ([E-F3](evidence.md#e-f3), [E-F18](evidence.md#e-f18)) | Not marked. The body is itself a sequence of items, which is all a reader needs |
+| Read by offset | `GET {stream}?offset={offset}` | The stored bytes from that offset on, up to a size the server chooses ([E-F3](evidence.md#e-f3)). In the probes each body held whole records, one after another ([E-F18](evidence.md#e-f18), [E-F28](evidence.md#e-f28)) | Not marked. The bytes are a sequence of items, which is all a reader needs. Nothing documented makes a body end at the end of an item, so a reader may have to join the next body before it can split the last one; see [extracting the payloads](#extracting-the-payloads) |
 | Live feed | `GET {stream}?offset={offset}&live=sse` | Server-sent events. A `data` event holds the standard base64 text of the bytes, and a `control` event follows with the next offset ([E-F4](evidence.md#e-f4), [E-F18](evidence.md#e-f18)) | At the end of the `data` event, as the stand-in sent one record to an event |
 
 _Table 4: The three paths by which records reach a reader._
@@ -331,7 +331,8 @@ returned everything it held from the offset, so this shows nothing about the
 hosted gateway. When step 1 fails only because the bytes end inside an item,
 a host should read on from the returned next offset and split the joined
 bodies, and treat the item as cut short only once a read returns no further
-bytes.
+bytes. The package's client makes no such allowance: it refused a read body
+that ended inside an item ([E-F33](evidence.md#e-f33)).
 
 #### Worked example
 
@@ -481,8 +482,9 @@ bundle for itself.
 - **The hosted gateway.** No request was sent to Lody's Streams gateway.
   Every observation shows the client against a stand-in that follows the
   published protocol documents. Whether the gateway keeps each append as one
-  record, returns records whole, or sends one record to a live-feed event is
-  taken from those documents, not seen.
+  record, or sends one record to a live-feed event, is taken from those
+  documents, not seen. Whether it ends the body of a read by offset at the
+  end of a record is not stated in them and was not seen.
 - **Lody's provider.** The layout of the provider header and sealed bytes
   that Lody writes in protected workspaces was not examined. Neither was
   which workspaces are protected.
