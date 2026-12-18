@@ -298,7 +298,13 @@ part, the body of a read by offset, or one decoded `data` event:
 3. Require each resulting item to begin with `7b`, and read it as a bundle by
    the [bundle reference](#json-update-bundles).
 
-To take the Flock file out of a snapshot object:
+To take the Flock file out of a snapshot object, first establish from the
+room's configuration which snapshot codec its writers use. The steps below
+apply when that is no codec or Lody's own. The first bytes of the object do
+not settle the question, because the output of some other codec could begin
+with either of the byte sequences tested below. If the codec is another one,
+or cannot be established, stop and report the snapshot as unsupported, and
+treat the history as not established.
 
 1. In a protected room, require an envelope of version `02` and kind `02`,
    and open it.
