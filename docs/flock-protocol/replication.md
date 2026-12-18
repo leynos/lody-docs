@@ -1297,30 +1297,40 @@ After a bootstrap, with snapshot offset `S` and next offset `N`:
    in order: this is the bootstrap tail.
 3. Read from `S`, or from `-1` when there is no snapshot. A server may return
    only part of what it holds, so read again from each `Stream-Next-Offset`
-   until the bodies, joined in order, are at least as long as the bootstrap
-   tail, or a response says that the stream is up to date.
+   until one is returned that equals `N` or sorts after it. Join the bodies
+   in order: this is the read tail. Call the last next offset `R`.
 4. If any of those reads is answered `410`, records after the snapshot have
    been dropped: the history is **not covered**.
-5. If any is answered otherwise than `200` or `410`, the answer is
-   **indeterminate**.
-6. Compare the bootstrap tail with the first bytes of the joined bodies, over
-   the whole length of the tail. If the bodies are shorter, or the bytes
-   differ, the bootstrap left out something the server holds: the history is
-   **not covered**.
-7. Otherwise the snapshot and the tail **cover** the history. Apply them,
-   persist, and save `N` as the cursor.
+5. If any is answered otherwise than `200` or `410`, or a read returns a next
+   offset no later than the one it started from before `N` is reached, the
+   answer is **indeterminate**.
+6. Compare the bootstrap tail with the first bytes of the read tail, over the
+   whole length of the bootstrap tail. If the read tail is shorter, or the
+   bytes differ, the bootstrap and the stream disagree: the history is **not
+   covered**.
+7. Otherwise the snapshot and the read tail **cover** the history. Apply the
+   snapshot and then the read tail, persist, and save `R` as the cursor.
 
-A `200` in step 3 shows only that the server still holds everything from `S`
-on. It does not show that the bootstrap returned all of it, which is why the
-comparison in step 6 is required and not optional. The comparison needs no
-knowledge of the form of an offset.
+Three points of this procedure are deliberate.
+
+- A `200` in step 3 shows only that the server still holds everything from
+  `S` on. It does not show that the bootstrap returned all of it, so the
+  comparison in step 6 is required.
+- The host applies the read tail and saves `R`, not the bootstrap tail and
+  `N`. A bootstrap that lacks its last records then does no harm: those
+  records are in the read tail, and the cursor is the offset the server gave
+  for exactly the bytes applied. The read tail may also hold records appended
+  after the bootstrap, which `R` accounts for.
+- The only use made of an offset's form is the comparison of two offsets as
+  text, which the protocol permits ([E-F1](evidence.md#e-f1)).
 
 Table 16 applies the steps to the stream of the probes. For its first five
 rows the bootstrap response and the answer to the read were captured from the
 stand-in, which is written to follow the documented rule, and the independent
 decoder reached the decision shown from those captures alone
 ([E-F28](evidence.md#e-f28), [E-F41](evidence.md#e-f41)). The stand-in
-answered each read in one response. The last row follows from step 1.
+answered each successful read in one response, whose next offset was 308.
+The last row follows from step 1.
 
 | Case | Snapshot offset | Floor | Read from the snapshot offset | Decision |
 | ---- | --------------- | ----- | ----------------------------- | -------- |
