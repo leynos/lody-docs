@@ -151,8 +151,9 @@ Its output is `results-local-write-clock.json`, beside it. The entry point
 runs the cases and prints the results; its modules are in
 `local-write-clock/`: `rule.mjs` states the allocation rule without loading
 the package, `harness.mjs` controls the wall clock and records each write,
-the `cases-*.mjs` files define the cases, and `replay.mjs` runs a seeded
-history. Biome formats and lints them all.
+the `cases-*.mjs` files define the cases, `replay.mjs` runs a seeded
+history, and `report.mjs` counts the summary, sets the exit status and lays
+out the results file. Biome formats and lints them all.
 
 The probe is black-box by design. The package is published under
 `AGPL-3.0-only`, and the documents describe its behaviour for an independent
@@ -177,8 +178,11 @@ The probe resolves the package from the working directory and refuses any
 other version. It replaces `Date.now()` before loading the package, runs each
 case on fresh replicas, and reopens saved replicas in a child process. It also
 states the allocation rule independently, in `predictWrite`, and compares every
-recorded clock with it; the exit status is non-zero if any disagrees. Two runs
-produce identical files, apart from the Node.js version when that differs.
+recorded clock with it. The exit status is 1 if any write or any step of the
+replay disagrees, and 2 if the run itself fails, for example because the
+package is missing or is another version. A write that stores an entry and
+then throws counts as a disagreement. Two runs produce identical files, apart
+from the Node.js version when that differs.
 
 When a case is added or changed, run the probe, replace the result file with
 the new output, and update the rows of the
@@ -195,8 +199,17 @@ generator, not a property-testing library, because the repository's package
 manifest is kept to its documentation tooling.
 `tests/flock-local-write-clock-results.test.mjs` checks that the summary in
 the committed results follows from the recorded cases, and that each recorded
-write is consistent with the rule. These tests cannot show what the package
-does; only a probe run can.
+write is consistent with the rule.
+
+`tests/flock-local-write-clock-probe.test.mjs` runs the probe's own code
+against a stand-in replica from `tests/flock-local-write-clock-fake.mjs`, which
+allocates clocks by the rule module and can be given a fault. It checks that
+the harness records agreement for a stand-in that follows the rule and
+disagreement for one that stores a wrong counter or throws after storing; that
+the replay repeats exactly for one seed and reports a faulty stand-in; that
+the summary and exit status follow from the recorded steps; and that the entry
+point exits with status 2 when it finds the wrong package version. These tests
+cannot show what the package does; only a probe run can.
 
 ## 6. The evidence indexes
 

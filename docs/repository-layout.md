@@ -23,7 +23,7 @@ files.
 │   │   └── probes/              Probe sources and recorded results
 │   └── cloud-api/               Document set: the cloud HTTP API
 ├── tla/                         TLA+ modules, TLC configurations, manifest
-├── tests/                       Tests of the scripts and of the probe's rule
+├── tests/                       Tests of the scripts and of the Flock probe
 ├── scripts/
 │   ├── check_models.py          Runs TLC against the manifest
 │   ├── check_evidence.py        Checks evidence indexes against the Lody source
@@ -53,7 +53,7 @@ _Figure 1: The repository tree, with one line on each path._
 | `docs/lody-streams-rpc/probes/` | Sources and raw results of the probes cited in `conformance.md` | A record of what was run, not a test suite; the TypeScript sources need a Lody export to run |
 | `docs/cloud-api/` | The cloud API guide, references, and their inputs | Mixes authored and generated files; see Table 2 |
 | `tla/` | One `.tla` module per modelled protocol, `.cfg` files per TLC run, and `models.json` | A configuration named `Module_Mechanism.cfg` is an ablation that must fail; `models.json` records every expected verdict |
-| `tests/` | Pytest tests of the evidence and model checkers; per-module `node:test` unit tests of the cloud API generator (`cloud-api-*.test.mjs`, with `cloud-api-helpers.mjs`); end-to-end tests against a temporary Git repository (`generate-cloud-api-sources.test.mjs`, `generate-cloud-api-schemas.test.mjs`, with `cloud-api-fixture.mjs`); the real-checkout check (`generate-cloud-api.test.mjs`); and unit, property and recorded-result tests of the local write clock rule (`flock-local-write-clock-*.test.mjs`, with `flock-local-write-clock-helpers.mjs`) | Run by `make test`; the real-checkout check fails when `LODY_SOURCE` names no Lody checkout |
+| `tests/` | Pytest tests of the evidence and model checkers; per-module `node:test` unit tests of the cloud API generator (`cloud-api-*.test.mjs`, with `cloud-api-helpers.mjs`); end-to-end tests against a temporary Git repository (`generate-cloud-api-sources.test.mjs`, `generate-cloud-api-schemas.test.mjs`, with `cloud-api-fixture.mjs`); the real-checkout check (`generate-cloud-api.test.mjs`); and unit, property, recorded-result and probe-behaviour tests for the local write clock (`flock-local-write-clock-*.test.mjs`, with `flock-local-write-clock-helpers.mjs` and the stand-in replica `flock-local-write-clock-fake.mjs`) | Run by `make test`; the real-checkout check fails when `LODY_SOURCE` names no Lody checkout |
 | `scripts/cloud-api/` | Source indexing; schema conversion (facade `schema.mjs` over `schema-context`, `schema-bindings`, `schema-scope`, `schema-types`, `schema-utilities`, `schema-keys`, `schema-zod` and `schema-effect`); operation building; provenance verification; rendering; and output comparison for the cloud API generator | Driven by `scripts/generate-cloud-api.mjs`, which alone performs I/O |
 | `scripts/` | The model runner, the evidence checker, and the cloud API generator | Python is formatted and linted with ruff; JavaScript with Biome and the TypeScript checker |
 | `.tools/` | Downloaded `tla2tools.jar` and TLC logs | Not tracked; created by `make tools` and removed by `make clean` |

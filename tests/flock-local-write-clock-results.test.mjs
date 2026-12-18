@@ -72,7 +72,11 @@ describe('each recorded write', () => {
       const changed = step.after.clock !== step.before.clock;
       const label = `${step.id}: ${step.op} ${JSON.stringify(step.key)}`;
       assert.equal(changed, step.outcome.startsWith('written'), label);
-      assert.equal(step.predicted, changed ? step.after.clock : step.outcome, label);
+      // A write is compared by its clock only when it stored an entry and
+      // returned normally; no recorded write stored an entry and then threw.
+      assert.notEqual(step.outcome, 'written, but the call threw', label);
+      const observed = step.outcome === 'written' ? step.after.clock : step.outcome;
+      assert.equal(step.agrees, observed === step.predicted, label);
       assert.equal('threw' in step, step.outcome !== 'written' && step.outcome !== 'no-op', label);
     }
   });

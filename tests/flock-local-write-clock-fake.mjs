@@ -1,0 +1,139 @@
+/**
+ * A stand-in replica for testing the probe's own code without the package.
+ *
+ * The stand-in offers the few public calls the harness and the replay make,
+ * and allocates clocks by the rule module. It can also be built with a fault,
+ * so that a test can show the probe reports a replica that departs from the
+ * rule. It says nothing about what `@loro-dev/flock-wasm` does.
+ */
+import {
+  highestClock,
+  losesTo,
+  parseClock,
+  predictWrite,
+} from '../docs/flock-protocol/probes/local-write-clock/rule.mjs';
+
+/**
+ * The clock text a stand-in stores for a write the rule would store.
+ *
+ * @param {string} fault
+ * @param {string} predicted
+ */
+function storedClock(fault, predicted) {
+  if (fault !== 'skips-a-counter') {
+    return predicted;
+  }
+  const clock = parseClock(predicted);
+  return `${clock.time},${clock.counter + 1n},${clock.peer}`;
+}
+
+/**
+ * Build a stand-in replica class.
+ *
+ * @param {'none' | 'skips-a-counter' | 'throws-after-storing'} [fault] how the
+ *   stand-in departs from the rule: it stores a counter one too high, or it
+ *   stores the right clock and then throws
+ */
+export function createFakeFlock(fault = 'none') {
+  return class FakeFlock {
+    /** @param {string} peer */
+    constructor(peer) {
+      this.peer = peer;
+      /** @type {Record<string, { c: string, d?: unknown }>} */
+      this.entries = {};
+    }
+
+    /**
+     * Reopen a saved replica.
+     *
+     * @param {Uint8Array} bytes
+     * @param {string} peer
+     */
+    static fromFile(bytes, peer) {
+      const flock = new FakeFlock(peer);
+      flock.entries = JSON.parse(new TextDecoder().decode(bytes));
+      return flock;
+    }
+
+    peerId() {
+      return this.peer;
+    }
+
+    exportJson() {
+      return { version: 0, entries: structuredClone(this.entries) };
+    }
+
+    exportFile() {
+      return new TextEncoder().encode(JSON.stringify(this.entries));
+    }
+
+    /** @param {{ entries: Record<string, { c: string, d?: unknown }> }} bundle */
+    importJson(bundle) {
+      for (const [key, record] of Object.entries(bundle.entries)) {
+        const held = this.entries[key];
+        if (held === undefined || losesTo(held, record)) {
+          this.entries[key] = structuredClone(record);
+        }
+      }
+    }
+
+    /** @param {unknown[]} key */
+    getEntry(key) {
+      const record = this.entries[JSON.stringify(key)];
+      if (record === undefined) {
+        return undefined;
+      }
+      const clock = parseClock(record.c);
+      return {
+        data: record.d,
+        clock: {
+          physicalTime: Number(clock.time),
+          logicalCounter: Number(clock.counter),
+          peerId: clock.peer,
+        },
+      };
+    }
+
+    getMaxPhysicalTime() {
+      return Number(highestClock(this.entries).time);
+    }
+
+    /**
+     * @param {unknown[]} key
+     * @param {unknown} value
+     * @param {number} [now]
+     */
+    put(key, value, now) {
+      this.#write({ op: 'put', key, value, now });
+    }
+
+    /**
+     * @param {unknown[]} key
+     * @param {number} [now]
+     */
+    delete(key, now) {
+      this.#write({ op: 'delete', key, now });
+    }
+
+    /** @param {{ op: string, key: unknown[], value?: unknown, now?: number }} write */
+    #write(write) {
+      const wallTime = write.now === undefined ? Date.now() : 0;
+      const predicted = predictWrite(this.entries, write, wallTime, this.peer);
+      if (predicted === 'rejected') {
+        throw new Error('the counter cannot rise any further');
+      }
+      if (predicted === 'no-op') {
+        return;
+      }
+      /** @type {{ c: string, d?: unknown }} */
+      const record = { c: storedClock(fault, predicted) };
+      if (write.op !== 'delete') {
+        record.d = write.value;
+      }
+      this.entries[JSON.stringify(write.key)] = record;
+      if (fault === 'throws-after-storing') {
+        throw new Error('stored the entry, then threw');
+      }
+    }
+  };
+}

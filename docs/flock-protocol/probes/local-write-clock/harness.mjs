@@ -211,7 +211,9 @@ function performWrite(flock, write) {
     step.threw = call.threw;
   }
   step.predicted = predicted;
-  step.agrees = (changed ? step.after.clock : step.outcome) === predicted;
+  // Only a write that stored an entry and returned normally is compared by
+  // its clock. A call that stored an entry and then threw agrees with nothing.
+  step.agrees = (step.outcome === 'written' ? step.after.clock : step.outcome) === predicted;
   step.maxPhysicalTime = maxPhysicalTime(flock);
   return step;
 }
