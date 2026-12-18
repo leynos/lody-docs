@@ -1883,9 +1883,9 @@ dropping a fraction, rounding down and raising a negative number to zero
 cannot be told apart, and a negative timestamp never exceeds a replica's
 highest time. Table 18 therefore gives `0`, or any time below it. The local
 write clock section adopts a convention of its own for these timestamps, that
-a negative one loses its fraction and stays negative ([inputs](#inputs)); it
-predicts the same clocks, because no stored time is below `0`. A `delete`
-given the same timestamps agreed with the same readings.
+a negative one loses its fraction, and so becomes zero or remains negative
+([inputs](#inputs)); it predicts the same clocks, because no stored time is
+below `0`. A `delete` given the same timestamps agreed with the same readings.
 
 Source: [E-CL12](evidence.md#e-cl12), observed.
 
