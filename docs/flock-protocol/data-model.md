@@ -1054,4 +1054,20 @@ The JavaScript binding adds a limit of its own on integers, described under
   package on every token compared, but it was fitted to results, and the
   package's own rule was not seen. The longest token tried had 38,452
   characters and the longest exponent 60 digits.
+- **Committed tests.** Nothing in this repository tests these rules, and the
+  package that serves as their oracle is kept out of the checkout. Each rule
+  rests on what its evidence row records, and the scripts on the evidence page
+  repeat the main observations beside an unpacked copy of the package. No
+  test is planned here: writing them falls to whoever implements a reader,
+  which for Murder is its tuple-key work. The rules suit property tests over
+  generated keys of the accepted part types. Three properties cover the
+  codec: decoding the sort key of a key gives back that key; the unsigned
+  bytewise order of two sort keys agrees with the part-by-part statement of
+  the [total order](#total-order); and the byte range of a prefix holds
+  exactly the keys whose leading parts are the parts of the prefix. Tables 5
+  and 6 serve as fixed examples for the first two and Table 10 for the
+  third. The number-token procedure was fitted to results, so its test is of
+  another kind: run it over generated tokens against the published package,
+  as the script of [E-TK16](evidence.md#e-tk16) does, with Table 7 and the
+  three worked tokens as fixed examples.
 - **Other versions.** Every statement here is about 0.5.0.

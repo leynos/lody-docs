@@ -304,7 +304,7 @@ function memberName(key) {
 // In a snapshot of one key, the key table starts with four bytes, then the
 // length of the lower index bound, then that bound: the sort key.
 function sortKeyHex(key) {
-  const file = Buffer.from(store(key).exportFile());
+  const file = Buffer.from(store(key).exportFileV2());
   const body = file.readUInt32LE(13);
   const metaLength = file.readUInt32LE(body);
   const meta = JSON.parse(file.subarray(body + 4, body + 4 + metaLength).toString("utf8"));
@@ -325,7 +325,10 @@ console.log(memberName(key), sortKeyHex(key));
 
 The script reads the index of a file that holds one key. The same reading
 gives the lesser key of a file that holds two. It does not apply to larger
-files, whose index is laid out differently.
+files, whose index is laid out differently. It takes the snapshot with
+`exportFileV2()` so that it also works for a key whose sort key is longer than
+512 bytes, which `exportFile()` refuses ([E-TK11](#e-tk11)); for a key within
+that limit the two calls return the same bytes ([E-TK9](#e-tk9)).
 
 The number tokens of [E-TK14](#e-tk14) were drawn at random. The following
 script, also original to this study, prints the same 14,500 tokens in the same
@@ -401,7 +404,7 @@ seeds used and the output of each.
 
 ```js
 // numbers.cjs: compares the number-token procedure of the data model with the package.
-const { Flock } = require("node:module").createRequire(process.cwd() + "/")("@loro-dev/flock-wasm");
+const { Flock } = require("@loro-dev/flock-wasm");
 
 const MAX = 2n ** 64n - 1n;
 const TEN = Array.from({ length: 309 }, (_, k) => Number(`1e${k}`));

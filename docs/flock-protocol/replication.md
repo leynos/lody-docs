@@ -71,10 +71,12 @@ Both kinds of update have the format given in
 [JSON update bundles](#json-update-bundles).
 
 Both payloads carry Flock keys, in different forms: a snapshot holds them in
-its key table, and an update names each entry by the JSON text of its key. The
+its key table ([E-TK9](evidence.md#e-tk9)), and an update names each entry by
+the JSON text of its key ([E-TK7](evidence.md#e-tk7)). The
 [tuple key encoding and ordering](data-model.md#tuple-key-encoding-and-ordering)
 section gives both forms, the order of keys, and the size of key above which
-`exportFile()` was seen to fail on a store filled by writes or by updates.
+`exportFile()` was seen to fail on a store filled by writes or by updates
+([E-TK11](evidence.md#e-tk11)).
 
 ### JSON update bundles
 
@@ -217,7 +219,8 @@ result is finite, it is classed as any double is. It is usually a double, but
 becomes that integer ([E-TK8](evidence.md#e-tk8)). The data model sets out a
 procedure that reproduced the package's reading of every number token it was
 compared on, under
-[reading a number token](data-model.md#reading-a-number-token).
+[reading a number token](data-model.md#reading-a-number-token)
+([E-TK16](evidence.md#e-tk16), [E-TK17](evidence.md#e-tk17)).
 
 On output the package writes a whole number in the signed 64-bit range as
 plain digits, and any other number in the shortest form that a correctly
@@ -638,8 +641,9 @@ the other.
 - **Number text in keys.** How the package reads a fraction or an exponent in
   key text was sampled here, not characterized. The data model gives a
   procedure that matched the package on every token it was compared on, under
-  [reading a number token](data-model.md#reading-a-number-token); it was
-  fitted to results, so a token unlike those compared may behave otherwise.
+  [reading a number token](data-model.md#reading-a-number-token)
+  ([E-TK16](evidence.md#e-tk16), [E-TK17](evidence.md#e-tk17)); it was fitted
+  to results, so a token unlike those compared may behave otherwise.
 - **Causes.** These are observations of behaviour. Why the importer turns
   `null` into a tombstone, and whether that is intended, is not known.
 
