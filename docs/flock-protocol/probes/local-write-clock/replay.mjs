@@ -22,6 +22,9 @@ function createRandom(seed) {
   };
 }
 
+/** The keys the replayed writes are drawn from. */
+const KEYS = [['a'], ['b'], ['c'], ['d']];
+
 /** Compare a replica's whole export with its model, key by key. */
 function differences(flock, model) {
   const actual = flock.exportJson().entries;
@@ -35,18 +38,72 @@ function differences(flock, model) {
   return found;
 }
 
+/** Draw one random write whose timestamp, if any, lies within `spread` of the wall. */
+function randomWrite(random, wall, spread) {
+  const pick = (count) => Math.floor(random() * count);
+  const write = { op: random() < 0.3 ? 'delete' : 'put', key: KEYS[pick(KEYS.length)] };
+  if (write.op === 'put') {
+    write.value = pick(3);
+  }
+  if (random() < 0.7) {
+    write.now = wall + pick(2 * spread + 1) - spread;
+  }
+  return write;
+}
+
+/** Predict one write from the replica's model, then make it on the replica. */
+function writeTo(replica, write, wall) {
+  const predicted = applyToModel(replica.model, write, wall, replica.peer);
+  const timestamp = write.now === undefined ? [] : [write.now];
+  const payload = write.op === 'delete' ? [] : [write.value];
+  replica.flock[write.op](write.key, ...payload, ...timestamp);
+  return predicted;
+}
+
+/** Import all that the source holds, into the target and into its model. */
+function importAll(target, source) {
+  target.flock.importJson(source.flock.exportJson());
+  for (const [key, record] of Object.entries(source.model)) {
+    const held = target.model[key];
+    if (held === undefined || losesTo(held, record)) {
+      target.model[key] = record;
+    }
+  }
+}
+
+/**
+ * Perform the operation that the next random draw selects.
+ *
+ * @returns the name of the count the operation belongs to
+ */
+function replayStep(state, wall) {
+  const { Flock, random, local, remote } = state;
+  const choice = random();
+  if (choice < 0.6) {
+    const predicted = writeTo(local, randomWrite(random, wall, 3), wall);
+    return predicted === 'no-op' ? 'localNoOps' : 'localWrites';
+  }
+  if (choice < 0.8) {
+    const predicted = writeTo(remote, randomWrite(random, wall, 40), wall);
+    return predicted === 'no-op' ? 'remoteNoOps' : 'remoteWrites';
+  }
+  if (choice < 0.95) {
+    importAll(local, remote);
+    return 'imports';
+  }
+  local.flock = Flock.fromFile(local.flock.exportFile(), local.peer);
+  return 'reopenings';
+}
+
 /**
  * Drive two replicas through a long seeded history of writes, imports and
  * reopenings, predicting every clock from the rule before observing it.
  */
 function runReplay(Flock, seed, operations) {
   const random = createRandom(seed);
-  const pick = (count) => Math.floor(random() * count);
-  const keys = [['a'], ['b'], ['c'], ['d']];
-  let local = new Flock('peer-m');
-  const remote = new Flock('peer-r');
-  const localModel = {};
-  const remoteModel = {};
+  const local = { flock: new Flock('peer-m'), model: {}, peer: 'peer-m' };
+  const remote = { flock: new Flock('peer-r'), model: {}, peer: 'peer-r' };
+  const state = { Flock, random, local, remote };
   const counts = {
     localWrites: 0,
     localNoOps: 0,
@@ -59,50 +116,14 @@ function runReplay(Flock, seed, operations) {
   let wall = T0;
   setWall(wall);
 
-  const writeBoth = (flock, model, peer, write) => {
-    const predicted = applyToModel(model, write, wall, peer);
-    const args = write.now === undefined ? [] : [write.now];
-    if (write.op === 'delete') {
-      flock.delete(write.key, ...args);
-    } else {
-      flock.put(write.key, write.value, ...args);
-    }
-    return predicted;
-  };
-  const randomWrite = (spread) => {
-    const write = { op: random() < 0.3 ? 'delete' : 'put', key: keys[pick(keys.length)] };
-    if (write.op === 'put') {
-      write.value = pick(3);
-    }
-    if (random() < 0.7) {
-      write.now = wall + pick(2 * spread + 1) - spread;
-    }
-    return write;
-  };
-
   for (let index = 0; index < operations; index += 1) {
-    wall += pick(4) - 1;
+    wall += Math.floor(random() * 4) - 1;
     setWall(wall);
-    const choice = random();
-    if (choice < 0.6) {
-      const predicted = writeBoth(local, localModel, 'peer-m', randomWrite(3));
-      counts[predicted === 'no-op' ? 'localNoOps' : 'localWrites'] += 1;
-    } else if (choice < 0.8) {
-      const predicted = writeBoth(remote, remoteModel, 'peer-r', randomWrite(40));
-      counts[predicted === 'no-op' ? 'remoteNoOps' : 'remoteWrites'] += 1;
-    } else if (choice < 0.95) {
-      local.importJson(remote.exportJson());
-      for (const [key, record] of Object.entries(remoteModel)) {
-        if (localModel[key] === undefined || losesTo(localModel[key], record)) {
-          localModel[key] = record;
-        }
-      }
-      counts.imports += 1;
-    } else {
-      local = Flock.fromFile(local.exportFile(), 'peer-m');
-      counts.reopenings += 1;
-    }
-    const found = [...differences(local, localModel), ...differences(remote, remoteModel)];
+    counts[replayStep(state, wall)] += 1;
+    const found = [
+      ...differences(local.flock, local.model),
+      ...differences(remote.flock, remote.model),
+    ];
     if (found.length > 0 && disagreements.length < 5) {
       disagreements.push({ operation: index, found });
     }

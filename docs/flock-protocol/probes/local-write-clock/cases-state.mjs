@@ -110,58 +110,47 @@ function addStateCases(add) {
       c.put(flock, TARGET, 'live control', undefined, wallTime);
     });
   }
+  // The remaining restarts make one put after reopening; they differ in what
+  // the replica holds when it is saved and in how it is reopened: `how` gives
+  // the export used, the peer id and the wall clock of the fresh process.
+  const reopenAndPut = (c, flock, how) => {
+    c.reopen(flock, {
+      ...how,
+      writes: [{ op: 'put', key: TARGET, value: 'after restart' }],
+    });
+  };
+  const restartAfterOnePut = (how) => (c) => {
+    const flock = c.base();
+    c.put(flock, TARGET, 'second', T0);
+    reopenAndPut(c, flock, how);
+  };
   add('R-FILE-TOMBSTONE', 'restart when the highest clock belongs to a tombstone', (c) => {
     const flock = c.base();
     c.put(flock, OTHER, 'doomed', T0);
     c.delete(flock, OTHER, T0);
-    c.reopen(flock, {
-      via: 'exportFile',
-      peerId: 'peer-a',
-      wallTime: T0,
-      writes: [{ op: 'put', key: TARGET, value: 'after restart' }],
-    });
+    reopenAndPut(c, flock, { via: 'exportFile', peerId: 'peer-a', wallTime: T0 });
   });
-  add('R-FILE-OTHER-PEER', 'restart under a different peer id', (c) => {
-    const flock = c.base();
-    c.put(flock, TARGET, 'second', T0);
-    c.reopen(flock, {
-      via: 'exportFile',
-      peerId: 'peer-b',
-      wallTime: T0,
-      writes: [{ op: 'put', key: TARGET, value: 'after restart' }],
-    });
-  });
-  add('R-FILE-NO-PEER', 'restart with the peer id omitted', (c) => {
-    const flock = c.base();
-    c.put(flock, TARGET, 'second', T0);
-    c.reopen(flock, {
-      via: 'exportFile',
-      peerId: null,
-      wallTime: T0,
-      writes: [{ op: 'put', key: TARGET, value: 'after restart' }],
-    });
-  });
+  add(
+    'R-FILE-OTHER-PEER',
+    'restart under a different peer id',
+    restartAfterOnePut({ via: 'exportFile', peerId: 'peer-b', wallTime: T0 }),
+  );
+  add(
+    'R-FILE-NO-PEER',
+    'restart with the peer id omitted',
+    restartAfterOnePut({ via: 'exportFile', peerId: null, wallTime: T0 }),
+  );
   add('R-FILE-FUTURE', 'restart after importing a far-future entry', (c) => {
     const remote = c.replicaHolding('peer-r', OTHER, FAR_FUTURE, 2);
     const flock = c.base();
     c.importJson(flock, remote);
-    c.reopen(flock, {
-      via: 'exportFile',
-      peerId: 'peer-a',
-      wallTime: T0 + 5,
-      writes: [{ op: 'put', key: TARGET, value: 'after restart' }],
-    });
+    reopenAndPut(c, flock, { via: 'exportFile', peerId: 'peer-a', wallTime: T0 + 5 });
   });
-  add('R-JSON', 'restart from a JSON export', (c) => {
-    const flock = c.base();
-    c.put(flock, TARGET, 'second', T0);
-    c.reopen(flock, {
-      via: 'exportJson',
-      peerId: 'peer-a',
-      wallTime: T0 - 5,
-      writes: [{ op: 'put', key: TARGET, value: 'after restart' }],
-    });
-  });
+  add(
+    'R-JSON',
+    'restart from a JSON export',
+    restartAfterOnePut({ via: 'exportJson', peerId: 'peer-a', wallTime: T0 - 5 }),
+  );
   // Does a local write that the rule lifts actually win on another replica?
   add('M-LOWER-PUT', 'a lower-timestamp put merges over the old row elsewhere', (c) => {
     const flock = c.base();

@@ -150,17 +150,8 @@ function maxPhysicalTime(flock) {
   }
 }
 
-/**
- * Perform one local write and record its inputs, the entry before and after,
- * the outcome, and whether the outcome agrees with `predictWrite`.
- */
-function performWrite(flock, write) {
-  if (write.wall !== undefined) {
-    wall = write.wall;
-  }
-  const entries = flock.exportJson().entries;
-  const predicted = predictWrite(entries, write, wall, stablePeer(flock.peerId()));
-  const before = observe(flock, write.key);
+/** The inputs of one write, in the order the record lists them. */
+function describeWrite(flock, write) {
   const step = {
     replica: stablePeer(flock.peerId()),
     op: write.op,
@@ -171,34 +162,56 @@ function performWrite(flock, write) {
   }
   step.now = write.now === undefined ? 'omitted' : write.now;
   step.wall = wall;
-  step.before = before;
-  let threw = null;
+  return step;
+}
+
+/**
+ * Make the public call for one write. Report what it threw, if anything, and
+ * how many times it read the wall clock.
+ */
+function callWrite(flock, write) {
+  const timestamp = write.now === undefined ? [] : [write.now];
+  const payload = write.op === 'delete' ? [] : [write.value];
   const readsBefore = wallReads;
+  let threw = null;
   try {
-    const args = write.now === undefined ? [] : [write.now];
-    if (write.op === 'delete') {
-      flock.delete(write.key, ...args);
-    } else {
-      flock[write.op](write.key, write.value, ...args);
-    }
+    flock[write.op](write.key, ...payload, ...timestamp);
   } catch (error) {
     threw = errorText(error);
   }
-  step.wallReads = wallReads - readsBefore;
-  const after = observe(flock, write.key);
-  const changed = after.clock !== before.clock;
-  step.after = after;
+  return { threw, wallReads: wallReads - readsBefore };
+}
+
+/** Name the outcome of a write from whether the entry changed and the call threw. */
+function outcomeOf(changed, threw) {
   if (changed) {
-    step.outcome = threw === null ? 'written' : 'written, but the call threw';
-  } else {
-    step.outcome = threw === null ? 'no-op' : 'rejected';
+    return threw === null ? 'written' : 'written, but the call threw';
   }
-  if (threw !== null) {
-    step.threw = threw;
+  return threw === null ? 'no-op' : 'rejected';
+}
+
+/**
+ * Perform one local write and record its inputs, the entry before and after,
+ * the outcome, and whether the outcome agrees with `predictWrite`.
+ */
+function performWrite(flock, write) {
+  if (write.wall !== undefined) {
+    wall = write.wall;
+  }
+  const entries = flock.exportJson().entries;
+  const predicted = predictWrite(entries, write, wall, stablePeer(flock.peerId()));
+  const step = describeWrite(flock, write);
+  step.before = observe(flock, write.key);
+  const call = callWrite(flock, write);
+  step.wallReads = call.wallReads;
+  step.after = observe(flock, write.key);
+  const changed = step.after.clock !== step.before.clock;
+  step.outcome = outcomeOf(changed, call.threw);
+  if (call.threw !== null) {
+    step.threw = call.threw;
   }
   step.predicted = predicted;
-  const observed = changed ? after.clock : step.outcome;
-  step.agrees = observed === predicted;
+  step.agrees = (changed ? step.after.clock : step.outcome) === predicted;
   step.maxPhysicalTime = maxPhysicalTime(flock);
   return step;
 }

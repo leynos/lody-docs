@@ -64,6 +64,29 @@ function offeredTime(now, wallTime) {
 }
 
 /**
+ * The time and counter the next stored write takes, or `null` when the
+ * counter cannot rise any further.
+ */
+function nextClock(highest, offered) {
+  if (offered > highest.time) {
+    return { time: offered, counter: 0n };
+  }
+  if (highest.counter === COUNTER_MAX) {
+    return null;
+  }
+  return { time: highest.time, counter: highest.counter + 1n };
+}
+
+/** Whether the write would leave its key exactly as the replica holds it. */
+function changesNothing(existing, write) {
+  const holdsValue = existing !== undefined && 'd' in existing;
+  if (write.op === 'delete') {
+    return !holdsValue;
+  }
+  return holdsValue && canonical(existing.d) === canonical(write.value);
+}
+
+/**
  * Predict the result of one local write.
  *
  * @param entries the replica's stored entries before the write, as exported
@@ -75,27 +98,14 @@ function offeredTime(now, wallTime) {
 function predictWrite(entries, write, wallTime, peer) {
   // The clock is worked out first: at the counter limit even a write that
   // would otherwise change nothing is rejected.
-  const highest = highestClock(entries);
-  const offered = offeredTime(write.now, wallTime);
-  if (offered <= highest.time && highest.counter === COUNTER_MAX) {
+  const clock = nextClock(highestClock(entries), offeredTime(write.now, wallTime));
+  if (clock === null) {
     return 'rejected';
   }
-  const existing = entries[JSON.stringify(write.key)];
-  if (write.op === 'delete') {
-    if (existing === undefined || !('d' in existing)) {
-      return 'no-op';
-    }
-  } else if (
-    existing !== undefined &&
-    'd' in existing &&
-    canonical(existing.d) === canonical(write.value)
-  ) {
+  if (changesNothing(entries[JSON.stringify(write.key)], write)) {
     return 'no-op';
   }
-  if (offered > highest.time) {
-    return `${offered},0,${peer}`;
-  }
-  return `${highest.time},${highest.counter + 1n},${peer}`;
+  return `${clock.time},${clock.counter},${peer}`;
 }
 
 /** Whether exported record `a` loses to `b` under the documented merge order. */
