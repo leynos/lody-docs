@@ -818,7 +818,7 @@ each file's bytes and the response of every loader to it.
 
 | Input | `strictFromFile` | `strictImportFile` | `fromFile` | `importFile` | `recoverFromFile`, `recoverImportFile` |
 | ----- | ---------------- | ------------------ | ---------- | ------------ | -------------------------------------- |
-| Fewer than 4 bytes, or a magic other than `FLK2` ([L1](evidence.md#h-l1) to L7) | Throws | Throws | Throws | Throws | Throw |
+| Fewer than 4 bytes, or an `FLK2` file whose magic was changed, to `FLOK` among others ([L1](evidence.md#h-l1) to L7) | Throws | Throws | Throws | Throws | Throw |
 | `FLK2`, then truncated or with a wrong directory checksum ([L8](evidence.md#h-l8) to L14) | Throws | Throws | Throws | Returns an empty document, with a console warning | Return an empty document and report one skipped item |
 | Wrong table checksum, or a changed byte inside a table ([L15](evidence.md#h-l15), L16) | Throws | Throws | Opens; reading yields an empty result and a console warning | As above | As above |
 | Valid checksums, but a broken structure from Table 12 ([S1](evidence.md#h-s1) to S25, S29, S30, [G6](evidence.md#h-g6) to G14, G17 to G20, G24) | Throws | Throws | Opens; reading yields an empty result and a console warning | As above | As above |
@@ -841,10 +841,16 @@ Two points matter to anyone comparing a reader with the package:
   other loader rejected. Even it lets an out-of-range integer key part
   through.
 - The package separates none of "unsupported", "unrecognized", and
-  "corrupt". It reports an
-  unrecognized codec name or tag in the same way as a damaged byte, and it
-  hands any file that does not start with `FLK2` to its legacy parser, which
-  fails with a generic error. Observed ([E-F20](evidence.md#e-f20)).
+  "corrupt". It reports an unrecognized codec name or tag in the same way as
+  a damaged byte. For each of the seven tested inputs that did not start
+  with `FLK2`, an `FLK2` body under the magic `FLOK` among them, all six
+  loaders threw one generic error that does not mention the format. Observed
+  ([E-F20](evidence.md#e-f20)).
+- A well-formed legacy file is a different matter: all six loaders of
+  version 0.5.0 load one ([E-F23](evidence.md#e-f23)). The verdict
+  "unsupported" that Table 14 gives the `FLOK` magic reflects the scope of
+  this page, which does not specify the legacy format. It does not describe
+  what the package does with such a file.
 
 ### Classifying a rejected file
 
@@ -911,8 +917,9 @@ also documented ([E-F3](evidence.md#e-f3)).
 
 _Table 15: The two file formats and what writes them._
 
-The first four bytes separate the two. Version 0.5.0 reads both, and its
-declarations mark the legacy exporter as deprecated and kept for migration
+The first four bytes separate the two. Version 0.5.0 reads both, with each
+of its six loaders ([E-F23](evidence.md#e-f23)), and its declarations mark
+the legacy exporter as deprecated and kept for migration
 ([E-F2](evidence.md#e-f2)). The package versions between 0.3.4 and 0.4.4 were
 not tested, so the release in which `exportFile()` changed format is not
 established. Within `FLK2` no revision marker exists, and no second revision
