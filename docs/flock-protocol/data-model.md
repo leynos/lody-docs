@@ -670,16 +670,22 @@ names.
   integer zero. The boundary is not the correctly rounded one:
   `[2.4703282292062328e-324]` converts to zero, although the nearest binary64
   value is 5 × 10⁻³²⁴.
-- A token whose magnitude exceeds the greatest finite binary64 value,
-  1.7976931348623157 × 10³⁰⁸, is rejected, even where correct rounding would
-  bring it down to that value: `[1.7976931348623158e308]` is rejected. Just
-  below that value the outcome depends on the spelling as well as the
-  magnitude. `[1.7976931348623157e308]`, which is how the package writes the
-  greatest float, is accepted, and so are `[17976931348623157e292]` and
-  `[0.17976931348623157e309]`; but `[1.797693134862315700e308]`, which names
-  the same number with two more digits, is rejected, and so was a token as low
-  as `[1.7976931348623156241e308]`. The procedure below gives each of these
-  outcomes. The same holds, with a leading `-`, at the negative end.
+- A token is rejected when the multiplication in step 6 of the procedure
+  below gives an infinite result, or when its exponent is too great for that
+  step. That is not the same as the token exceeding the greatest finite
+  binary64 value, 1.7976931348623157 × 10³⁰⁸, and near that value the outcome
+  depends on the spelling as well as the magnitude
+  ([E-TK16](evidence.md#e-tk16)). `[1.7976931348623157e308]`, which is how the
+  package writes the greatest float, is accepted, and so are
+  `[17976931348623157e292]` and `[0.17976931348623157e309]`.
+  `[1.7976931348623158e308]` is rejected, although correct rounding would
+  bring it down to the greatest float; yet `[1.79769313486231580e308]`, the
+  same number with a zero added, is accepted as the greatest float, and so is
+  `[1.79769313486231571e308]`. In the other direction,
+  `[1.797693134862315700e308]`, which names the greatest float itself with two
+  more digits, is rejected, and so was a token as low as
+  `[1.7976931348623156241e308]`. The procedure gives each of these outcomes.
+  The same holds, with a leading `-`, at the negative end.
 - An exponent may be spelt with leading zeros, as in `[1e-06]` and `[1e00]`.
 
 <a id="reading-a-number-token"></a>**Reading a number token.** The procedure
@@ -788,10 +794,14 @@ as much as any other. Three consequences matter to a reader.
   different integer. `[9007199254740991.0]` is read as 9007199254740990.
 
 Integer tokens in the integer range are exact, as are strings and booleans, and
-a binary snapshot carries every float exactly. The loss is confined to floats,
-and to whole numbers not spelt as plain integers, in a JSON update. No Machine
-Flock key type declares a number part ([E-K2](evidence.md#e-k2)), so Lody's own
-keys are not exposed to it.
+a binary snapshot carries every float exactly. In a JSON update the loss
+touches three kinds of token: floats, whole numbers not spelt as plain
+integers, and plain integers outside the integer range. Of the last kind,
+those from 2⁶³ to 2⁶⁴ − 1 were rejected, and the others go through the same
+conversion as a float, so that `[-9223372036854775809]` arrives as the integer
+−2⁶³ and `[18446744073709551619]` as the float 2⁶⁴. No Machine Flock key type
+declares a number part ([E-K2](evidence.md#e-k2)), so Lody's own keys are not
+exposed to it.
 
 A reader has to choose which neighbour to agree with. One that rounds correctly
 holds the key the _sender_ holds. One that reproduces the published conversion
