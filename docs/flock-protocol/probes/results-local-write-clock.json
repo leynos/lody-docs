@@ -5,7 +5,7 @@
   "constants": {"T0":1700000000000,"FAR_FUTURE":2015360000000},
   "notes": ["Clock text is \"physicalTime,logicalCounter,peerId\", as exportJson() gives it.","Date.now() is replaced before the package loads; \"wall\" is the value it returns.","\"predicted\" comes from predictWrite() in the probe source, not from the package.","maxPhysicalTime is a diagnostic reading of getMaxPhysicalTime().","\"wallReads\" counts the calls made to Date.now() while the write ran."],
   "summary": {"cases":80,"localWrites":254,"writesDisagreeingWithRule":0,"writesWithExplicitTimestamp":206,"wallClockReadsByWritesWithExplicitTimestamp":0,"writesWithNoTimestamp":48,"wallClockReadsByWritesWithNoTimestamp":54,"replayDisagreements":0},
-  "replay": {"seed":20261217,"operations":4000,"counts":{"localWrites":1798,"localNoOps":600,"remoteWrites":796,"imports":584,"reopenings":222},"comparison":"after every operation, each replica's whole JSON export against the rule","disagreements":[]},
+  "replay": {"seed":20261217,"operations":4000,"counts":{"localWrites":1798,"localNoOps":600,"remoteWrites":612,"remoteNoOps":184,"imports":584,"reopenings":222},"comparison":"after every operation, each replica's whole JSON export against the rule","disagreements":[]},
   "cases": [
     {
       "id": "STUB",

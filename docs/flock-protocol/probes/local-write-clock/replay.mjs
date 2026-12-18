@@ -47,7 +47,14 @@ function runReplay(Flock, seed, operations) {
   const remote = new Flock('peer-r');
   const localModel = {};
   const remoteModel = {};
-  const counts = { localWrites: 0, localNoOps: 0, remoteWrites: 0, imports: 0, reopenings: 0 };
+  const counts = {
+    localWrites: 0,
+    localNoOps: 0,
+    remoteWrites: 0,
+    remoteNoOps: 0,
+    imports: 0,
+    reopenings: 0,
+  };
   const disagreements = [];
   let wall = T0;
   setWall(wall);
@@ -81,8 +88,8 @@ function runReplay(Flock, seed, operations) {
       const predicted = writeBoth(local, localModel, 'peer-m', randomWrite(3));
       counts[predicted === 'no-op' ? 'localNoOps' : 'localWrites'] += 1;
     } else if (choice < 0.8) {
-      writeBoth(remote, remoteModel, 'peer-r', randomWrite(40));
-      counts.remoteWrites += 1;
+      const predicted = writeBoth(remote, remoteModel, 'peer-r', randomWrite(40));
+      counts[predicted === 'no-op' ? 'remoteNoOps' : 'remoteWrites'] += 1;
     } else if (choice < 0.95) {
       local.importJson(remote.exportJson());
       for (const [key, record] of Object.entries(remoteModel)) {
