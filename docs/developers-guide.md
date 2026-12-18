@@ -31,16 +31,16 @@ Every gate is a `Makefile` target. `make help` lists them.
 
 | Target            | What it proves                                                                                                                                        |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check-fmt`       | Python, JavaScript, and authored JSON are formatted                                                                                                   |
+| `check-fmt`       | Python, JavaScript (the generator, its tests, and the Flock probe), and authored JSON are formatted                                                   |
 | `ruff`            | The Python sources pass lint                                                                                                                          |
-| `biome`           | The generator and authored JSON pass lint                                                                                                             |
+| `biome`           | The generator, the Flock probe, and authored JSON pass lint                                                                                           |
 | `typecheck`       | The generator type-checks                                                                                                                             |
 | `markdownlint`    | Every Markdown file passes the style guide's formatting rules, including the 80-column wrap                                                           |
 | `nixie`           | Every Mermaid diagram renders                                                                                                                         |
 | `cloud-api-check` | The generated cloud API files match what the generator produces from the pinned Lody source                                                           |
 | `evidence-check`  | Every checked row of the architecture and Loro evidence indexes still matches the pinned Lody source                                                  |
 | `openapi`         | `openapi.yaml` is a valid OpenAPI document                                                                                                            |
-| `test`            | The evidence checker, the model runner, and the cloud API generator's `--check` mode reject what they should (pytest through `uv`, and `node --test`) |
+| `test`            | The checkers and the cloud API generator reject what they should, and the Flock write clock rule holds (pytest through `uv`, and `node --test`)       |
 | `lint`            | All of the above, in that order                                                                                                                       |
 | `tlc`             | Each safety model holds, and each ablation and observation still produces its counterexample (about two minutes)                                      |
 | `tlc-liveness`    | Each liveness property holds (about ten minutes on 32 cores)                                                                                          |
@@ -130,14 +130,88 @@ When moving the pin to a newer Lody commit, follow the maintenance notes in the
 the generator detects changed content, but it does not discover new HTTP
 callers.
 
-## 5. The RPC probes
+## 5. The probes
+
+No gate executes a probe. Treat the result files as evidence: do not edit them
+unless the probe has been run again.
+
+### The RPC probes
 
 The files in `docs/lody-streams-rpc/probes/` record what was executed for the
 [conformance](lody-streams-rpc/conformance.md#executed-probes) document. They
 ran inside a scratch export of Lody with its dependencies installed, so they
-cannot run from this repository, and no gate executes them. Only the Python
-probe builder is linted. Treat the result files as evidence: do not edit them
-unless the probes have been run again.
+cannot run from this repository. Only the Python probe builder is linted.
+
+### The Flock write clock probe
+
+`docs/flock-protocol/probes/local-write-clock.mjs` records which clock
+`@loro-dev/flock-wasm` 0.5.0 gives a local write, for the
+[local write clock](flock-protocol/data-model.md#local-write-clock) section.
+Its output is `results-local-write-clock.json`, beside it. The entry point
+runs the cases and prints the results; its modules are in
+`local-write-clock/`: `rule.mjs` states the allocation rule without loading
+the package, `harness.mjs` controls the wall clock and records each write,
+the `cases-*.mjs` files define the cases, `replay.mjs` runs a seeded
+history, and `report.mjs` counts the summary, sets the exit status and lays
+out the results file. Biome formats and lints them all.
+
+The probe is black-box by design. The package is published under
+`AGPL-3.0-only`, and the documents describe its behaviour for an independent
+implementation, so the probe calls only the published entry point, passes only
+public arguments and reads only public outputs. Keep it that way: do not read,
+copy or translate the package's implementation when changing the probe or the
+documents that cite it, and do not add the package to this repository's
+dependencies.
+
+Run it from a scratch project outside this repository. npm checks the tarball
+against the registry's integrity value, and `--ignore-scripts` stops the
+package running anything on installation:
+
+```sh
+mkdir /tmp/flock-probe && cd /tmp/flock-probe && npm init -y
+npm install --ignore-scripts --save-exact @loro-dev/flock-wasm@0.5.0
+node /path/to/lody-docs/docs/flock-protocol/probes/local-write-clock.mjs \
+  > results-local-write-clock.json
+```
+
+The probe resolves the package from the working directory and refuses any
+other version. It replaces `Date.now()` before loading the package, runs each
+case on fresh replicas, and reopens saved replicas in a child process. It also
+states the allocation rule independently, in `predictWrite`, and compares every
+recorded clock with it. The exit status is 1 if any write or any step of the
+replay disagrees, or if another recorded expectation does not hold (a step
+with `holds`, such as the refusal of a timestamp that is not finite), and 2 if
+the run itself fails, for example because the
+package is missing or is another version. A write that stores an entry and
+then throws counts as a disagreement. Two runs produce identical files, apart
+from the Node.js version when that differs.
+
+When a case is added or changed, run the probe, replace the result file with
+the new output, and update the rows of the
+[Flock evidence index](flock-protocol/evidence.md#local-write-clock) that cite
+the affected cases.
+
+`make test` covers the parts of the probe that need no package. The rule
+module never loads `@loro-dev/flock-wasm`, so
+`tests/flock-local-write-clock-rule.test.mjs` tests it on the worked cases of
+the data model, and `tests/flock-local-write-clock-properties.test.mjs` checks
+its properties over seeded random replicas and writes, drawn by
+`tests/flock-local-write-clock-helpers.mjs`. The properties use a seeded
+generator, not a property-testing library, because the repository's package
+manifest is kept to its documentation tooling.
+`tests/flock-local-write-clock-results.test.mjs` checks that the summary in
+the committed results follows from the recorded cases, and that each recorded
+write is consistent with the rule.
+
+`tests/flock-local-write-clock-probe.test.mjs` runs the probe's own code
+against a stand-in replica from `tests/flock-local-write-clock-fake.mjs`, which
+allocates clocks by the rule module and can be given a fault. It checks that
+the harness records agreement for a stand-in that follows the rule and
+disagreement for one that stores a wrong counter or throws after storing; that
+the replay repeats exactly for one seed and reports a faulty stand-in; that
+the summary and exit status follow from the recorded steps; and that the entry
+point exits with status 2 when it finds the wrong package version. These tests
+cannot show what the package does; only a probe run can.
 
 ## 6. The evidence indexes
 
@@ -154,7 +228,8 @@ gate to fail wherever the cited code has moved: each failure names the row to
 revisit.
 
 The Flock and RPC evidence indexes predate this checker and are not covered by
-it.
+it. Rows of the Flock index marked Observed cite cases in a probe result file
+instead of Lody source lines.
 
 ## 7. Document conventions
 

@@ -266,7 +266,7 @@ shows.
 
 | # | Abstraction | Consequence |
 | - | ----------- | ----------- |
-| A1 | A local write takes a clock greater than the entry it supersedes ([E-U3](evidence.md#e-u3)) | If Flock could assign a lower clock to a local write, P4 and L1 of `ProviderSetup` would need re-examination |
+| A1 | A local write takes a clock greater than the entry it supersedes ([E-U3](evidence.md#e-u3)) | Observed to hold for `@loro-dev/flock-wasm` 0.5.0, including for an explicit timestamp below the stored one ([E-W2](evidence.md#e-w2), [E-W12](evidence.md#e-w12)). It stays an assumption: the observations cover one release and the calls listed under [local write clock](data-model.md#local-write-clock). If Flock could assign a lower clock to a local write, P4 and L1 of `ProviderSetup` would need re-examination |
 | A2 | Delta export is exact set difference against the stream | The [version vector hole](replication.md#the-version-vector-hole) is not modelled |
 | A3 | A local write and its `repo.flush()` are one step | A crash between them loses an unacknowledged write; no property here depends on it |
 | A4 | A zero-transport `syncOnce` resolves in the step that starts it ([E-U10](evidence.md#e-u10)) | See [observations](observations.md#o4-the-zero-transport-window) |
@@ -280,6 +280,25 @@ shows.
 
 _Table 12: Abstractions and assumptions in the models, and the consequence of
 each._
+
+The models abstract how a clock is chosen: `FlockReplication` requires only a
+greater clock for the written key, and `ProviderSetup` picks one from a bounded
+range above that key's clock. The measured rule agrees with A1 but is not the
+same rule. A measured clock exceeds every entry on the replica, not only the
+one it supersedes, so it can rise by more than the models' bounded step, and
+writes to different keys on one replica are not independent as they are in the
+models. Two measured behaviours lie outside the models altogether. A write
+offered at or below the replica's highest `physicalTime` is refused when the
+counter at that time has reached 2^63 − 1 ([E-W9](evidence.md#e-w9)); a write
+offered above it still succeeds. No feasible sequence of local writes reaches
+that counter, but an imported entry can carry it. And while an entry merged
+from far in the future holds a replica's highest `physicalTime`, the replica
+stores each value-changing write offered at or below that time at that
+`physicalTime` ([E-W7](evidence.md#e-w7)), which is skew beyond the bound of
+A8. A value-changing write offered above the highest `physicalTime` is
+stored at its own offered time, and a write that changes nothing stores no
+entry at any offered time ([E-W6](evidence.md#e-w6)). No model was changed or
+re-run for these observations.
 
 TLC explores small finite instances. A property that holds for two replicas
 and two attempts is strong evidence, not proof, for larger ones. The

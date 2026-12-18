@@ -95,12 +95,12 @@ openapi: ## Validate the OpenAPI description
 
 lint: check-fmt ruff interrogate biome typecheck markdownlint nixie cloud-api-check evidence-check openapi ## Run every lint
 
-test: test-python test-node ## Run the tests of the repository scripts
+test: test-python test-node ## Run the tests of the scripts and the probe rule
 
 test-python: ## Test the evidence and model checkers
 	$(PYTEST) tests
 
-test-node: deps ## Test the cloud API generator's check mode
+test-node: deps ## Test the cloud API generator and the Flock clock rule
 	node --test tests/*.test.mjs
 
 check: lint test tlc-all ## Run every gate, including the slow liveness models

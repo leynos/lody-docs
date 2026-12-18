@@ -33,7 +33,7 @@ line on why you would open it.
 | Support end-to-end encrypted workspaces | [Encrypted RPC](docs/lody-streams-rpc/encrypted-rpc.md) and the cloud guide's [encrypted control-plane semantics](docs/cloud-api/README.md#encrypted-control-plane-semantics) |
 | Review the risks, gaps, and open questions | Flock [observations](docs/flock-protocol/observations.md), RPC [implementation notes](docs/lody-streams-rpc/implementation-notes.md), and cloud [coverage and limits](docs/cloud-api/coverage.md) |
 | Check a claim against the source | The evidence indexes for [architecture](docs/architecture/evidence.md), [Loro documents](docs/loro-documents/evidence.md), [Flock](docs/flock-protocol/evidence.md), and [RPC](docs/lody-streams-rpc/evidence.md), and the cloud [source manifest](docs/cloud-api/sources.json) |
-| Consume the machine-readable artefacts | [`openapi.yaml`](docs/cloud-api/openapi.yaml), the TLA+ modules in [`tla/`](tla/), and the probe results in [`probes/`](docs/lody-streams-rpc/probes/) |
+| Consume the machine-readable artefacts | [`openapi.yaml`](docs/cloud-api/openapi.yaml), the TLA+ modules in [`tla/`](tla/), and the probe results for [RPC](docs/lody-streams-rpc/probes/) and the [Flock write clock](docs/flock-protocol/probes/) |
 | Run the checks or regenerate anything | [Developer's guide](docs/developers-guide.md) |
 
 _Table 2: Entry points by task._

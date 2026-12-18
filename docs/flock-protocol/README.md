@@ -97,13 +97,14 @@ bring the registration back. See [observations](observations.md).
 
 | Document | Contents |
 | -------- | -------- |
-| [Data model](data-model.md) | Flock semantics, document ids, the Machine Flock key schema, row validation and ownership |
+| [Data model](data-model.md) | Flock semantics, the clock a local write receives, document ids, the Machine Flock key schema, row validation and ownership |
 | [Replication](replication.md) | Cloud Streams, the local data plane, mobile clients, persistence and checkpoints |
 | [Sync coordinator](sync-coordinator.md) | The daemon's write path and upload state machine |
 | [Durable commands](durable-commands.md) | The command watcher, provider setup and cancellation, local project removal, retired commands |
 | [Formal model](formal-model.md) | The TLA+ modules, how they map to the code, results, and how to run TLC |
 | [Observations](observations.md) | Behaviours the model exposes, limits of the analysis, open questions |
-| [Evidence index](evidence.md) | Every cited source location, with a permalink |
+| [Evidence index](evidence.md) | Every cited source location, with a permalink, and every cited probe case |
+| [Probes](probes/) | The probe of the local write clock and its recorded results |
 | [References](references.md) | Literature and upstream documentation |
 
 _Table 3: Documents in the Flock protocol set._
@@ -124,6 +125,9 @@ ablation models; `make tlc-liveness` runs the slower liveness models.
 - Statements about upstream libraries come from the published npm packages.
   The upstream repositories were not publicly readable when this was written,
   so anything that could not be read from a package is marked _unverified_.
+- The [local write clock](data-model.md#local-write-clock) was established
+  differently: by running the published package and recording what it did,
+  without reading its implementation. Its evidence rows are marked Observed.
 
 [flock2]: https://man7.org/linux/man-pages/man2/flock.2.html
 [lody-commit]: https://github.com/LodyAI/Lody/tree/61bd9701a5ed6899a9f42787df682acfc3fd7d4b
