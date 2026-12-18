@@ -1348,7 +1348,9 @@ write offered at or below `highTime`. _Observed_ ([E-W9](evidence.md#e-w9)).
 
 - **Other releases and builds.** Only release 0.5.0 was run, through the
   Node.js CommonJS entry point, on Node.js 22 and 24. The bundler and browser
-  entry points were not run.
+  entry points were not run. Lody's mobile apps depend on release 0.4.3
+  ([E-W15](evidence.md#e-w15)), which was not run, so the rule is not
+  established for writes made by those clients.
 - **Other write calls.** `putWithMeta`, `putMvr` and the hook-taking forms of
   `put` were not recorded. Metadata was always empty, so whether a change of
   metadata alone counts as a change is not recorded either.

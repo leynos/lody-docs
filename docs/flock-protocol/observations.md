@@ -201,19 +201,25 @@ replica holds.
 Flock compares `physicalTime` first ([E-U1](evidence.md#e-u1)), so an entry
 stored with a higher clock wins a conflict over one stored with a lower clock,
 whichever was written later in real time [[9]](references.md#ref-9). A device
-whose clock is ahead produces such entries, and they beat genuinely later
-writes whose stored clocks are lower. A device whose clock is behind loses in
-the same way. For the command protocol the exposure is small:
+whose clock is ahead tends to produce such entries, and they beat genuinely
+later writes whose stored clocks are lower. A device whose clock is behind
+tends to lose in the same way. Neither outcome follows from the device clocks
+alone, because the stored clock decides: a device that is behind but has
+merged an entry with a later `physicalTime` stores its next write at that
+time, and that write beats an entry stored at a lower time by a device that
+is ahead. For the command protocol the exposure is small:
 
 - Cancellation does not depend on the client's deletes winning. The marker
   is a new key with no competitor, and the daemon applies it with a timestamp
   no earlier than `cancelledAt` ([E-P8](evidence.md#e-p8)).
 - The daemon's own writes rely on assumption A1 to supersede a row that a
-  fast device clock wrote. A1 held when it was measured: a write offered at
-  an accurate time, over a row whose clock was ten years ahead, was stored at
-  the row's `physicalTime` with the next counter, and the replica with the
-  fast clock adopted it ([E-W12](evidence.md#e-w12)). A daemon status update
-  that has merged the client's row does not lose to it
+  fast device clock wrote. A1 held when it was measured on the bare package,
+  at the release the workspace pins: a write offered at an accurate time, over
+  a row whose clock was ten years ahead, was stored at the row's
+  `physicalTime` with the next counter, and the replica with the fast clock
+  adopted it ([E-W12](evidence.md#e-w12)). It is _inferred_ from this that a
+  daemon status update which has merged the client's row does not lose to
+  it. The daemon's own write path was not reproduced
   ([open question 1](#open-questions)).
 - The staleness guard compares two payload fields. On the desktop both are
   server-synchronized; a request written with a device clock would be
@@ -306,6 +312,9 @@ stream_, which is enforced by the Streams gateway and is outside this study.
    ([E-W9](evidence.md#e-w9)). The
    [data model](data-model.md#local-write-clock) gives the full rule. This is
    observed behaviour of one release, not a guarantee stated by the package.
+   Two parts of the question stay open for Lody: the bare package was
+   observed, not the daemon's own write path, and the mobile apps use release
+   0.4.3, which was not run ([E-W15](evidence.md#e-w15)).
 2. What does the Streams server guarantee about the order in which
    concurrent appends become visible to readers, and about retention of
    updates that predate a snapshot?
