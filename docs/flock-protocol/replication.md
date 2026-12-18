@@ -205,10 +205,14 @@ with package replicas that received it as an update. Keys made of strings,
 booleans and whole numbers in plain digits within the signed 64-bit range are
 free of the problem. A whole number in plain digits outside that range is not:
 from 2^63 to 2^64 − 1 the package refused every one tried, and beyond those
-bounds it is converted to a double by the same inexact conversion. If its
-magnitude is too great for a finite double, as with a 1 followed by 309
-zeros, the package refuses it ([E-TK16](evidence.md#e-tk16)). Otherwise the
-result is classed as any double is. It is usually a double, but
+bounds it is converted to a double by the same inexact conversion. The package
+refuses it when that conversion gives an infinite result. A 1 followed by 309
+zeros is refused, and so is `17976931348623157` followed by 292 zeros,
+although that number lies just below the greatest finite double and the
+package accepts it written as `1.7976931348623157e308`
+([E-TK16](evidence.md#e-tk16)). So the
+test is the result of the conversion and not the size of the number. When the
+result is finite, it is classed as any double is. It is usually a double, but
 `-9223372036854775809` converts to −2^63, a whole number in the range, and so
 becomes that integer ([E-TK8](evidence.md#e-tk8)). The data model sets out a
 procedure that reproduced the package's reading of every number token it was
