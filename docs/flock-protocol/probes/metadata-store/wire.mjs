@@ -96,7 +96,7 @@ async function until(predicate, stage) {
     await delay(20);
   }
 }
-export async function room(named) {
+export async function room(named, distinctions = false) {
   const script = server();
   globalThis.fetch = script.handle;
   const { LoroRepo } = await load();
@@ -128,7 +128,11 @@ export async function room(named) {
     await until(() => script.connected() >= 1, 'writer feed');
     const write = async (value, index) => {
       if (named) a.f.put(['m', 'session-a', 'title'], value);
-      else await a.repo.upsertDocMeta('session-a', { title: value });
+      else
+        await a.repo.upsertDocMeta(
+          'session-a',
+          distinctions ? distinctionPatch(value, index) : { title: value },
+        );
       a.f.commit();
       await until(() => script.posted() >= index, 'append');
     };
@@ -195,4 +199,10 @@ export async function ahead() {
   } finally {
     await r.destroy();
   }
+}
+
+function distinctionPatch(title, index) {
+  if (index === 1) return { title, clear: 1, kept: null };
+  if (index === 2) return { title, clear: undefined, explicit: null };
+  return { title };
 }

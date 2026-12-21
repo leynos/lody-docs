@@ -1812,6 +1812,9 @@ available as evidence.
 | <a id="e-mr20"></a>E-MR20 | Observed, same capture, `simulation` | The transport-free readers recorded no guarded call or local watch event. The separate positive control detected `restoreDoc`. |
 | <a id="e-mr21"></a>E-MR21 | Declared, `loro-repo` 0.25.0, `dist/streams.d.ts` lines 74–76, 99–102, 145–150 and 166 | “Durably persist the metadata Flock.” The replica-bound interface selects `cursorStoreFor` by target. The repository exposes `persistMetaNow(): Promise<void>`. |
 | <a id="e-mr22"></a>E-MR22 | Declared, `loro-repo` 0.25.0, `dist/index.d.ts` lines 190–206 | `observeDocs` “Subscribes and snapshots at the same boundary.” The result includes a watermark. The declaration describes a synchronous handoff. |
+| <a id="e-mr23"></a>E-MR23 | Observed, same capture, `nullable` | Snapshot field `kept` retained null. The second POST contained `explicit` with null data and `clear` without data. After bootstrap both had clocks alone. |
+| <a id="e-mr24"></a>E-MR24 | Scripted, same capture, `simulation.restarts` and reconnect steps | Thirteen fresh readers replayed their available prefixes then resumed at the saved cursor. All recovered the live title. An unconfirmed cutoff stayed stale and a discontinuity blocked resume. |
+| <a id="e-mr25"></a>E-MR25 | Observed against scripted fetch, same capture, `observer` | Two GETs returned the captured writer export. The ahead cache retained a deleted machine and a missing lookup. Separate controls intercepted restore and refused four outbound requests with 403. |
 
 _Table 23: Observer controls and repository interfaces._
 

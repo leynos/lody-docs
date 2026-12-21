@@ -149,3 +149,82 @@ test('completion requires a matching query and scan at the same cutoff', () => {
     );
   }
 });
+
+test('reconnect needs a continuous response and a fresh cutoff', () => {
+  const reconnect = simulation.steps.filter((s) => s.action === 'scripted reconnect');
+  assert.deepEqual(
+    reconnect.map((s) => s.status),
+    ['stale', 'blocked', 'complete'],
+    'Only the verified reconnect may complete',
+  );
+  const last = reconnect.at(-1);
+  assert.deepEqual(
+    last.response,
+    { stream: last.stream, from: last.cursor, next: last.end, upToDate: true },
+    'The response must cover the stored cursor through the current end',
+  );
+});
+
+test('each interrupted worker rebuilds the durable prefix and recovers by resume', () => {
+  const { steps, restarts } = simulation;
+  const boundaries = steps.filter((s) => s.interruption);
+  assert.equal(restarts.length, 13, 'The initial boundary and four per update must restart');
+  for (const [i, r] of restarts.entries()) {
+    const s = boundaries[i];
+    const label = `${s.action} at ${s.durable}`;
+    assert.equal(r.durable, s.durable, `Recover only stored bytes for ${label}`);
+    assert.equal(
+      r.status,
+      s.durable === s.end ? 'complete' : 'partial',
+      `Recovered coverage must match prefix for ${label}`,
+    );
+    assert.equal(r.received[0] ?? s.end, s.cursor, `Resume at saved cursor for ${label}`);
+    assert.deepEqual(r.raw, meta.writer, `Resume must recover the raw state for ${label}`);
+    assert.deepEqual(
+      r.scan,
+      [{ docId: 'session-a', deleted: false, meta: { title: 'live' } }],
+      `Scan must recover the title for ${label}`,
+    );
+    assert.equal(r.record.meta.title, 'live', `Query must recover the title for ${label}`);
+  }
+});
+
+test('observer detects local and transport attempts throughout the scripted lifecycle', () => {
+  const { observer } = fixture.results;
+  assert.deepEqual(observer.attempted, [], 'No guarded call may precede the positive controls');
+  assert.deepEqual(observer.calls, ['restoreDoc'], 'A deliberate restore must be caught');
+  assert.deepEqual(
+    observer.traffic.map((t) => [t.stage, t.method, t.status]),
+    [
+      ['bootstrap', 'GET', 200],
+      ['reconnect', 'GET', 200],
+      ['control', 'PUT', 403],
+      ['control', 'POST', 403],
+      ['control', 'PUT', 403],
+      ['control', 'POST', 403],
+    ],
+    'Only the two reads may succeed, including during creation and teardown',
+  );
+  assert.equal(observer.views.length, 2, 'Inspect the machines after both reads');
+  for (const v of observer.views) {
+    assert.equal(v.deleted.deleted, true, 'The cached machine must stay deleted');
+    assert.deepEqual(v.missing, { $undefined: true }, 'The absent machine must stay missing');
+    assert.equal(v.session.meta.title, 'live', 'Remote imports must reach the observer');
+  }
+});
+
+test('the original tail distinguishes explicit null from a clear even when import loses it', () => {
+  const { nullable } = fixture.results;
+  const tail = decode(nullable.traffic.filter((t) => t.method === 'POST')[1].body).update.entries;
+  const key = (name) => JSON.stringify(['m', 'session-a', name]);
+  const raw = nullable.bootstrap.entries;
+  assert.equal(tail[key('explicit')].d, null, 'Update bytes must contain explicit null');
+  assert.equal(Object.hasOwn(tail[key('clear')], 'd'), false, 'Cleared field must omit data');
+  assert.deepEqual(
+    raw[key('explicit')],
+    { c: tail[key('explicit')].c },
+    'Imported update lost null but retained the clock',
+  );
+  assert.equal(raw[key('kept')].d, null, 'Snapshot null must survive');
+  assert.equal(Object.hasOwn(raw, key('absent')), false, 'Never-written field must stay absent');
+});

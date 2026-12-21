@@ -1,5 +1,7 @@
 /** @file Synthetic transport, reference imports and policy traces. */
 import { isDeepStrictEqual as equal } from 'node:util';
+import { observe } from './metadata-store/observer.mjs';
+import { distinctions, recoveredAll } from './metadata-store/recovery.mjs';
 import { report } from './metadata-store/common.mjs';
 import { room, ahead } from './metadata-store/wire.mjs';
 import { replay, decode, completeViews } from './metadata-store/replay.mjs';
@@ -20,19 +22,30 @@ process.exitCode = await report(
   async () => {
     try {
       const meta = await room(false);
+      const ordinary = await ahead();
+      const observer = await observe(ordinary.restored, meta.writer);
       return {
         meta,
+        observer,
+        nullable: await room(false, true),
         named: await room(true),
-        ahead: await ahead(),
+        ahead: ordinary,
         simulation: await replay(meta.traffic),
       };
     } finally {
       globalThis.fetch = original;
     }
   },
-  ({ meta, named, ahead, simulation }) =>
+  ({ meta, named, ahead, simulation, observer, nullable }) =>
     [
       matches(meta),
+      distinctions(nullable, decode),
+      recoveredAll(simulation),
+      observer.attempted.length === 0,
+      equal(observer.calls, ['restoreDoc']),
+      observer.events.every((e) => e.event.by !== 'local'),
+      observer.traffic.filter((t) => t.stage !== 'control').every((t) => t.status === 200),
+      observer.traffic.filter((t) => t.status === 403).length === 4,
       matches(named),
       ahead.traffic.some((t) => t.method === 'POST'),
       equal(simulation.final, meta.writer),

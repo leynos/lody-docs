@@ -180,6 +180,20 @@ cannot certify cloud coverage. Report freshness separately and require
 a comparable current server boundary. Real retention, process crashes,
 cursor expiry and uninterrupted reconnect still need deployment tests.
 
+The [replacement experiment](../flock-protocol/evidence.md#e-mr24)
+creates a fresh repository before storage and at each storage, import,
+publication and checkpoint boundary for three records. Each gets the
+durable prefix only, then reads from the old cursor, possibly repeating
+a record. `status` in each restart describes the recovered prefix,
+`query` its lookup and `record` and `scan` the resumed view. Reconnect
+checks the scripted stream, requested cursor, next offset and freshness
+flag. A matching old counter alone cannot clear stale status.
+
+The [nullable control](../flock-protocol/evidence.md#e-mr23) compares
+the second framed POST with the imported bootstrap. A snapshot null
+survived. Update null and a clear became indistinguishable apart from
+their clocks. Preserve raw value presence even on a successful import.
+
 ## Strict observer and Murder decision
 
 **Observed.** In [the ahead control](../flock-protocol/evidence.md#e-mr19),
@@ -206,6 +220,16 @@ local watch events. No calls or local events were recorded. A separate
 deliberate restore tripped the guard
 ([E-MR20](../flock-protocol/evidence.md#e-mr20)). These controls omit
 daemon hooks and cannot qualify a deployed observer.
+
+The [observer experiment](../flock-protocol/evidence.md#e-mr25)
+installs repository method guards and a fetch recorder before creation
+and retains both through shutdown. Bootstrap and reconnect are scripted
+GETs of the captured JSON export, separate from the Streams join control.
+The cache starts ahead for a deleted machine. Neither that machine nor
+a missing one was restored. Positive controls attempt restoration, stream
+creation, append, snapshot upload and presence publication. This covers
+the selected APIs and fetch boundary only. Other transports, direct
+Flock writes and real daemon initialization still need qualification.
 
 | Capability | Decision for the tested profile |
 | --- | --- |

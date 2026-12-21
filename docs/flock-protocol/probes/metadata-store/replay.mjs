@@ -1,5 +1,6 @@
 /** @file Consumer experiment over captured POST bodies. Offsets are synthetic byte counts. */
 import { isDeepStrictEqual as equal } from 'node:util';
+import { restart, revalidate } from './recovery.mjs';
 import { load } from './common.mjs';
 
 export function decode(body) {
@@ -14,7 +15,8 @@ export function decode(body) {
 export function statusOf({ durable, applied, projected, end, cursor }, condition) {
   if (condition === 'protected') return 'unsupported';
   if (condition === 'expired' || cursor > durable) return 'blocked';
-  if (condition === 'offline') return 'stale';
+  if (condition === 'blocked') return 'blocked';
+  if (condition !== 'online') return 'stale';
   return [durable, applied, projected].every((n) => n === end) ? 'complete' : 'partial';
 }
 
@@ -51,7 +53,14 @@ export async function replay(traffic) {
   const { LoroRepo } = await load();
   const records = traffic.filter((t) => t.method === 'POST').map((t) => decode(t.body));
   const end = records.reduce((n, r) => n + r.bytes, 0);
-  const steps = [];
+  let start = 0;
+  for (const record of records) {
+    record.start = start;
+    start += record.bytes;
+  }
+  const steps = [],
+    restarts = [];
+  let interruption = true;
   const history = [];
   const authored = [],
     attempts = [];
@@ -71,13 +80,16 @@ export async function replay(traffic) {
     cursor = 0,
     worker = 1;
   const id = 'session-a';
-  async function note(action, condition = 'online') {
+  async function note(action, condition = 'online', response = undefined) {
     const f = repo.getMeta();
     const position = { end, durable, applied, projected, cursor };
     const view = repo.observeDocs(() => {});
     view.unsubscribe();
     steps.push({
       action,
+      interruption,
+      stored: history.length,
+      response,
       condition,
       status: statusOf(position, condition),
       stream: 'w:meta',
@@ -103,9 +115,20 @@ export async function replay(traffic) {
     cursor = durable;
     await note('checkpoint');
   }
+  for (const step of steps) restarts.push(await restart(reader, step, records));
+  interruption = false;
   const final = repo.getMeta().exportJson();
   await note('disconnect', 'offline');
-  await note('scripted reconnect at matching cutoff');
+  const boundary = steps.at(-1);
+  const from = boundary.cursor;
+  const stream = 'w:meta';
+  for (const response of [
+    { stream, from, next: end, upToDate: false },
+    { stream, from: from + 1, next: end, upToDate: true },
+    { stream, from, next: end, upToDate: true },
+  ]) {
+    await note('scripted reconnect', revalidate(boundary, response), response);
+  }
   await note('scripted 410 without covering snapshot', 'expired');
   await repo.destroy();
   repo = await reader();
@@ -144,6 +167,7 @@ export async function replay(traffic) {
   await repo.destroy();
   return {
     steps,
+    restarts,
     final,
     authored,
     attempts,
