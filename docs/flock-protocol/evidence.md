@@ -1503,8 +1503,8 @@ npm install --ignore-scripts --save-exact --legacy-peer-deps \
 ```
 
 The following commands name scratch scripts. To repeat the experiment,
-recreate them from the calls and checks below. Each capture ran twice.
-Clocks and file checksums vary.
+recreate them from the calls and checks below. Each capture ran three times.
+Clocks, encoded sizes and file checksums can vary.
 
 ```sh
 node --no-warnings probe.mjs meta
@@ -1594,3 +1594,103 @@ bundles into a fresh snapshot copy, then repeat in reverse order.
 | <a id="e-mr10"></a>E-MR10 | Observed, separate fresh repository, `upsertDocMeta("session-f", {deleted:true, exists:false, e:false})` | `getMeta().exportJson()` showed true at `["e","session-f"]` and three separate field keys. `getDocMeta("session-f")` returned the patch under `meta` and top-level `deleted:false`. |
 
 _Table 20: Public metadata calls, replay and the injected reader control._
+
+### Independent reader checks
+
+The retained inputs below are base64. In an empty scratch directory run
+the block to recover both first snapshot objects (`metas`, `nameds`), both
+pairs of POST bodies (suffixes `1` and `2`) and the two unframed peer bundles
+(`b`, `c`). This bypasses clock variation on a fresh capture. Another
+metadata capture had a 532-byte snapshot with the same projected rows.
+
+```sh
+base64 --decode > metas <<'END'
+RkxLMg0AAAAeVLhwARkAAAD8AQAA+W0VHN4AAAB7ImtleV9wbGFuIjp7ImtleV9jb2x1bW5fY29k
+ZWNzIjpbInN0cmluZyIsInN0cmluZyIsInN0cmluZyJdfSwicmVjb3Jkc19ieV9rZXkiOnsib2Zm
+c2V0IjoyMjYsImxlbiI6MjAyfSwicmVjb3JkX2Nsb2NrX3JlZnMiOnsib2Zmc2V0Ijo0MjgsImxl
+biI6MTZ9LCJjbG9ja3NfYnlfcGVlciI6eyJvZmZzZXQiOjQ0NCwibGVuIjo1Mn0sInBlZXJzIjp7
+Im9mZnNldCI6NDk2LCJsZW4iOjEyfX0KAQAKDgJlAAJtYWNoaW5lLWIAFQJtAAJzZXNzaW9uLWQA
+AnRpdGxlAAAFBQkOPUsfai0BAqr/DwABAgFlBAFtBgACCnQ4KLUv/SB0fQEA+AltYWNoaW5lLWIJ
+c2Vzc2lvbi1hEWNvbW1lbnQtY2QFAEdgoIWGqej9qc8ShQkAAQUEbmFtZQEBdAEFdGl0bGUBA3g6
+eQEFdGl0bGUCAd8DBHRydWUEdHJ1ZQR0cnVlBWZhbHNlAyJCIgMiQSIEbnVsbAMiQyIDIkQiCgEA
+CgAKAwUKCAkIDQIIAgoBAAqutfvGqTQAs7X7xqk0AA8GCq61+8apNAYAAAIAAAAAAgEDQIaIBQEK
+Ag0IAwwCBwMBAAABAWGztfvGqTQ=
+END
+base64 --decode > meta1 <<'END'
+AAACoHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJlXCIsXCJtYWNoaW5lLWJcIl0iOnsiYyI6
+IjE3OTc4NjEwNzE1MzcsMyxhIiwiZCI6dHJ1ZX0sIltcImVcIixcInNlc3Npb24tYVwiXSI6eyJj
+IjoiMTc5Nzg2MTA3MTUzNCwwLGEiLCJkIjp0cnVlfSwiW1wiZVwiLFwic2Vzc2lvbi1jb21tZW50
+LWNcIl0iOnsiYyI6IjE3OTc4NjEwNzE1MzgsMSxhIiwiZCI6dHJ1ZX0sIltcImVcIixcInNlc3Np
+b24tZFwiXSI6eyJjIjoiMTc5Nzg2MTA3MTUzOSwwLGEiLCJkIjpmYWxzZX0sIltcIm1cIixcIm1h
+Y2hpbmUtYlwiLFwibmFtZVwiXSI6eyJjIjoiMTc5Nzg2MTA3MTUzOCwwLGEiLCJkIjoiQiJ9LCJb
+XCJtXCIsXCJzZXNzaW9uLWFcIixcInRcIl0iOnsiYyI6IjE3OTc4NjEwNzE1MzgsNSxhIn0sIltc
+Im1cIixcInNlc3Npb24tYVwiLFwidGl0bGVcIl0iOnsiYyI6IjE3OTc4NjEwNzE1MzcsMCxhIiwi
+ZCI6IkEifSwiW1wibVwiLFwic2Vzc2lvbi1hXCIsXCJ4OnlcIl0iOnsiYyI6IjE3OTc4NjEwNzE1
+MzcsMSxhIiwiZCI6bnVsbH0sIltcIm1cIixcInNlc3Npb24tY29tbWVudC1jXCIsXCJ0aXRsZVwi
+XSI6eyJjIjoiMTc5Nzg2MTA3MTUzOCwyLGEiLCJkIjoiQyJ9LCJbXCJtXCIsXCJzZXNzaW9uLWRc
+IixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODYxMDcxNTM4LDQsYSIsImQiOiJEIn19fQ==
+END
+base64 --decode > meta2 <<'END'
+AAAAXXsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxl
+XCJdIjp7ImMiOiIxNzk3ODYxMDcyMjQ2LDAsYSIsImQiOiJaIn19fQ==
+END
+base64 --decode > nameds <<'END'
+RkxLMg0AAAB88dYuARkAAAAdAQAAa82wbcoAAAB7ImtleV9wbGFuIjp7ImtleV9jb2x1bW5fY29k
+ZWNzIjpbInN0cmluZyJdfSwicmVjb3Jkc19ieV9rZXkiOnsib2Zmc2V0IjoyMDYsImxlbiI6MzB9
+LCJyZWNvcmRfY2xvY2tfcmVmcyI6eyJvZmZzZXQiOjIzNiwibGVuIjo3fSwiY2xvY2tzX2J5X3Bl
+ZXIiOnsib2Zmc2V0IjoyNDMsImxlbiI6MzB9LCJwZWVycyI6eyJvZmZzZXQiOjI3MywibGVuIjox
+Mn19AQEAAQMCawADAmsAAAMDBQgEAQEBAAABAWsBAQExAQEAAQABAAEBAAHOxPvGqTQAzsT7xqk0
+AAYCAc7E+8apNAAAAAEAAAEBYc7E+8apNA==
+END
+base64 --decode > named1 <<'END'
+AAAAQ3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJrXCJdIjp7ImMiOiIxNzk3ODYxMDczNDg2
+LDAsYSIsImQiOjF9fX0=
+END
+base64 --decode > named2 <<'END'
+AAAAQ3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJrXCJdIjp7ImMiOiIxNzk3ODYxMDc0MTk0
+LDAsYSIsImQiOjJ9fX0=
+END
+base64 --decode > b <<'END'
+eyJ2ZXJzaW9uIjowLCJlbnRyaWVzIjp7IltcIm1cIixcInNlc3Npb24tYVwiLFwiYlwiXSI6eyJj
+IjoiMTc5Nzg2MTA3NTA3NSwwLGIiLCJkIjoiYiJ9LCJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRp
+dGxlXCJdIjp7ImMiOiIxNzk3ODYxMDc1MDc2LDAsYiIsImQiOiJiIn19fQ==
+END
+base64 --decode > c <<'END'
+eyJ2ZXJzaW9uIjowLCJlbnRyaWVzIjp7IltcIm1cIixcInNlc3Npb24tYVwiLFwiY1wiXSI6eyJj
+IjoiMTc5Nzg2MTA3NTA3OCwwLGMiLCJkIjoiYyJ9LCJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRp
+dGxlXCJdIjp7ImMiOiIxNzk3ODYxMDc1MDc4LDEsYyIsImQiOiJjIn19fQ==
+END
+```
+
+Recreate the scratch `verify.cjs` with Node's file, strict assertion and
+Zstandard facilities alone. Run `node verify.cjs` in the input directory.
+Use the following checks, restricted to these single-table, single-peer
+snapshots with one record group and string keys.
+
+1. Read the [snapshot](snapshot-format.md#reading-procedure) descriptor,
+   unpack key lengths, expand string runs and decompress compressed strings.
+   Join values by bitmap and clocks by ordinal. Check inverse row references.
+   Compare all keys, clocks, and value presence and contents with POST 1.
+2. Concatenate the POST bodies after splitting the first after two bytes
+   and the second after nine. Consume complete length-prefixed items, parse
+   each bundle and merge by full tuple and clock. Compare the result with
+   snapshot plus POST 2. Project by the
+   [catalogue rules](../loro-documents/catalogue.md#reading-meta).
+3. Separately replace the snapshot existence winner for `session-a` with
+   `{"c":"1,0,a"}` before projection. For the merge check use the original
+   snapshot and fold bundles b and c in both orders.
+4. Starting at the stated covered position, require each record to begin
+   there and advance by its byte count. Exercise the failures in Table 21.
+   These are local verifier inputs. No request tested hosted retention.
+
+| Case | Input | Observed verifier result |
+| ---- | ----- | ------------------------ |
+| <a id="e-mr11"></a>E-MR11 | Both replay paths, including split items | All snapshot entries matched the first bundles. Both paths agreed at 773 and 142 respectively. Machine b was present with name B, session a present with title Z and null `x:y`, no `t`. Session d was deleted with retained title D. No comment or z row appeared. Named k was 2. |
+| <a id="e-mr12"></a>E-MR12 | Replacement control, then independent merge orders | Unknown with fields after replacement. Both orders agreed on all winners, including b, c and title c. |
+| <a id="e-mr13"></a>E-MR13 | Start at zero with only record two at 676, or start at 676 with a 410 or the 97-byte record shortened to 96 | Each was partial. Neither a gap nor a short item established a new cutoff. |
+| <a id="e-mr14"></a>E-MR14 | Record one from zero with known tip 773 | Complete through 676 and stale. |
+
+_Table 21: Observed outcomes of the independent fixture checks._
+
+These checks compare decoded entries. They do not qualify a general file
+validator, guarantee server history or cover other codec configurations.

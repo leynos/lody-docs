@@ -217,6 +217,11 @@ remains complete through its own cutoff and becomes stale when a newer
 boundary is known. Without a comparable latest boundary, freshness is
 unverified.
 
+Independent replay reproduced the rows on both paths
+([E-MR11](../flock-protocol/evidence.md#e-mr11)). The verifier also
+identified [partial views](../flock-protocol/evidence.md#e-mr13) and a
+[stale view](../flock-protocol/evidence.md#e-mr14).
+
 Hosted retention, snapshot coverage, alternate codecs and protected streams
 remain unestablished by these probes. For Murder this limits session
 catalogue coverage only. Machine and workspace Flocks can be read separately.
