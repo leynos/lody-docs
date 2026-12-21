@@ -1,4 +1,10 @@
-/** @file Run with node --test to check the store fixture and inject faults without Loro. */
+/**
+ * @file Run with node --test to check the store fixture and inject faults
+ * without Loro.
+ *
+ * Run with node --test. The tests inject malformed projections and compare
+ * exit behaviour without invoking published packages.
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';

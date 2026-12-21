@@ -1,4 +1,11 @@
-/** @file Consumer experiment over captured POST bodies. Offsets are synthetic byte counts. */
+/**
+ * @file Consumer experiment over captured POST bodies. Offsets are synthetic
+ * byte counts.
+ *
+ * Pass captured requests to replay to exercise a synthetic catalogue reader.
+ * Tests can use the coverage and projection checks without installing the
+ * reference packages.
+ */
 import { isDeepStrictEqual as equal } from 'node:util';
 import { restart, revalidate } from './recovery.mjs';
 import { load } from './common.mjs';

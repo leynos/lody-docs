@@ -1,4 +1,10 @@
-/** @file Check captured response scripts, coverage controls and read-only counterexamples. */
+/**
+ * @file Check captured response scripts, coverage controls and read-only
+ * counterexamples.
+ *
+ * Run with node --test. The suite compares saved traffic with query results
+ * and injects coverage and projection faults.
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -172,10 +178,11 @@ test('each interrupted worker rebuilds the durable prefix and recovers by resume
   for (const [i, r] of restarts.entries()) {
     const s = boundaries[i];
     const label = `${s.action} at ${s.durable}`;
+    assert.equal(r.freshness, 'unverified', 'A recovered prefix cannot prove freshness');
     assert.equal(r.durable, s.durable, `Recover only stored bytes for ${label}`);
     assert.equal(
-      r.status,
-      s.durable === s.end ? 'complete' : 'partial',
+      r.prefixCoverage,
+      s.durable === s.end ? 'through-old-cutoff' : 'partial',
       `Recovered coverage must match prefix for ${label}`,
     );
     assert.equal(r.received[0] ?? s.end, s.cursor, `Resume at saved cursor for ${label}`);
@@ -191,6 +198,13 @@ test('each interrupted worker rebuilds the durable prefix and recovers by resume
 
 test('observer detects local and transport attempts throughout the scripted lifecycle', () => {
   const { observer } = fixture.results;
+  assert.deepEqual(observer.initial.entries, {}, 'Creation must not seed authoring entries');
+  const writes = observer.events.filter((e) => e.event.by === 'local');
+  assert.ok(writes.length > 0, 'An actual local write must reach the recorder');
+  assert.ok(
+    writes.every((e) => e.stage === 'local-control' && e.event.docId === 'machine-control'),
+    'Only the deliberate control may author',
+  );
   assert.deepEqual(observer.attempted, [], 'No guarded call may precede the positive controls');
   assert.deepEqual(observer.calls, ['restoreDoc'], 'A deliberate restore must be caught');
   assert.deepEqual(

@@ -1,4 +1,11 @@
-/** @file Validate store captures against raw entries and observed query behaviour in probes and tests. */
+/**
+ * @file Validate store captures against raw entries and observed query
+ * behaviour in probes and tests.
+ *
+ * Call consistent with a serialized store report payload. It compares field
+ * projections, replay orders and synthetic key shapes without loading the
+ * upstream packages.
+ */
 import { isDeepStrictEqual as equal } from 'node:util';
 
 function projected({ raw, record, id }) {

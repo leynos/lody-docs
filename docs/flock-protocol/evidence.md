@@ -1814,7 +1814,7 @@ available as evidence.
 | <a id="e-mr22"></a>E-MR22 | Declared, `loro-repo` 0.25.0, `dist/index.d.ts` lines 190–206 | `observeDocs` “Subscribes and snapshots at the same boundary.” The result includes a watermark. The declaration describes a synchronous handoff. |
 | <a id="e-mr23"></a>E-MR23 | Observed, same capture, `nullable` | Snapshot field `kept` retained null. The second POST contained `explicit` with null data and `clear` without data. After bootstrap both had clocks alone. |
 | <a id="e-mr24"></a>E-MR24 | Scripted, same capture, `simulation.restarts` and reconnect steps | Thirteen fresh readers replayed their available prefixes then resumed at the saved cursor. All recovered the live title. An unconfirmed cutoff stayed stale and a discontinuity blocked resume. |
-| <a id="e-mr25"></a>E-MR25 | Observed against scripted fetch, same capture, `observer` | Two GETs returned the captured writer export. The ahead cache retained a deleted machine and a missing lookup. Separate controls intercepted restore and refused four outbound requests with 403. |
+| <a id="e-mr25"></a>E-MR25 | Observed against scripted fetch, same capture, `observer` | Two GETs returned the captured writer export. The ahead cache retained a deleted machine and a missing lookup. Separate controls intercepted restore and refused four outbound requests with 403. The initial export was empty. A separate local upsert delivered existence and metadata events. |
 
 _Table 23: Observer controls and repository interfaces._
 

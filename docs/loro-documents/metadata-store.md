@@ -184,8 +184,10 @@ The [replacement experiment](../flock-protocol/evidence.md#e-mr24)
 creates a fresh repository before storage and at each storage, import,
 publication and checkpoint boundary for three records. Each gets the
 durable prefix only, then reads from the old cursor, possibly repeating
-a record. `status` in each restart describes the recovered prefix,
-`query` its lookup and `record` and `scan` the resumed view. Reconnect
+a record. `prefixCoverage` describes stored bytes
+through the old cutoff. Freshness stays unverified even with all those
+bytes. `query` describes the recovered lookup and `record` and `scan` the
+resumed view. Reconnect
 checks the scripted stream, requested cursor, next offset and freshness
 flag. A matching old counter alone cannot clear stale status.
 
@@ -228,8 +230,13 @@ GETs of the captured JSON export, separate from the Streams join control.
 The cache starts ahead for a deleted machine. Neither that machine nor
 a missing one was restored. Positive controls attempt restoration, stream
 creation, append, snapshot upload and presence publication. This covers
-the selected APIs and fetch boundary only. Other transports, direct
-Flock writes and real daemon initialization still need qualification.
+the selected APIs and fetch boundary only. The experiment guards public
+Flock put and delete during measured creation, then attaches the watcher
+and records the initial export before importing the cache. An unguarded
+control on a separate repository delivers actual local events to the same
+listener ([E-MR25](../flock-protocol/evidence.md#e-mr25)). Internal
+operations outside those hooks, other transports and daemon startup still
+need qualification.
 
 | Capability | Decision for the tested profile |
 | --- | --- |

@@ -1,4 +1,10 @@
-/** @file In-memory Streams script. No request is forwarded. */
+/**
+ * @file In-memory Streams script. No request is forwarded.
+ *
+ * Use room and ahead from the transport probe in an isolated process. They
+ * supply scripted responses and retain request bytes for independent
+ * inspection.
+ */
 import { setTimeout as delay } from 'node:timers/promises';
 import { load } from './common.mjs';
 const offset = (n) => String(n).padStart(16, '0');
@@ -12,7 +18,7 @@ function multipart(parts) {
     Buffer.from('--abc--\r\n'),
   ]);
 }
-function server() {
+export function server() {
   const traffic = [],
     records = [];
   let snapshot,
@@ -37,7 +43,8 @@ function server() {
       records.push(body);
       next += body.length;
     }
-    if (pathname.includes('/snapshot/') && !snapshot) {
+    const publishes = method === 'PUT' && pathname.includes('/snapshot/');
+    if (publishes && !snapshot) {
       snapshot = body;
       cut = next;
       count = records.length;

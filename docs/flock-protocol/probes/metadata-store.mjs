@@ -1,4 +1,10 @@
-/** @file Run with Node from the scratch project to capture synthetic metadata and check the report. */
+/**
+ * @file Run with Node from the scratch project to capture synthetic metadata
+ * and check the report.
+ *
+ * Run with Node from the pinned scratch project. The probe creates disposable
+ * replicas and writes the comparison report to standard output.
+ */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { capture, load, report } from './metadata-store/common.mjs';
 import { consistent } from './metadata-store/check.mjs';

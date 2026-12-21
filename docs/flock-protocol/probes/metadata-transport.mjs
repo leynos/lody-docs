@@ -1,4 +1,9 @@
-/** @file Synthetic transport, reference imports and policy traces. */
+/**
+ * @file Synthetic transport, reference imports and policy traces.
+ *
+ * Run with Node from the pinned scratch project. This entry point replaces
+ * fetch during the experiment and emits both traffic and reader traces.
+ */
 import { isDeepStrictEqual as equal } from 'node:util';
 import { observe } from './metadata-store/observer.mjs';
 import { distinctions, recoveredAll } from './metadata-store/recovery.mjs';
@@ -43,7 +48,11 @@ process.exitCode = await report(
       recoveredAll(simulation),
       observer.attempted.length === 0,
       equal(observer.calls, ['restoreDoc']),
-      observer.events.every((e) => e.event.by !== 'local'),
+      equal(observer.initial.entries, {}),
+      observer.events
+        .filter((e) => e.stage !== 'local-control')
+        .every((e) => e.event.by !== 'local'),
+      observer.events.some((e) => e.stage === 'local-control' && e.event.by === 'local'),
       observer.traffic.filter((t) => t.stage !== 'control').every((t) => t.status === 200),
       observer.traffic.filter((t) => t.status === 403).length === 4,
       matches(named),

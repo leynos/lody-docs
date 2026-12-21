@@ -1,4 +1,11 @@
-/** @file Load scratch packages, sample queries and emit JSON for the metadata probes. */
+/**
+ * @file Load scratch packages, sample queries and emit JSON for the metadata
+ * probes.
+ *
+ * Import these helpers from either capture entry point. The current directory
+ * supplies the pinned packages. Errors and comparison failures have distinct
+ * exit statuses.
+ */
 import { setImmediate as tick } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

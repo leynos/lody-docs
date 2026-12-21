@@ -1,4 +1,11 @@
-/** @file Exercise replacement and reconnect against the captured synthetic log. */
+/**
+ * @file Exercise replacement and reconnect against the captured synthetic
+ * log.
+ *
+ * Use restart with a fresh reader factory and a recorded checkpoint. The
+ * helpers also check reconnect responses and value presence against captured
+ * bytes.
+ */
 import { isDeepStrictEqual as equal } from 'node:util';
 import { setImmediate as tick } from 'node:timers/promises';
 
@@ -33,7 +40,8 @@ export async function restart(reader, position, records) {
       cursor: position.cursor,
       recovered,
       query,
-      status: durable === position.end ? 'complete' : 'partial',
+      prefixCoverage: durable === position.end ? 'through-old-cutoff' : 'partial',
+      freshness: 'unverified',
       received: resume.map((r) => r.start),
       raw: f.exportJson(),
       record: await replica.getDocMeta('session-a'),
