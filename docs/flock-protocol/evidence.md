@@ -1486,3 +1486,86 @@ structural faults of [E-SF21](#e-sf21), V for the valid variations of
 
 _Table 18: The hand-made snapshot files, their bytes, and the package's
 response to each._
+
+## Workspace metadata probes
+
+These cases used synthetic data and public package calls. No application
+source, hosted workspace or production token was needed. The scratch project
+used Node.js 22.23.4 and npm 10.9.9. All six lockfile integrity strings matched
+[Table 13](#packages). Install in an empty directory with its own manifest.
+
+```sh
+printf '{}\n' > package.json
+npm install --ignore-scripts --save-exact --legacy-peer-deps \
+  @loro-dev/flock-wasm@0.5.0 @loro-dev/streams-crdt@0.20.0 \
+  @loro-dev/streams-client@0.12.2 loro-repo@0.25.0 loro-crdt@1.17.0 \
+  effect@4.0.2
+```
+
+The following commands name scratch scripts. To repeat the experiment,
+recreate them from the calls and checks below. Each capture ran twice.
+Clocks and file checksums vary.
+
+```sh
+node --no-warnings probe.mjs meta
+node --no-warnings probe.mjs named
+node --no-warnings cases.mjs
+node verify.cjs
+```
+
+### Transport and fixtures
+
+Use `LoroRepo.create({transportAdapter})` with a `StreamsTransportAdapter`
+from `loro-repo/transport/streams`. Set `baseUrl` to `https://test.invalid`,
+`bucketId` to `lody01`, `auth` to `dummy`, `createStreamIfMissing` to true,
+`metaStreamId` to `w:meta` and `flockDocStreamId` to a function returning
+`w:mf:b`. Both snapshot codec functions return their input. Enable snapshot
+upload, allow every attempt with `canUpload`, set `debounceMs` to 60 and set
+the minimum and maximum bytes since the remote snapshot to 0 and 1.
+
+Replace `globalThis.fetch` before creating the repository. Save request bodies
+before responding. As in [P7](#the-stand-in-server), count bytes from zero,
+pad offsets to 16 digits and return the next offset and up-to-date flag.
+Keep each POST as one record and retain the first snapshot PUT for bootstrap.
+Return 204 on writes and HEAD with the current offsets. Use the delivery
+formats in [E-F18](#e-f18) with multipart boundary `xyz`, an empty first
+part and snapshot offset `-1` until publication. Serve concatenated records
+from the requested offset. On live connections send a control event with
+cursor `c` followed by the byte count. Send record two to the waiting
+reader as a base64 data event followed by control, with the
+`stream-sse-data-encoding: base64` response header.
+
+For metadata, set peer `a` with `getMeta().setPeerId("a")`, then call
+`joinMetaRoom()`. After 100 ms call `upsertDocMeta` with these arguments in
+order, awaiting each call. Finish the batch with `deleteDoc("session-d")`.
+
+```js
+["session-a", {title: "A", "x:y": null, t: 1}]
+["machine-b", {name: "B"}]
+["session-comment-c", {title: "C"}]
+["session-d", {title: "D"}]
+["session-a", {t: undefined}]
+```
+
+For the control, use `openFlockDoc("b")`, set peer `a` on its `flock`, call
+`joinFlockDocRoom("b")` and put `1` at `["k"]`. In each run wait 600 ms for
+publication. Join a fresh reader, wait 100 ms, then change the original
+writer with `upsertDocMeta("session-a", {title: "Z"})` or `put(["k"], 2)`.
+After 600 ms compare that reader's `exportJson()` with a third replica
+joining from snapshot plus tail.
+
+| Case | Basis | Result |
+| ---- | ----- | ------ |
+| <a id="e-mr1"></a>E-MR1 | Declared, `loro-repo` 0.25.0, `dist/index.d.ts` line 188 and `dist/streams.d.ts` line 209 | The metadata handle is a Flock. The transport accepts a metadata stream ID. |
+| <a id="e-mr2"></a>E-MR2 | Documented, same package, README introduction | A client can fetch metadata before opening bodies. |
+| <a id="e-mr3"></a>E-MR3 | Observed, first PUT under `/ds/lody01/` | `w%3Ameta/snapshot/0000000000000676` held 533 bytes and `w%3Amf%3Ab/snapshot/0000000000000071` held 310. Both began `46 4c 4b 32 0d 00 00 00`. |
+| <a id="e-mr4"></a>E-MR4 | Observed, successive POST bodies | Metadata had prefixes `00 00 02 a0` and `00 00 00 5d`. The named control had `00 00 00 43` twice. Each length covered exactly one UTF-8 version 0 bundle. |
+| <a id="e-mr5"></a>E-MR5 | Observed, GET requests and replica exports | Both requested bootstrap, reads by offset and live SSE. The second reader moved from A to Z or 1 to 2. The late reader reached Z or 2. The stand-in supplied boundaries, history and offsets. |
+
+_Table 19: Metadata transport and named control under the identity codec._
+
+One captured second POST after its four length bytes was as follows.
+
+```json
+{"version":0,"entries":{"[\"m\",\"session-a\",\"title\"]":{"c":"1797861072246,0,a","d":"Z"}}}
+```
