@@ -7,7 +7,7 @@
  * bytes.
  *
  * The replay.mjs driver uses restart and revalidate to separate durable
- * prefixes from current views. The transport entry point uses recoveredAll
+ * prefixes from current views. The transport entry point uses views.mjs
  * and distinctions to check replacement and null behaviour.
  */
 import { isDeepStrictEqual as equal } from 'node:util';
@@ -54,15 +54,6 @@ export async function restart(reader, position, records) {
   } finally {
     await replica.destroy();
   }
-}
-
-export function recoveredAll({ steps, restarts, final }) {
-  const boundaries = steps.filter((s) => s.interruption);
-  if (!boundaries.length || boundaries.length !== restarts.length) return false;
-  return restarts.every((r, i) => {
-    const s = boundaries[i];
-    return equal([r.action, r.durable, r.cursor, r.raw], [s.action, s.durable, s.cursor, final]);
-  });
 }
 
 /** The transport control deliberately contrasts file null with update null. */

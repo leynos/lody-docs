@@ -10,15 +10,32 @@
  * completeViews. The statusOf function classifies coverage. The reader uses
  * common.mjs for loading and recovery.mjs for replacement and reconnect.
  */
-import { isDeepStrictEqual as equal } from 'node:util';
+import { matchesWriter } from './views.mjs';
 import { restart, revalidate } from './recovery.mjs';
 import { load } from './common.mjs';
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Only the tuple keys and clock forms used in these scripted rooms. */
+function checkEntry([key, value]) {
+  const tuple = JSON.parse(key);
+  if (!Array.isArray(tuple) || !tuple.length || !tuple.every((part) => typeof part === 'string')) {
+    throw new Error('invalid scripted key');
+  }
+  if (!isObject(value) || typeof value.c !== 'string' || !/^[0-9]+,[0-9]+,.+$/u.test(value.c)) {
+    throw new Error('invalid scripted entry');
+  }
+}
 
 export function decode(body) {
   const bytes = Buffer.from(body, 'base64');
   if (bytes.readUInt32BE() !== bytes.length - 4) throw new Error('incomplete or multiple items');
   const update = JSON.parse(bytes.subarray(4).toString());
-  if (update.version !== 0) throw new Error('unsupported version');
+  if (!isObject(update) || update.version !== 0) throw new Error('unsupported version');
+  if (!isObject(update.entries)) throw new Error('invalid entries');
+  for (const pair of Object.entries(update.entries)) checkEntry(pair);
   return { bytes: bytes.length, update };
 }
 
@@ -197,14 +214,5 @@ export async function replay(traffic) {
 /** Validate the single active session and title used in this transport script. */
 export function completeViews(steps, writer) {
   const complete = steps.filter((s) => s.status === 'complete');
-  const title = writer.entries['["m","session-a","title"]']?.d;
-  if (typeof title !== 'string' || writer.entries['["e","session-a"]']?.d !== true) return false;
-  const record = { meta: { title }, deleted: false };
-  const scan = [{ docId: 'session-a', ...record }];
-  return (
-    complete.length > 0 &&
-    complete.every((s) =>
-      equal({ raw: s.raw, record: s.record, scan: s.scan }, { raw: writer, record, scan }),
-    )
-  );
+  return complete.length > 0 && complete.every((s) => matchesWriter(s, writer));
 }

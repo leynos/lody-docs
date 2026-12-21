@@ -28,6 +28,31 @@ const fixture = JSON.parse(
   ),
 );
 const { meta, named, ahead, simulation } = fixture.results;
+test('correct framing does not excuse a malformed scripted update', () => {
+  const key = '["e","session-a"]';
+  for (const update of [
+    null,
+    [],
+    1,
+    { version: 1, entries: {} },
+    ...[
+      null,
+      [],
+      3,
+      { [key]: null },
+      { [key]: {} },
+      { [key]: { c: 'bad' } },
+      { '{}': { c: '1,0,a' } },
+    ].map((entries) => ({ version: 0, entries })),
+  ]) {
+    const payload = Buffer.from(JSON.stringify(update));
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(payload.length);
+    const frame = Buffer.concat([length, payload]).toString('base64');
+    assert.throws(() => decode(frame), /invalid|unsupported/, 'Reject a malformed update');
+  }
+});
+
 for (const [name, room] of Object.entries({ meta, named })) {
   test(`${name} reader receives the snapshot, tail and live item`, () => {
     verify(fixture.packages);

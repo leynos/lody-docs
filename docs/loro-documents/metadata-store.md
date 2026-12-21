@@ -68,7 +68,8 @@ string of a longer tuple as the field. Later assignments overwrite earlier
 ones within the patch. It converts undefined to null. The patch alone cannot
 distinguish a clear from stored null. Re-read the winning raw entry.
 
-**Observed.** In `synthetic`, direct Flock puts supplied the two-part
+**Observed.** In [`synthetic`](../flock-protocol/evidence.md#e-mr26), direct
+Flock puts supplied the two-part
 object. After querying between puts, the final repository query retained
 the first projection in both orders, despite both keys in the export.
 Do not generalize this cache observation to a format precedence rule.
@@ -97,7 +98,8 @@ explicit null data while retaining its clock. Compare the
 Check presence against the original bytes before relying on a cache.
 This run cannot identify the internal conversion step or qualify SQLite.
 
-In `concurrency`, two replicas imported the same seed. Both added a
+In [`concurrency`](../flock-protocol/evidence.md#e-mr27), two replicas
+imported the same seed. Both added a
 distinct field and replaced a shared title and nested object. One also
 deleted the document. Replaying full exports in either order and repeating
 the last preserved both additions and the deletion. The nested object
@@ -107,7 +109,8 @@ physical time, integer counter and then peer ID in UTF-8 byte order
 unequal entries with identical key and clock. No record-wide winner or
 ordering between membership and field visibility follows.
 
-After the second import in both orders, `immediate` still held the earlier
+After the second import in both orders,
+[`immediate`](../flock-protocol/evidence.md#e-mr27) still held the earlier
 metadata fields. The query after one event-loop turn agreed with the raw
 winners. This timing sample gives no guaranteed delay. Require an explicit
 handoff instead of sleeping before a scan.
@@ -122,7 +125,8 @@ concurrent clears, transaction failure and publication retries.
 
 ## Wire and recovery
 
-**Observed.** In [meta and named][wire], the first snapshot PUT carried
+**Observed.** In [meta and named][wire] ([E-MR28](../flock-protocol/evidence.md#e-mr28)),
+the first snapshot PUT carried
 an identity-coded FLK2 file. A fresh reader got that snapshot and the
 second update, then the live title via a base64 server-sent event.
 The POSTs carry a four-byte big-endian length and version-zero JSON.

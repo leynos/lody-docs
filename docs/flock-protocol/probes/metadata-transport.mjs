@@ -9,9 +9,10 @@
  * and replay.mjs results checked by recovery.mjs. This executable exports no
  * API.
  */
+import { recoveredAll } from './metadata-store/views.mjs';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { observe } from './metadata-store/observer.mjs';
-import { distinctions, recoveredAll } from './metadata-store/recovery.mjs';
+import { distinctions } from './metadata-store/recovery.mjs';
 import { report } from './metadata-store/common.mjs';
 import { room, ahead } from './metadata-store/wire.mjs';
 import { replay, decode, completeViews } from './metadata-store/replay.mjs';
@@ -50,7 +51,7 @@ process.exitCode = await report(
     [
       matches(meta),
       distinctions(nullable, decode),
-      recoveredAll(simulation),
+      recoveredAll(simulation, meta.writer),
       observer.attempted.length === 0,
       equal(observer.calls, ['restoreDoc']),
       equal(observer.initial.entries, {}),

@@ -1784,12 +1784,17 @@ streams._
 
 [Reproduction](../developers-guide.md#metadata-store-and-transport) uses
 the [six packages in Table 13](#packages). Their npm integrity values also
-match the pinned Lody pnpm lockfile. This is the resolved combination
+match the [pinned Lody lockfile][meta-lock]. The
+[repository resolution][meta-repo] selects the [Streams dependencies][meta-streams]
 despite the narrower Flock peer range in `loro-repo` 0.25.0. The probes
 use published exports and declarations. The distributed JavaScript and
 WebAssembly internals were outside this black-box investigation. No private
 server implementation, deployed retention policy or production trace was
 available as evidence.
+
+[meta-lock]: https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-lock.yaml
+[meta-repo]: https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-lock.yaml#L23439-L23456
+[meta-streams]: https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/pnpm-lock.yaml#L16179-L16185
 
 - [Store](probes/results-metadata-store.json) records public repository
   operations, synthetic direct puts and imports. Each step forces pending
@@ -1815,8 +1820,11 @@ available as evidence.
 | <a id="e-mr23"></a>E-MR23 | Observed, same capture, `nullable` | Snapshot field `kept` retained null. The second POST contained `explicit` with null data and `clear` without data. After bootstrap both had clocks alone. |
 | <a id="e-mr24"></a>E-MR24 | Scripted, same capture, `simulation.restarts` and reconnect steps | Thirteen fresh readers replayed their available prefixes then resumed at the saved cursor. All recovered the live title. An unconfirmed cutoff stayed stale and a discontinuity blocked resume. |
 | <a id="e-mr25"></a>E-MR25 | Observed against scripted fetch, same capture, `observer` | Two GETs returned the captured writer export. The ahead cache retained a deleted machine and a missing lookup. Separate controls intercepted restore and refused four outbound requests with 403. The initial export was empty. A separate local upsert delivered existence and metadata events. |
+| <a id="e-mr26"></a>E-MR26 | Observed, [store capture](probes/results-metadata-store.json), `synthetic` | With a query between puts, both mixed-key orders retained the first projection while both keys remained in the export. |
+| <a id="e-mr27"></a>E-MR27 | Observed, store capture, `concurrency.orders` | Both replay orders retained the distinct fields and deletion. One entire nested value won. The immediate second query retained earlier fields, while the next turn reflected the winners. |
+| <a id="e-mr28"></a>E-MR28 | Observed, [transport capture](probes/results-metadata-transport.json), `meta` and `named` traffic | Both rooms used identity-coded FLK2 snapshots and length-prefixed version-zero JSON POSTs. Scripted bootstrap served the snapshot plus the second update and the live event carried the third in base64. |
 
-_Table 23: Observer controls and repository interfaces._
+_Table 23: Observer controls, repository interfaces and replay observations._
 
 See the [metadata contract](../loro-documents/metadata-store.md) for the
 limits of these observations.

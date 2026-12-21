@@ -9,6 +9,7 @@
  * The recovery.mjs helpers restart and revalidate each synthetic prefix.
  * No test loads stored results or opens a deployed workspace.
  */
+import { recoveredAll } from './views.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { winners, permutations, generator } from '../../../../tests/metadata-store-merge.mjs';
@@ -16,7 +17,7 @@ import { dependencies, load, capture } from './common.mjs';
 import { observe } from './observer.mjs';
 import { room, ahead } from './wire.mjs';
 import { replay, completeViews, decode } from './replay.mjs';
-import { recoveredAll, distinctions, restart, revalidate } from './recovery.mjs';
+import { distinctions, restart, revalidate } from './recovery.mjs';
 
 dependencies();
 const { LoroRepo } = await load();
@@ -43,7 +44,7 @@ test('live package readers converge and ordinary join publishes', async (t) => {
     'Joining an ahead replica must expose publication',
   );
   const trace = await replay(meta.traffic);
-  assert.ok(recoveredAll(trace), 'Each replacement must recover');
+  assert.ok(recoveredAll(trace, meta.writer), 'Each replacement must recover');
   assert.ok(
     completeViews(trace.steps, meta.writer),
     'Every complete projection must match the writer',
@@ -137,17 +138,28 @@ function generatedBranches(n, pick) {
   const fields = ['status', 'a:b', 'a,b', 'π'];
   const shared = JSON.stringify(['m', id, fields[pick(fields.length)]]);
   return Array.from({ length: n }, (_, i) => {
-    // Give each peer two distinct clocks, as a real writer would.
+    // Give each peer three distinct clocks, as a real writer would.
     const c = `${100 + pick(3)},${pick(2)},peer-${i}`;
     const entry = pick(2) ? { c, d: pick(100) } : { c };
     return {
       version: 0,
       entries: {
+        [JSON.stringify(['e', id])]: { c: `50,0,peer-${i}`, d: true },
         [shared]: entry,
         [JSON.stringify(['m', id, `extra-${i}`])]: { c: `200,0,peer-${i}`, d: i },
       },
     };
   });
+}
+
+function expectedRecord(entries) {
+  if (!Object.keys(entries).length) return undefined;
+  const meta = {};
+  for (const [key, entry] of Object.entries(entries)) {
+    const [namespace, , field] = JSON.parse(key);
+    if (namespace === 'm' && Object.hasOwn(entry, 'd')) meta[field] = entry.d;
+  }
+  return { meta, deleted: false };
 }
 
 async function checkPrefix(order, pick) {
@@ -170,6 +182,14 @@ async function checkPrefix(order, pick) {
     'Replacement must recover exactly the available prefix',
   );
   assert.deepEqual(r.raw.entries, winners(order), 'Resume must replay all missing winners');
+  const record = expectedRecord(winners(order));
+  assert.deepEqual(
+    r.query,
+    expectedRecord(winners(order.slice(0, stored))),
+    'Query the stored prefix',
+  );
+  assert.deepEqual(r.record, record, 'Query the resumed winners');
+  assert.deepEqual(r.scan, [{ docId: id, ...record }], 'Scan the resumed winners');
   const response = { stream: position.stream, from: cursor, next: order.length, upToDate: true };
   assert.equal(
     revalidate(position, response),

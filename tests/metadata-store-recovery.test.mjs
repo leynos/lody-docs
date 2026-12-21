@@ -10,13 +10,13 @@
  * statusOf from replay.mjs, observe from observer.mjs and server from
  * wire.mjs. They check recovery decisions and export no API.
  */
+import { recoveredAll } from '../docs/flock-protocol/probes/metadata-store/views.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
   revalidate,
   restart,
-  recoveredAll,
   distinctions,
 } from '../docs/flock-protocol/probes/metadata-store/recovery.mjs';
 import { decode, statusOf } from '../docs/flock-protocol/probes/metadata-store/replay.mjs';
@@ -127,9 +127,22 @@ test('restart loads the available prefix and then resumes even across duplicates
 
 test('evidence checks reject damaged restart and null controls', () => {
   const { simulation, nullable } = structuredClone(results);
-  assert.ok(recoveredAll(simulation), 'All restart boundaries must recover');
+  assert.ok(recoveredAll(simulation, results.meta.writer), 'All restart boundaries must recover');
+  for (const field of ['query', 'record', 'scan', 'recovered']) {
+    const damaged = structuredClone(simulation);
+    damaged.restarts[1][field] = {};
+    assert.equal(
+      recoveredAll(damaged, results.meta.writer),
+      false,
+      `Reject stale ${field} even with correct raw data`,
+    );
+  }
   simulation.restarts[0].raw = {};
-  assert.equal(recoveredAll(simulation), false, 'Missing winners invalidate recovery');
+  assert.equal(
+    recoveredAll(simulation, results.meta.writer),
+    false,
+    'Missing winners invalidate recovery',
+  );
   assert.ok(distinctions(nullable, decode), 'Original update must discriminate clear and null');
   delete nullable.bootstrap.entries['["m","session-a","kept"]'];
   assert.equal(distinctions(nullable, decode), false, 'Missing snapshot null fails comparison');
