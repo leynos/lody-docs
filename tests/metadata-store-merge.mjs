@@ -1,7 +1,7 @@
 /**
  * @file Compute independent expected winners for metadata test cases.
  *
- * The package integration test and offline properties use compare and
+ * The package suite and offline properties share generator, permutations, compare and
  * winners to check per-key order, including peers containing commas.
  * The existing clock rule supplies parseClock for exact integer fields.
  * This module performs no import or generation of reference captures.
@@ -33,4 +33,12 @@ export function* permutations(items) {
   for (const item of items) {
     for (const suffix of permutations(items.filter((x) => x !== item))) yield [item, ...suffix];
   }
+}
+
+export function generator(seed) {
+  let state = seed;
+  return (limit) => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return Math.floor((state * limit) / 4294967296);
+  };
 }

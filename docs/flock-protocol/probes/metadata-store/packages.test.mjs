@@ -5,17 +5,18 @@
  * the developer guide. common.mjs verifies packages and loads the repository.
  * wire.mjs drives room and ahead against an in-memory server, observer.mjs
  * measures publication and replay.mjs reconstructs the captured stream.
- * The permutation test uses winners from metadata-store-merge.mjs.
+ * Generated branches use metadata-store-merge.mjs for expected winners.
+ * The recovery.mjs helpers restart and revalidate each synthetic prefix.
  * No test loads stored results or opens a deployed workspace.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { winners, permutations } from '../../../../tests/metadata-store-merge.mjs';
+import { winners, permutations, generator } from '../../../../tests/metadata-store-merge.mjs';
 import { dependencies, load, capture } from './common.mjs';
 import { observe } from './observer.mjs';
 import { room, ahead } from './wire.mjs';
 import { replay, completeViews, decode } from './replay.mjs';
-import { recoveredAll, distinctions } from './recovery.mjs';
+import { recoveredAll, distinctions, restart, revalidate } from './recovery.mjs';
 
 dependencies();
 const { LoroRepo } = await load();
@@ -130,4 +131,65 @@ test('all permutations of three partial updates converge with each branch duplic
     }
   }
   assert.equal(count, 18, 'Cover six orders and three choices of replayed update');
+});
+
+function generatedBranches(n, pick) {
+  const fields = ['status', 'a:b', 'a,b', 'π'];
+  const shared = JSON.stringify(['m', id, fields[pick(fields.length)]]);
+  return Array.from({ length: n }, (_, i) => {
+    // Give each peer two distinct clocks, as a real writer would.
+    const c = `${100 + pick(3)},${pick(2)},peer-${i}`;
+    const entry = pick(2) ? { c, d: pick(100) } : { c };
+    return {
+      version: 0,
+      entries: {
+        [shared]: entry,
+        [JSON.stringify(['m', id, `extra-${i}`])]: { c: `200,0,peer-${i}`, d: i },
+      },
+    };
+  });
+}
+
+async function checkPrefix(order, pick) {
+  const stored = pick(order.length + 1);
+  const cursor = pick(stored + 1);
+  const position = {
+    stored,
+    durable: stored,
+    cursor,
+    end: order.length,
+    worker: 1,
+    stream: 'w:meta',
+    action: 'generated',
+  };
+  const records = order.map((update, start) => ({ start, bytes: 1, update }));
+  const r = await restart(() => LoroRepo.create({}), position, records);
+  assert.deepEqual(
+    r.recovered.entries,
+    winners(order.slice(0, stored)),
+    'Replacement must recover exactly the available prefix',
+  );
+  assert.deepEqual(r.raw.entries, winners(order), 'Resume must replay all missing winners');
+  const response = { stream: position.stream, from: cursor, next: order.length, upToDate: true };
+  assert.equal(
+    revalidate(position, response),
+    cursor === order.length ? 'online' : 'blocked',
+    'Only a cursor at the cutoff may validate an empty resume',
+  );
+  assert.notEqual(
+    revalidate(position, { ...response, upToDate: false }),
+    'online',
+    'Unknown freshness must prevent validation',
+  );
+}
+
+test('generated updates converge in package readers across restarts and duplicates', async () => {
+  const pick = generator(20261221);
+  for (const n of [2, 3, 4]) {
+    for (let i = 0; i < 4; i++) {
+      const branches = generatedBranches(n, pick);
+      for (const order of permutations(branches))
+        await checkPrefix([...order, order[pick(n)]], pick);
+    }
+  }
 });

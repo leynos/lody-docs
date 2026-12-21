@@ -8,17 +8,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compare, winners, permutations } from './metadata-store-merge.mjs';
+import { compare, winners, generator } from './metadata-store-merge.mjs';
 import { statusOf } from '../docs/flock-protocol/probes/metadata-store/replay.mjs';
 import { encode } from '../docs/flock-protocol/probes/metadata-store/common.mjs';
 
-function generator(seed) {
-  let state = seed;
-  return (limit) => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return Math.floor((state * limit) / 4294967296);
-  };
-}
 const times = [0n, 1n, 2n ** 53n - 1n, 2n ** 53n, 2n ** 53n + 1n, 2n ** 63n - 1n];
 const peers = ['', 'a', 'a,b', 'a,c', 'a:b', 'π', '🚂', '\ue000', 'é'.repeat(64), 'x'.repeat(127)];
 test('comparison preserves integer precision and peer bytes at every tie level', () => {
@@ -42,7 +35,7 @@ test('comparison preserves integer precision and peer bytes at every tie level',
     }
 });
 
-test('generated field keys retain presence and commute across branch replay', () => {
+test('generated field keys retain presence through winner selection', () => {
   const pick = generator(26);
   for (let i = 0; i < 100; i++) {
     const tuple = ['m', peers[pick(peers.length)], peers[pick(peers.length)]];
@@ -54,13 +47,11 @@ test('generated field keys retain presence and commute across branch replay', ()
       return { entries: { [key]: entry } };
     });
     const expected = winners(updates);
-    for (const order of permutations(updates)) {
-      assert.deepEqual(
-        winners([...order, ...order]),
-        expected,
-        'Order and duplicates must preserve the greatest entry',
-      );
-    }
+    const max = updates
+      .map((u) => u.entries[key])
+      .sort(compare)
+      .at(-1);
+    assert.deepEqual(expected[key], max, 'The selected entry must match a sorted maximum');
     const value = expected[key];
     const patch = JSON.parse(JSON.stringify({ [key]: value.d }, encode));
     assert.deepEqual(
