@@ -314,3 +314,17 @@ _Table 5: Evidence under `packages/shared`._
 | <a id="e-d259"></a>E-D259 | `specs/loro-ephemeral-presence-channel.md` [98–101](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/specs/loro-ephemeral-presence-channel.md#L98-L101) | `4,000 writes` | Checked |
 
 _Table 6: Evidence under `specs/loro-ephemeral-presence-channel.md`._
+
+## Internal metadata
+
+| Id | Location | Decisive text | Basis |
+| -- | -------- | ------------- | ----- |
+| <a id="e-d260"></a>E-D260 | `apps/cli/src/lib/loro/doc.ts` [200–208](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/cli/src/lib/loro/doc.ts#L200-L208) | `repo.getMeta()` | Checked |
+| <a id="e-d261"></a>E-D261 | `apps/cli/src/lib/loro/doc.ts` [2213–2240](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/cli/src/lib/loro/doc.ts#L2213-L2240) | `restoreMachineDocument` | Checked |
+| <a id="e-d262"></a>E-D262 | `apps/cli/src/lib/loro/doc.ts` [3704–3708](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/cli/src/lib/loro/doc.ts#L3704-L3708) | `latestUserMsgId` | Checked |
+| <a id="e-d263"></a>E-D263 | `packages/components/src/lib/flock-existence.ts` [10–84](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/packages/components/src/lib/flock-existence.ts#L10-L84) | `setNormalizedMetadataValue` | Checked |
+| <a id="e-d264"></a>E-D264 | `packages/components/src/lib/doc-meta-batch.ts` [33–56](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/packages/components/src/lib/doc-meta-batch.ts#L33-L56) | `existenceByDocId` | Checked |
+| <a id="e-d265"></a>E-D265 | `packages/components/src/providers/local-window-bootstrap.ts` [60–97](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/packages/components/src/providers/local-window-bootstrap.ts#L60-L97) | `repo.getMeta().importJson` | Checked |
+| <a id="e-d266"></a>E-D266 | `apps/cli/src/lib/loro/streams-transport.ts` [85–125](https://github.com/LodyAI/Lody/blob/61bd9701a5ed6899a9f42787df682acfc3fd7d4b/apps/cli/src/lib/loro/streams-transport.ts#L85-L125) | `payloadProtectionNamespace` | Checked |
+
+_Table 7: Metadata readers, writers and transport configuration._
