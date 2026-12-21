@@ -2,6 +2,8 @@
  * @file Check captured response scripts, coverage controls and read-only
  * counterexamples.
  *
+ * These are offline unit tests. The package integration tests run through
+ * metadata-store-integration.test.mjs with a separate scratch installation.
  * Run with node --test. The suite compares saved traffic with query results
  * and injects coverage and projection faults.
  *

@@ -1,5 +1,5 @@
 /**
- * @file Consumer experiment over captured POST bodies. Offsets are synthetic
+ * @file Replay captured POST bodies for a synthetic consumer. Offsets are synthetic
  * byte counts.
  *
  * Pass captured requests to replay to exercise a synthetic catalogue reader.

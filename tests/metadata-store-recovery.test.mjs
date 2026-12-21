@@ -1,6 +1,8 @@
 /**
  * @file Exercise the synthetic recovery and observer helpers directly.
  *
+ * These are offline unit tests. The package integration tests run through
+ * metadata-store-integration.test.mjs with a separate scratch installation.
  * Run with node --test. A recording reader exposes the sequence of imports.
  * Bounded enumeration covers every progress combination in a small domain.
  *

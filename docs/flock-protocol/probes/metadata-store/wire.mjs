@@ -1,5 +1,5 @@
 /**
- * @file In-memory Streams script. No request is forwarded.
+ * @file Simulate Streams in memory. No request is forwarded.
  *
  * Use room and ahead from the transport probe in an isolated process. They
  * supply scripted responses and retain request bytes for independent

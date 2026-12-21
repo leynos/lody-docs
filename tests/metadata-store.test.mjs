@@ -2,6 +2,8 @@
  * @file Run with node --test to check the store fixture and inject faults
  * without Loro.
  *
+ * These are offline unit tests. The package integration tests run through
+ * metadata-store-integration.test.mjs with a separate scratch installation.
  * Run with node --test. The tests inject malformed projections and compare
  * exit behaviour without invoking published packages.
  *

@@ -132,8 +132,9 @@ callers.
 
 ## 5. The probes
 
-No gate executes a probe. Treat the result files as evidence: do not edit them
-unless the probe has been run again.
+By default the gates use recorded evidence. Regenerate result files only
+by running their probes. The metadata integration test can also run the
+public commands from a supplied scratch installation.
 
 ### The RPC probes
 
@@ -167,7 +168,18 @@ both reports against the
 Compare decoded results, allowing clocks, offsets and bytes to vary.
 After successful reproduction copy the unedited outputs beside the probes.
 From the checkout run `node --test tests/metadata-store*.test.mjs` and
-the usual gates. These tests read fixtures without installing Loro.
+the usual gates. The offline unit tests read fixtures without installing
+Loro. To include the public command and filesystem reopen tests in the
+Node gate, run this from the checkout with the absolute scratch path.
+
+```sh
+make test-node METADATA_PROBE_DIR=/path/to/scratch
+```
+
+Without that variable the integration tests report a skip. A supplied
+directory with missing or mismatched packages fails the tests. Use only a
+trusted installation. The tests execute its package code in child processes
+and leave the recorded results untouched.
 
 ### The Flock write clock probe
 

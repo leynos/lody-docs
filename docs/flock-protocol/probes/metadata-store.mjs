@@ -1,6 +1,5 @@
 /**
- * @file Run with Node from the scratch project to capture synthetic metadata
- * and check the report.
+ * @file Capture synthetic metadata and check the report.
  *
  * Run with Node from the pinned scratch project. The probe creates disposable
  * replicas and writes the comparison report to standard output.

@@ -1,5 +1,5 @@
 /**
- * @file Synthetic transport, reference imports and policy traces.
+ * @file Capture synthetic traffic, reference imports and policy traces.
  *
  * Run with Node from the pinned scratch project. This entry point replaces
  * fetch during the experiment and emits both traffic and reader traces.

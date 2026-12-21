@@ -65,6 +65,15 @@ test('live package readers converge and ordinary join publishes', async (t) => {
     result.events.some((e) => e.stage === 'local-control' && e.event.by === 'local'),
     'A real local write must be detected',
   );
+  assert.deepEqual(
+    result.views.map((v) => v.stage),
+    ['bootstrap', 'reconnect'],
+    'Require both observer reads',
+  );
+  assert.ok(
+    result.events.filter((e) => e.stage !== 'local-control').every((e) => e.event.by !== 'local'),
+    'Reject local events outside the deliberate control',
+  );
   for (const view of result.views) {
     assert.equal(view.deleted.deleted, true, 'Deleted machine must stay deleted');
     assert.equal(view.missing, undefined, 'Missing machine must stay missing');
