@@ -21,11 +21,12 @@ Every document has two separately stored parts
   repository's metadata store, which replicates through the workspace
   metadata stream. Reading it does not open the document.
 
-The metadata store also holds an existence index. A scan of keys under the
-prefix `e` yields the room identifiers of every live document without
-materializing any metadata values ([E-D81](evidence.md#e-d81)).
-A record counts as deleted when its `exists`, `e`, or `deleted` flag says so
-([E-D212](evidence.md#e-d212)).
+The metadata store also holds an existence index. A scan under the tuple
+prefix `["e"]` can select live room identifiers by their Boolean values
+([E-D81](evidence.md#e-d81), [reader rules](#reading-meta)).
+The application also interprets `exists`, `e` and `deleted` flags
+([E-D212](evidence.md#e-d212)). These flags are separate from the wire
+index.
 
 This split shapes everything else. Lists, scans, and dispatch decisions read
 metadata and the existence index; only the handful of sessions that need
@@ -131,6 +132,101 @@ _Table 2: Flock documents that share the workspace repository._
 Sources: [E-D255](evidence.md#e-d255),
 [E-D213](evidence.md#e-d213),
 [E-D178](evidence.md#e-d178).
+
+## Reading `:meta`
+
+A native named Flock reader can reuse all three layers below for the tested
+plaintext configuration. The catalogue projection is specific to `:meta`.
+The package declares a Flock handle and documents metadata access before
+body access ([E-MR1 and E-MR2](../flock-protocol/evidence.md#e-mr1)).
+The transport conclusions come from observations with synthetic rooms.
+
+| Layer | What the reader can reuse | Evidence |
+| ----- | ------------------------- | -------- |
+| [Snapshot, #8](../flock-protocol/snapshot-format.md) | Apply the configured snapshot decoder, then read the FLK2 file. Both controls used an identity codec. | [E-MR3](../flock-protocol/evidence.md#e-mr3) |
+| [Updates, #9](../flock-protocol/replication.md#json-update-bundles) | Decode each version 0 bundle and merge clocked entries. Preserve value presence before import. | [E-MR4](../flock-protocol/evidence.md#e-mr4) |
+| [Framing, #13](../flock-protocol/replication.md#delivery) | Unwrap multipart bootstrap, offset bytes or live events. Read four-byte big-endian lengths on update items only. | [E-MR4 and E-MR5](../flock-protocol/evidence.md#e-mr4) |
+
+_Table 3: Observed compatibility with the named Flock reader._
+
+### From tuples to rows
+
+Decode the whole tuple before matching it. Its second string is the room ID,
+including its prefix. For instance, `["e","session-a"]` and
+`["m","session-a","x:y"]` refer to the same session. Neither the bare suffix
+`a` nor its body stream `w:s:a` occurs in that position. The colon belongs
+to one field name. Group `["e","machine-b"]` with
+`["m","machine-b","name"]` the same way. Take field values from the entry
+data, separate from Flock's optional entry metadata.
+
+Apply the [document kinds](#document-kinds) rule before listing rows.
+Require a non-empty suffix after `session-` and exclude `session-comment-`
+even with a true existence value. Recognize `machine-<machineId>` without
+requiring a body. The observed producer emitted only the two tuple shapes
+above ([E-MR6](../flock-protocol/evidence.md#e-mr6)). Other producers or
+older stores may differ. Flag unfamiliar shapes that could affect the scan
+and withhold a completeness claim until their meaning is known.
+
+Resolve each full key by the named Flock clock rule before grouping fields.
+In both replay orders, independent fields of one session survived and the
+later clock won the shared title ([E-MR9](../flock-protocol/evidence.md#e-mr9),
+observed). Retain clocks even for cleared keys to prevent older data from
+resurfacing.
+
+| Winning entry | Reader decision |
+| ------------- | --------------- |
+| Existence data is Boolean true | Present, even without fields. |
+| Existence data is Boolean false | Deleted. Retained fields cannot restore membership. |
+| No existence key | Unknown. A covered scan establishes no current entry, with no evidence of a past deletion. |
+| Clocked existence key without data | Unknown. Retain the tombstone separately from absence. |
+| Other existence value | Unknown. Report the unsupported value. |
+| Field with a clock and no data | Cleared. Omit the field from the projected values. |
+| Field with explicit JSON `null` | Keep the field and its null value. |
+
+_Table 4: Reader decisions from [observations E-MR6 to
+E-MR8](../flock-protocol/evidence.md#e-mr6). Unknown is a conservative
+classification. Only the injected control supplied an existence tombstone._
+
+Present and deleted describe index membership. In a separate fixture,
+fields named `deleted`, `exists` and `e` disagreed with the index. The
+repository still reported a present record
+([E-MR10](../flock-protocol/evidence.md#e-mr10), observed). Keep these fields
+separate. Which rows a particular application displays under conflicting
+flags remains unestablished.
+
+In update JSON, test for a `d` member. In snapshots, test the value presence
+bit. In particular, JSON import in the tested package discarded explicit
+null while file import preserved it
+([E-MR7](../flock-protocol/evidence.md#e-mr7), observed). Compare against the
+bytes when checking a native reader.
+
+### Coverage and freshness
+
+Use the [history rules](../flock-protocol/replication.md#history-coverage)
+for this stream. Report the applied cutoff alongside the catalogue. A view
+is complete through that cutoff only after continuous decoded replay from
+the origin, or a trusted covering snapshot followed by a continuous decoded
+tail, and a full scan of relevant keys at that same stable revision. Include
+field-only IDs among unknowns. An index-only scan cannot find them.
+
+A known gap, uncovered `410`, incomplete item at the cutoff, failed decode
+or interrupted scan leaves a partial result. If continuity or snapshot
+coverage cannot be established, report coverage as indeterminate. Never
+translate a transport error into an empty catalogue. A complete older view
+remains complete through its own cutoff and becomes stale when a newer
+boundary is known. Without a comparable latest boundary, freshness is
+unverified.
+
+Independent replay reproduced the rows on both paths
+([E-MR11](../flock-protocol/evidence.md#e-mr11)). The verifier also
+identified [partial views](../flock-protocol/evidence.md#e-mr13) and a
+[stale view](../flock-protocol/evidence.md#e-mr14).
+
+Hosted retention, snapshot coverage, alternate codecs and protected streams
+remain unestablished by these probes. For Murder this limits session
+catalogue coverage only. Machine and workspace Flocks can be read separately.
+Writer operations and crash recovery remain with
+[issue #2](https://github.com/leynos/lody-docs/issues/2).
 
 ## Session lifetime
 

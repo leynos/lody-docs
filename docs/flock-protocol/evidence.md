@@ -1486,3 +1486,211 @@ structural faults of [E-SF21](#e-sf21), V for the valid variations of
 
 _Table 18: The hand-made snapshot files, their bytes, and the package's
 response to each._
+
+## Workspace metadata probes
+
+These cases used synthetic data and public package calls. No application
+source, hosted workspace or production token was needed. The scratch project
+used Node.js 22.23.4 and npm 10.9.9. All six lockfile integrity strings matched
+[Table 13](#packages). Install in an empty directory with its own manifest.
+
+```sh
+printf '{}\n' > package.json
+npm install --ignore-scripts --save-exact --legacy-peer-deps \
+  @loro-dev/flock-wasm@0.5.0 @loro-dev/streams-crdt@0.20.0 \
+  @loro-dev/streams-client@0.12.2 loro-repo@0.25.0 loro-crdt@1.17.0 \
+  effect@4.0.2
+```
+
+The following commands name scratch scripts. To repeat the experiment,
+recreate them from the calls and checks below. Each capture ran three times.
+Clocks, encoded sizes and file checksums can vary.
+
+```sh
+node --no-warnings probe.mjs meta
+node --no-warnings probe.mjs named
+node --no-warnings cases.mjs
+node verify.cjs
+```
+
+### Transport and fixtures
+
+Use `LoroRepo.create({transportAdapter})` with a `StreamsTransportAdapter`
+from `loro-repo/transport/streams`. Set `baseUrl` to `https://test.invalid`,
+`bucketId` to `lody01`, `auth` to `dummy`, `createStreamIfMissing` to true,
+`metaStreamId` to `w:meta` and `flockDocStreamId` to a function returning
+`w:mf:b`. Both snapshot codec functions return their input. Enable snapshot
+upload, allow every attempt with `canUpload`, set `debounceMs` to 60 and set
+the minimum and maximum bytes since the remote snapshot to 0 and 1.
+
+Replace `globalThis.fetch` before creating the repository. Save request bodies
+before responding. As in [P7](#the-stand-in-server), count bytes from zero,
+pad offsets to 16 digits and return the next offset and up-to-date flag.
+Keep each POST as one record and retain the first snapshot PUT for bootstrap.
+Return 204 on writes and HEAD with the current offsets. Use the delivery
+formats in [E-F18](#e-f18) with multipart boundary `xyz`, an empty first
+part and snapshot offset `-1` until publication. Serve concatenated records
+from the requested offset. On live connections send a control event with
+cursor `c` followed by the byte count. Send record two to the waiting
+reader as a base64 data event followed by control, with the
+`stream-sse-data-encoding: base64` response header.
+
+For metadata, set peer `a` with `getMeta().setPeerId("a")`, then call
+`joinMetaRoom()`. After 100 ms call `upsertDocMeta` with these arguments in
+order, awaiting each call. Finish the batch with `deleteDoc("session-d")`.
+
+```js
+["session-a", {title: "A", "x:y": null, t: 1}]
+["machine-b", {name: "B"}]
+["session-comment-c", {title: "C"}]
+["session-d", {title: "D"}]
+["session-a", {t: undefined}]
+```
+
+For the control, use `openFlockDoc("b")`, set peer `a` on its `flock`, call
+`joinFlockDocRoom("b")` and put `1` at `["k"]`. In each run wait 600 ms for
+publication. Join a fresh reader, wait 100 ms, then change the original
+writer with `upsertDocMeta("session-a", {title: "Z"})` or `put(["k"], 2)`.
+After 600 ms compare that reader's `exportJson()` with a third replica
+joining from snapshot plus tail.
+
+| Case | Basis | Result |
+| ---- | ----- | ------ |
+| <a id="e-mr1"></a>E-MR1 | Declared, `loro-repo` 0.25.0, `dist/index.d.ts` line 188 and `dist/streams.d.ts` line 209 | The metadata handle is a Flock. The transport accepts a metadata stream ID. |
+| <a id="e-mr2"></a>E-MR2 | Documented, same package, README introduction | A client can fetch metadata before opening bodies. |
+| <a id="e-mr3"></a>E-MR3 | Observed, first PUT under `/ds/lody01/` | `w%3Ameta/snapshot/0000000000000676` held 533 bytes and `w%3Amf%3Ab/snapshot/0000000000000071` held 310. Both began `46 4c 4b 32 0d 00 00 00`. |
+| <a id="e-mr4"></a>E-MR4 | Observed, successive POST bodies | Metadata had prefixes `00 00 02 a0` and `00 00 00 5d`. The named control had `00 00 00 43` twice. Each length covered exactly one UTF-8 version 0 bundle. |
+| <a id="e-mr5"></a>E-MR5 | Observed, GET requests and replica exports | Both requested bootstrap, reads by offset and live SSE. The second reader moved from A to Z or 1 to 2. The late reader reached Z or 2. The stand-in supplied boundaries, history and offsets. |
+
+_Table 19: Metadata transport and named control under the identity codec._
+
+One captured second POST after its four length bytes was as follows.
+
+```json
+{"version":0,"entries":{"[\"m\",\"session-a\",\"title\"]":{"c":"1797861072246,0,a","d":"Z"}}}
+```
+
+### Metadata winners
+
+For `cases.mjs`, take the first metadata snapshot and the first POST body
+without its four-byte prefix. Use a fresh `LoroRepo.create({})` per trial.
+Compare `getMeta().exportJson()` before transmission and after `importFile`
+or `importJson` of the parsed bundle. Query `getDocMeta` for `session-d` and
+the never written `session-z`. In a separate snapshot copy inject a
+tombstone with `getMeta().delete(["e", "session-a"])`.
+
+Import the first snapshot into two independent repositories. Set peer IDs
+to `b` and `c` respectively. On each call `upsertDocMeta("session-a", patch)`
+using `{b: "b", title: "b"}` and `{c: "c", title: "c"}` respectively.
+From each export keep only entries clocked by that peer. Import both
+bundles into a fresh snapshot copy, then repeat in reverse order.
+
+| Case | Basis | Result |
+| ---- | ----- | ------ |
+| <a id="e-mr6"></a>E-MR6 | Observed, first metadata export and POST | Four `["e", id]` keys, true for `machine-b`, `session-a` and `session-comment-c`, false for `session-d`. Six `["m", id, field]` keys. Machine `name` held B. Session a had `title` A, `t` cleared and `x:y` null. Comment c and deleted session d retained titles C and D. No other shapes appeared. |
+| <a id="e-mr7"></a>E-MR7 | Observed, value bytes and replay | Snapshot value column began `01 df 03`. Bit 5 was clear for `t`, bit 7 set for `x:y` with `04 6e 75 6c 6c`. Both exports after import retained false for d and the clock alone for t. Only file import kept null. The POST contained `"d":null` for `x:y`, but JSON import left just its clock. |
+| <a id="e-mr8"></a>E-MR8 | Observed, repository queries and injected control | Session d returned `deleted: true` with title D. Session z had no key and returned `undefined`. After injection the existence entry for a had a clock alone and the query returned `undefined` despite surviving fields. |
+| <a id="e-mr9"></a>E-MR9 | Observed, both orders | Both returned b and c fields and title c with `deleted: false`. In the retained run the title clocks were `1797861075076,0,b` and `1797861075078,1,c`. |
+| <a id="e-mr10"></a>E-MR10 | Observed, separate fresh repository, `upsertDocMeta("session-f", {deleted:true, exists:false, e:false})` | `getMeta().exportJson()` showed true at `["e","session-f"]` and three separate field keys. `getDocMeta("session-f")` returned the patch under `meta` and top-level `deleted:false`. |
+
+_Table 20: Public metadata calls, replay and the injected reader control._
+
+### Independent reader checks
+
+The retained inputs below are base64. In an empty scratch directory run
+the block to recover both first snapshot objects (`metas`, `nameds`), both
+pairs of POST bodies (suffixes `1` and `2`) and the two unframed peer bundles
+(`b`, `c`). This bypasses clock variation on a fresh capture. Another
+metadata capture had a 532-byte snapshot with the same projected rows.
+
+```sh
+base64 --decode > metas <<'END'
+RkxLMg0AAAAeVLhwARkAAAD8AQAA+W0VHN4AAAB7ImtleV9wbGFuIjp7ImtleV9jb2x1bW5fY29k
+ZWNzIjpbInN0cmluZyIsInN0cmluZyIsInN0cmluZyJdfSwicmVjb3Jkc19ieV9rZXkiOnsib2Zm
+c2V0IjoyMjYsImxlbiI6MjAyfSwicmVjb3JkX2Nsb2NrX3JlZnMiOnsib2Zmc2V0Ijo0MjgsImxl
+biI6MTZ9LCJjbG9ja3NfYnlfcGVlciI6eyJvZmZzZXQiOjQ0NCwibGVuIjo1Mn0sInBlZXJzIjp7
+Im9mZnNldCI6NDk2LCJsZW4iOjEyfX0KAQAKDgJlAAJtYWNoaW5lLWIAFQJtAAJzZXNzaW9uLWQA
+AnRpdGxlAAAFBQkOPUsfai0BAqr/DwABAgFlBAFtBgACCnQ4KLUv/SB0fQEA+AltYWNoaW5lLWIJ
+c2Vzc2lvbi1hEWNvbW1lbnQtY2QFAEdgoIWGqej9qc8ShQkAAQUEbmFtZQEBdAEFdGl0bGUBA3g6
+eQEFdGl0bGUCAd8DBHRydWUEdHJ1ZQR0cnVlBWZhbHNlAyJCIgMiQSIEbnVsbAMiQyIDIkQiCgEA
+CgAKAwUKCAkIDQIIAgoBAAqutfvGqTQAs7X7xqk0AA8GCq61+8apNAYAAAIAAAAAAgEDQIaIBQEK
+Ag0IAwwCBwMBAAABAWGztfvGqTQ=
+END
+base64 --decode > meta1 <<'END'
+AAACoHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJlXCIsXCJtYWNoaW5lLWJcIl0iOnsiYyI6
+IjE3OTc4NjEwNzE1MzcsMyxhIiwiZCI6dHJ1ZX0sIltcImVcIixcInNlc3Npb24tYVwiXSI6eyJj
+IjoiMTc5Nzg2MTA3MTUzNCwwLGEiLCJkIjp0cnVlfSwiW1wiZVwiLFwic2Vzc2lvbi1jb21tZW50
+LWNcIl0iOnsiYyI6IjE3OTc4NjEwNzE1MzgsMSxhIiwiZCI6dHJ1ZX0sIltcImVcIixcInNlc3Np
+b24tZFwiXSI6eyJjIjoiMTc5Nzg2MTA3MTUzOSwwLGEiLCJkIjpmYWxzZX0sIltcIm1cIixcIm1h
+Y2hpbmUtYlwiLFwibmFtZVwiXSI6eyJjIjoiMTc5Nzg2MTA3MTUzOCwwLGEiLCJkIjoiQiJ9LCJb
+XCJtXCIsXCJzZXNzaW9uLWFcIixcInRcIl0iOnsiYyI6IjE3OTc4NjEwNzE1MzgsNSxhIn0sIltc
+Im1cIixcInNlc3Npb24tYVwiLFwidGl0bGVcIl0iOnsiYyI6IjE3OTc4NjEwNzE1MzcsMCxhIiwi
+ZCI6IkEifSwiW1wibVwiLFwic2Vzc2lvbi1hXCIsXCJ4OnlcIl0iOnsiYyI6IjE3OTc4NjEwNzE1
+MzcsMSxhIiwiZCI6bnVsbH0sIltcIm1cIixcInNlc3Npb24tY29tbWVudC1jXCIsXCJ0aXRsZVwi
+XSI6eyJjIjoiMTc5Nzg2MTA3MTUzOCwyLGEiLCJkIjoiQyJ9LCJbXCJtXCIsXCJzZXNzaW9uLWRc
+IixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODYxMDcxNTM4LDQsYSIsImQiOiJEIn19fQ==
+END
+base64 --decode > meta2 <<'END'
+AAAAXXsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxl
+XCJdIjp7ImMiOiIxNzk3ODYxMDcyMjQ2LDAsYSIsImQiOiJaIn19fQ==
+END
+base64 --decode > nameds <<'END'
+RkxLMg0AAAB88dYuARkAAAAdAQAAa82wbcoAAAB7ImtleV9wbGFuIjp7ImtleV9jb2x1bW5fY29k
+ZWNzIjpbInN0cmluZyJdfSwicmVjb3Jkc19ieV9rZXkiOnsib2Zmc2V0IjoyMDYsImxlbiI6MzB9
+LCJyZWNvcmRfY2xvY2tfcmVmcyI6eyJvZmZzZXQiOjIzNiwibGVuIjo3fSwiY2xvY2tzX2J5X3Bl
+ZXIiOnsib2Zmc2V0IjoyNDMsImxlbiI6MzB9LCJwZWVycyI6eyJvZmZzZXQiOjI3MywibGVuIjox
+Mn19AQEAAQMCawADAmsAAAMDBQgEAQEBAAABAWsBAQExAQEAAQABAAEBAAHOxPvGqTQAzsT7xqk0
+AAYCAc7E+8apNAAAAAEAAAEBYc7E+8apNA==
+END
+base64 --decode > named1 <<'END'
+AAAAQ3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJrXCJdIjp7ImMiOiIxNzk3ODYxMDczNDg2
+LDAsYSIsImQiOjF9fX0=
+END
+base64 --decode > named2 <<'END'
+AAAAQ3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJrXCJdIjp7ImMiOiIxNzk3ODYxMDc0MTk0
+LDAsYSIsImQiOjJ9fX0=
+END
+base64 --decode > b <<'END'
+eyJ2ZXJzaW9uIjowLCJlbnRyaWVzIjp7IltcIm1cIixcInNlc3Npb24tYVwiLFwiYlwiXSI6eyJj
+IjoiMTc5Nzg2MTA3NTA3NSwwLGIiLCJkIjoiYiJ9LCJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRp
+dGxlXCJdIjp7ImMiOiIxNzk3ODYxMDc1MDc2LDAsYiIsImQiOiJiIn19fQ==
+END
+base64 --decode > c <<'END'
+eyJ2ZXJzaW9uIjowLCJlbnRyaWVzIjp7IltcIm1cIixcInNlc3Npb24tYVwiLFwiY1wiXSI6eyJj
+IjoiMTc5Nzg2MTA3NTA3OCwwLGMiLCJkIjoiYyJ9LCJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRp
+dGxlXCJdIjp7ImMiOiIxNzk3ODYxMDc1MDc4LDEsYyIsImQiOiJjIn19fQ==
+END
+```
+
+Recreate the scratch `verify.cjs` with Node's file, strict assertion and
+Zstandard facilities alone. Run `node verify.cjs` in the input directory.
+Use the following checks, restricted to these single-table, single-peer
+snapshots with one record group and string keys.
+
+1. Read the [snapshot](snapshot-format.md#reading-procedure) descriptor,
+   unpack key lengths, expand string runs and decompress compressed strings.
+   Join values by bitmap and clocks by ordinal. Check inverse row references.
+   Compare all keys, clocks, and value presence and contents with POST 1.
+2. Concatenate the POST bodies after splitting the first after two bytes
+   and the second after nine. Consume complete length-prefixed items, parse
+   each bundle and merge by full tuple and clock. Compare the result with
+   snapshot plus POST 2. Project by the
+   [catalogue rules](../loro-documents/catalogue.md#reading-meta).
+3. Separately replace the snapshot existence winner for `session-a` with
+   `{"c":"1,0,a"}` before projection. For the merge check use the original
+   snapshot and fold bundles b and c in both orders.
+4. Starting at the stated covered position, require each record to begin
+   there and advance by its byte count. Exercise the failures in Table 21.
+   These are local verifier inputs. No request tested hosted retention.
+
+| Case | Input | Observed verifier result |
+| ---- | ----- | ------------------------ |
+| <a id="e-mr11"></a>E-MR11 | Both replay paths, including split items | All snapshot entries matched the first bundles. Both paths agreed at 773 and 142 respectively. Machine b was present with name B, session a present with title Z and null `x:y`, no `t`. Session d was deleted with retained title D. No comment or z row appeared. Named k was 2. |
+| <a id="e-mr12"></a>E-MR12 | Replacement control, then independent merge orders | Unknown with fields after replacement. Both orders agreed on all winners, including b, c and title c. |
+| <a id="e-mr13"></a>E-MR13 | Start at zero with only record two at 676, or start at 676 with a 410 or the 97-byte record shortened to 96 | Each was partial. Neither a gap nor a short item established a new cutoff. |
+| <a id="e-mr14"></a>E-MR14 | Record one from zero with known tip 773 | Complete through 676 and stale. |
+
+_Table 21: Observed outcomes of the independent fixture checks._
+
+These checks compare decoded entries. They do not qualify a general file
+validator, guarantee server history or cover other codec configurations.
