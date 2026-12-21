@@ -1,4 +1,5 @@
 /** @file Consumer experiment over captured POST bodies. Offsets are synthetic byte counts. */
+import { isDeepStrictEqual as equal } from 'node:util';
 import { load } from './common.mjs';
 
 export function decode(body) {
@@ -156,4 +157,19 @@ export async function replay(traffic) {
       after,
     },
   };
+}
+
+/** Validate the single active session and title used in this transport script. */
+export function completeViews(steps, writer) {
+  const complete = steps.filter((s) => s.status === 'complete');
+  const title = writer.entries['["m","session-a","title"]']?.d;
+  if (typeof title !== 'string' || writer.entries['["e","session-a"]']?.d !== true) return false;
+  const record = { meta: { title }, deleted: false };
+  const scan = [{ docId: 'session-a', ...record }];
+  return (
+    complete.length > 0 &&
+    complete.every((s) =>
+      equal({ raw: s.raw, record: s.record, scan: s.scan }, { raw: writer, record, scan }),
+    )
+  );
 }

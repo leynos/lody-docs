@@ -36,6 +36,8 @@ turn travels through them.
 
 - [Loro documents overview](loro-documents/README.md): scope, the set on one
   page, conventions, and what the set does not establish.
+- [Internal metadata Flock](loro-documents/metadata-store.md) covers
+  catalogue hydration, replication and recovery.
 - [Document catalogue](loro-documents/catalogue.md): the kinds of document in
   a workspace, how each is named and streamed, and the metadata store and
   existence index that make scans cheap.

@@ -4,6 +4,10 @@ Every replica of a Machine Flock holds the whole document and can write to it
 offline. This page describes how replicas exchange changes, and the rule that
 keeps a replica from silently skipping data after a crash.
 
+For repository metadata, see the
+[internal metadata Flock](../loro-documents/metadata-store.md) for the
+tested codec subset, catalogue projection and read-only restrictions.
+
 ## Topology
 
 For screen readers: the following flowchart shows the daemon and the desktop

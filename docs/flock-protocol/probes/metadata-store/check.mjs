@@ -4,7 +4,7 @@ import { isDeepStrictEqual as equal } from 'node:util';
 function projected({ raw, record, id }) {
   const entries = raw.entries;
   const existence = entries[JSON.stringify(['e', id])]?.d;
-  if (existence === undefined) return record.$undefined === true;
+  if (existence === undefined) return record?.$undefined === true;
   const fields = [];
   for (const [key, entry] of Object.entries(entries)) {
     const [prefix, doc, field] = JSON.parse(key);
@@ -24,7 +24,7 @@ function lifecycleMatches(steps) {
   const membership = [created, deleted, clear, restored, reopened].map((s) => s.record.deleted);
   return [
     equal(membership, [false, true, true, false, false]),
-    created.record.meta.n === null,
+    created.record.meta?.n === null,
     cleared(clear.raw.entries[x]),
     equal(restored.raw.entries[x], reopened.raw.entries[x]),
     cleared(missing.raw.entries['["e","session-a"]']),
@@ -33,6 +33,7 @@ function lifecycleMatches(steps) {
 function converges({ orders }) {
   if (orders.length !== 2) return false;
   const final = orders[0].at(-1);
+  if (!final?.record?.meta) return false;
   const { b, c } = final.record.meta;
   if (!equal({ b, c }, { b: 1, c: 1 })) return false;
   return orders.every((order) => {

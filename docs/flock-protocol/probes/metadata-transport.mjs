@@ -2,7 +2,7 @@
 import { isDeepStrictEqual as equal } from 'node:util';
 import { report } from './metadata-store/common.mjs';
 import { room, ahead } from './metadata-store/wire.mjs';
-import { replay, decode } from './metadata-store/replay.mjs';
+import { replay, decode, completeViews } from './metadata-store/replay.mjs';
 function matches({ writer, reader, traffic, bootstrap, beforeLive }) {
   const snapshot = traffic.find((t) => t.pathname?.includes('/snapshot/'));
   const updates = traffic.filter((t) => t.method === 'POST').map((t) => decode(t.body));
@@ -39,8 +39,6 @@ process.exitCode = await report(
       equal(simulation.detected, ['restoreDoc']),
       simulation.authored.length === 0,
       simulation.attempts.length === 0,
-      simulation.steps
-        .filter((s) => s.status === 'complete')
-        .every((s) => equal(s.raw, meta.writer)),
+      completeViews(simulation.steps, meta.writer),
     ].every(Boolean),
 );

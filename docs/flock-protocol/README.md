@@ -11,6 +11,10 @@ TLC model checker checks, and it cites the source for every claim.
 [`flock(2)`][flock2]; Lody's daemon does not use file locks to coordinate
 replicas.
 
+For repository metadata, see the
+[internal metadata Flock](../loro-documents/metadata-store.md) for the
+tested codec subset, catalogue projection and read-only restrictions.
+
 ## Scope
 
 The documents describe Lody [[36]](references.md#ref-36) at commit

@@ -1779,3 +1779,41 @@ fixtures, leaving general clock and file validation to the format studies.
 
 _Table 22: Observations with Zstandard on the plaintext metadata and named
 streams._
+
+## Metadata store captures
+
+[Reproduction](../developers-guide.md#metadata-store-and-transport) uses
+the [six packages in Table 13](#packages). Their npm integrity values also
+match the pinned Lody pnpm lockfile. This is the resolved combination
+despite the narrower Flock peer range in `loro-repo` 0.25.0. The probes
+use published exports and declarations. The distributed JavaScript and
+WebAssembly internals were outside this black-box investigation. No private
+server implementation, deployed retention policy or production trace was
+available as evidence.
+
+- [Store](probes/results-metadata-store.json) records public repository
+  operations, synthetic direct puts and imports. Each step forces pending
+  notifications with `commit()` and samples the query immediately and
+  after `setImmediate`. The filesystem adapter runs in a fresh directory.
+- [Transport](probes/results-metadata-transport.json) records the first
+  snapshot and subsequent traffic for both mappings. Request bodies,
+  scripted bootstrap parts and read bodies are base64. Headers and status
+  are scripted replies. The in-memory server keeps the first snapshot,
+  acknowledges writes, uses byte offsets and sends the third POST as a
+  live event. The ahead control starts from an empty remote.
+- The simulation reimports the captured metadata POSTs. Interruptions,
+  cursor loss, reconnect and expiry are modelled decisions. Repository
+  reads, watches and exports are observations. No real process crash or
+  gateway failure was induced.
+
+| Case | Basis | Result |
+| --- | --- | --- |
+| <a id="e-mr19"></a>E-MR19 | Observed, [transport capture](probes/results-metadata-transport.json), `ahead` | After local import and an empty scripted bootstrap, the ordinary join sent a POST. The queried machine remained deleted and the missing machine lookup returned undefined. |
+| <a id="e-mr20"></a>E-MR20 | Observed, same capture, `simulation` | The transport-free readers recorded no guarded call or local watch event. The separate positive control detected `restoreDoc`. |
+| <a id="e-mr21"></a>E-MR21 | Declared, `loro-repo` 0.25.0, `dist/streams.d.ts` lines 74–76, 99–102, 145–150 and 166 | “Durably persist the metadata Flock.” The replica-bound interface selects `cursorStoreFor` by target. The repository exposes `persistMetaNow(): Promise<void>`. |
+| <a id="e-mr22"></a>E-MR22 | Declared, `loro-repo` 0.25.0, `dist/index.d.ts` lines 190–206 | `observeDocs` “Subscribes and snapshots at the same boundary.” The result includes a watermark. The declaration describes a synchronous handoff. |
+
+_Table 23: Observer controls and repository interfaces._
+
+See the [metadata contract](../loro-documents/metadata-store.md) for the
+limits of these observations.

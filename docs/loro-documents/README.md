@@ -35,15 +35,15 @@ the repository.
 The documents describe Lody at commit
 [`61bd9701a`](https://github.com/LodyAI/Lody/tree/61bd9701a5ed6899a9f42787df682acfc3fd7d4b)
 (14 November 2026). They are a reading of the public source, not a statement by
-the Lody authors, and nothing here was verified against a running system.
+the Lody authors, and no deployed workspace was tested.
 
 The subject is the ordinary, unencrypted workspace with the `'loro'` history
 backend. Encrypted workspaces are mentioned where they change the story,
 and the `'roost'` history backend is out of scope.
 
 The internals of `loro-crdt`, `loro-repo`, and the Streams service were not
-read. Statements about how they behave come from Lody's own comments and are
-marked as intent.
+read. Comments describe intent. The [metadata study](metadata-store.md)
+also reports public declarations and synthetic black-box observations.
 
 ## The set in one page
 
@@ -81,6 +81,7 @@ marked as intent.
 | Document | Contents |
 | -------- | -------- |
 | [Catalogue](catalogue.md) | Kinds of document, their identifiers and streams, the metadata store and existence index, and session lifetime |
+| [Internal metadata Flock](metadata-store.md) | Projection, mutation, wire captures and read-only recovery |
 | [Session document](session-document.md) | Root containers, history entries and items, the queue, and the metadata record with its pending-turn predicate |
 | [Writers and merge behaviour](writers-and-merge.md) | The control mirror, the history writer and the reader; who writes what; and where Lody relies on or defends against a merge outcome |
 | [Persistence and synchronization](persistence-and-sync.md) | Storage, attaching and detaching the cloud, joining and releasing session rooms, cursors, recovery, and the workspace catalogue |
@@ -107,9 +108,10 @@ _Table 1: Documents in the Loro set._
 
 ## What this set does not establish
 
-- How `loro-repo` stores metadata, and how it resolves two concurrent
-  upserts of one record. Lody's own comment says there is no
-  compare-and-swap.
+- Whether the [internal metadata Flock](metadata-store.md) has atomic
+  multi-field visibility across crashes. The observed upserts merge by
+  field ([E-MR9](../flock-protocol/evidence.md#e-mr9)). No
+  compare-and-swap guarantee follows.
 - The renderer's and the mobile applications' write paths in full. One
   mobile path writes history containers directly instead of through the
   shared writer.

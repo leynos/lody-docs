@@ -231,8 +231,8 @@ identified [partial views](../flock-protocol/evidence.md#e-mr13) and a
 Hosted retention, snapshot coverage, other codecs and protected streams
 remain unestablished by these probes. For Murder this limits session
 catalogue coverage only. Machine and workspace Flocks can be read separately.
-Writer operations and crash recovery remain with
-[issue #2](https://github.com/leynos/lody-docs/issues/2).
+See the [internal metadata Flock](metadata-store.md) for mutation traces,
+flag precedence, recovery and the read-only profile.
 
 ## Session lifetime
 

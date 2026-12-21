@@ -263,4 +263,4 @@ _Table 6: What acceptance means for each kind of write._
 - Other clients' write rights on a machine's descriptor.
 - Which process owns the operation store at run time.
 
-[meta-reader]: ../loro-documents/catalogue.md#reading-meta
+[meta-reader]: ../loro-documents/metadata-store.md#wire-and-recovery

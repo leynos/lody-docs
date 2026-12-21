@@ -133,6 +133,9 @@ subscription, because keeping it would recreate the leak of historical rooms
 
 ## Stream cursors
 
+See the [metadata recovery traces](metadata-store.md#wire-and-recovery)
+for the difference between durable, applied and projected progress.
+
 Flock and metadata cursors are bound to the replica that loaded them, as the
 Flock set describes. Loro document cursors are not: the repository keeps
 them in a store separate from the document bytes
@@ -140,7 +143,7 @@ them in a store separate from the document bytes
 
 | Cursor | Scope | Evidence |
 | ------ | ----- | -------- |
-| Metadata and named Flocks | Replica-bound; restored in the same transaction as the data they cover | [E-D98](evidence.md#e-d98) |
+| Metadata and named Flocks | Replica-bound. The comment describes transactional restore with the covered data (**Intent**) | [E-D98](evidence.md#e-d98) |
 | Loro documents, in the daemon | Durable rows shared in `repo.sqlite3` | [E-D14](evidence.md#e-d14) |
 | Loro documents, in one-shot commands | In memory, for the life of the process | [E-D94](evidence.md#e-d94) |
 
@@ -150,8 +153,8 @@ The hazard is the one the Flock set calls a checkpoint ahead of the data. A
 one-shot command opens the same database with its own in-memory copy. If it
 resumed from the daemon's cursor, it would start past entries it never
 loaded and miss them permanently. One-shot commands therefore keep their own
-cursors and bootstrap. Every cursor save, of any kind, first awaits the
-durability barrier of the resource it covers
+cursors and bootstrap. The adapter comment describes a durability barrier before
+each cursor save (**Intent**)
 ([E-D100](evidence.md#e-d100)).
 
 ## Recovery

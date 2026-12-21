@@ -142,6 +142,28 @@ The files in `docs/lody-streams-rpc/probes/` record what was executed for the
 ran inside a scratch export of Lody with its dependencies installed, so they
 cannot run from this repository. Only the Python probe builder is linted.
 
+### Metadata store and transport
+
+Follow the
+[scratch installation](flock-protocol/evidence.md#workspace-metadata-probes)
+in an empty directory outside this checkout. Use the six exact versions
+and Node.js 22.23.4. Keep the investigation black-box. Run from that
+directory with `P` pointing to the checkout's probe directory.
+
+```sh
+P=/path/to/lody-docs/docs/flock-protocol/probes
+node "$P/metadata-store.mjs" > results-metadata-store.json
+node "$P/metadata-transport.mjs" > results-metadata-transport.json
+```
+
+Exit 2 indicates execution failure and 1 a failed comparison. Inspect
+both reports against the
+[capture notes](flock-protocol/evidence.md#metadata-store-captures).
+Compare decoded results, allowing clocks, offsets and bytes to vary.
+After successful reproduction copy the unedited outputs beside the probes.
+From the checkout run `node --test tests/metadata-store*.test.mjs` and
+the usual gates. These tests read fixtures without installing Loro.
+
 ### The Flock write clock probe
 
 `docs/flock-protocol/probes/local-write-clock.mjs` records which clock
