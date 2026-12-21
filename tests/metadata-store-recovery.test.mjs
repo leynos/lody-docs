@@ -247,3 +247,56 @@ test('observer allows incoming data and catches local and outbound controls', as
   for (const view of result.views)
     assert.equal(view.session.meta.title, 'incoming', 'Allow remote hydration');
 });
+
+test('all seven authoring hooks reject calls and restore their descriptors', async () => {
+  const repoMethods = ['upsertDocMeta', 'deleteDoc', 'restoreDoc', 'joinMetaRoom', 'openFlockDoc'];
+  const cacheMethods = ['put', 'delete'];
+  class Cache {
+    put() {}
+    delete() {}
+  }
+  let created = 0;
+  class Measured extends FakeRepo {
+    static async create() {
+      const repo = new Measured();
+      if (++created === 2) {
+        for (const method of repoMethods)
+          assert.throws(() => repo[method](), /mutation denied/, `Guard repository ${method}`);
+        for (const method of cacheMethods)
+          assert.throws(() => repo.getMeta()[method](), /mutation denied/, `Guard cache ${method}`);
+      }
+      return repo;
+    }
+    getMeta() {
+      return Object.assign(new Cache(), super.getMeta());
+    }
+    deleteDoc() {}
+    joinMetaRoom() {}
+    openFlockDoc() {}
+  }
+  const descriptors = () =>
+    [Measured, Cache].map((c) => Object.getOwnPropertyDescriptors(c.prototype));
+  const original = descriptors();
+  const result = await observe({}, {}, async () => ({ LoroRepo: Measured }));
+  assert.deepEqual(
+    result.attempted,
+    [...repoMethods, ...cacheMethods],
+    'Record every denied call in order',
+  );
+  assert.deepEqual(
+    descriptors(),
+    original,
+    'Restore all original descriptors including inherited methods',
+  );
+});
+
+test('reject an unknown bundle version even with valid framing', () => {
+  const body = Buffer.from(JSON.stringify({ version: 1, entries: {} }));
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(body.length);
+  assert.throws(
+    () => decode(Buffer.concat([size, body]).toString('base64')),
+    /unsupported version/,
+    'Unknown versions must not pass as empty',
+  );
+});

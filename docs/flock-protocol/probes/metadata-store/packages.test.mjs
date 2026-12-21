@@ -5,11 +5,12 @@
  * the developer guide. common.mjs verifies packages and loads the repository.
  * wire.mjs drives room and ahead against an in-memory server, observer.mjs
  * measures publication and replay.mjs reconstructs the captured stream.
- * The permutation test compares independent writes with per-key winners.
+ * The permutation test uses winners from metadata-store-merge.mjs.
  * No test loads stored results or opens a deployed workspace.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { winners, permutations } from '../../../../tests/metadata-store-merge.mjs';
 import { dependencies, load, capture } from './common.mjs';
 import { observe } from './observer.mjs';
 import { room, ahead } from './wire.mjs';
@@ -81,16 +82,6 @@ test('live package readers converge and ordinary join publishes', async (t) => {
   }
 });
 
-function* permutations(items) {
-  if (!items.length) {
-    yield [];
-    return;
-  }
-  for (const item of items) {
-    for (const suffix of permutations(items.filter((x) => x !== item))) yield [item, ...suffix];
-  }
-}
-
 async function branch(peer, seed) {
   const repo = await LoroRepo.create({});
   try {
@@ -102,26 +93,6 @@ async function branch(peer, seed) {
   } finally {
     await repo.destroy();
   }
-}
-
-function compare(a, b) {
-  const [at, ac, ap] = a.c.split(',');
-  const [bt, bc, bp] = b.c.split(',');
-  return (
-    Number(at) - Number(bt) ||
-    Number(ac) - Number(bc) ||
-    Buffer.compare(Buffer.from(ap), Buffer.from(bp))
-  );
-}
-function winners(updates) {
-  const entries = new Map();
-  for (const update of updates) {
-    for (const [key, entry] of Object.entries(update.entries)) {
-      const current = entries.get(key);
-      if (!current || compare(entry, current) > 0) entries.set(key, entry);
-    }
-  }
-  return Object.fromEntries(entries);
 }
 
 test('all permutations of three partial updates converge with each branch duplicated', async () => {
