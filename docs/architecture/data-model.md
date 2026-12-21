@@ -255,8 +255,12 @@ _Table 6: What acceptance means for each kind of write._
 - The cloud backend's tables, retention, and enforcement.
 - Where the web and mobile clients mint session and turn identifiers, and
   the exact form of a turn identifier.
-- Whether metadata records physically travel on the `<workspaceId>:meta`
-  stream. The stream mapping and the metadata interface imply it; the
-  repository library was not read.
+- Which metadata records a hosted workspace retains and serves. The
+  [reader study][meta-reader] observed snapshot and update requests for
+  a synthetic `<workspaceId>:meta` stream
+  ([E-MR3](../flock-protocol/evidence.md#e-mr3),
+  [E-MR4](../flock-protocol/evidence.md#e-mr4)).
 - Other clients' write rights on a machine's descriptor.
 - Which process owns the operation store at run time.
+
+[meta-reader]: ../loro-documents/catalogue.md#reading-meta

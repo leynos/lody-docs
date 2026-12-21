@@ -1569,3 +1569,28 @@ One captured second POST after its four length bytes was as follows.
 ```json
 {"version":0,"entries":{"[\"m\",\"session-a\",\"title\"]":{"c":"1797861072246,0,a","d":"Z"}}}
 ```
+
+### Metadata winners
+
+For `cases.mjs`, take the first metadata snapshot and the first POST body
+without its four-byte prefix. Use a fresh `LoroRepo.create({})` per trial.
+Compare `getMeta().exportJson()` before transmission and after `importFile`
+or `importJson` of the parsed bundle. Query `getDocMeta` for `session-d` and
+the never written `session-z`. In a separate snapshot copy inject a
+tombstone with `getMeta().delete(["e", "session-a"])`.
+
+Import the first snapshot into two independent repositories. Set peer IDs
+to `b` and `c` respectively. On each call `upsertDocMeta("session-a", patch)`
+using `{b: "b", title: "b"}` and `{c: "c", title: "c"}` respectively.
+From each export keep only entries clocked by that peer. Import both
+bundles into a fresh snapshot copy, then repeat in reverse order.
+
+| Case | Basis | Result |
+| ---- | ----- | ------ |
+| <a id="e-mr6"></a>E-MR6 | Observed, first metadata export and POST | Four `["e", id]` keys, true for `machine-b`, `session-a` and `session-comment-c`, false for `session-d`. Six `["m", id, field]` keys. Machine `name` held B. Session a had `title` A, `t` cleared and `x:y` null. Comment c and deleted session d retained titles C and D. No other shapes appeared. |
+| <a id="e-mr7"></a>E-MR7 | Observed, value bytes and replay | Snapshot value column began `01 df 03`. Bit 5 was clear for `t`, bit 7 set for `x:y` with `04 6e 75 6c 6c`. Both exports after import retained false for d and the clock alone for t. Only file import kept null. The POST contained `"d":null` for `x:y`, but JSON import left just its clock. |
+| <a id="e-mr8"></a>E-MR8 | Observed, repository queries and injected control | Session d returned `deleted: true` with title D. Session z had no key and returned `undefined`. After injection the existence entry for a had a clock alone and the query returned `undefined` despite surviving fields. |
+| <a id="e-mr9"></a>E-MR9 | Observed, both orders | Both returned b and c fields and title c with `deleted: false`. In the retained run the title clocks were `1797861075076,0,b` and `1797861075078,1,c`. |
+| <a id="e-mr10"></a>E-MR10 | Observed, separate fresh repository, `upsertDocMeta("session-f", {deleted:true, exists:false, e:false})` | `getMeta().exportJson()` showed true at `["e","session-f"]` and three separate field keys. `getDocMeta("session-f")` returned the patch under `meta` and top-level `deleted:false`. |
+
+_Table 20: Public metadata calls, replay and the injected reader control._
