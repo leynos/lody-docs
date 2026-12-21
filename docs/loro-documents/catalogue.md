@@ -136,18 +136,24 @@ Sources: [E-D255](evidence.md#e-d255),
 ## Reading `:meta`
 
 A native named Flock reader can reuse all three layers below for the tested
-plaintext configuration. The catalogue projection is specific to `:meta`.
+plaintext configurations. The catalogue projection is specific to `:meta`.
 The package declares a Flock handle and documents metadata access before
 body access ([E-MR1 and E-MR2](../flock-protocol/evidence.md#e-mr1)).
 The transport conclusions come from observations with synthetic rooms.
 
 | Layer | What the reader can reuse | Evidence |
 | ----- | ------------------------- | -------- |
-| [Snapshot, #8](../flock-protocol/snapshot-format.md) | Apply the configured snapshot decoder, then read the FLK2 file. Both controls used an identity codec. | [E-MR3](../flock-protocol/evidence.md#e-mr3) |
+| [Snapshot, #8](../flock-protocol/snapshot-format.md) | Apply the configured snapshot decoder, then read the FLK2 file. Both rooms were tested with identity and Zstandard codecs. | [E-MR3](../flock-protocol/evidence.md#e-mr3), [E-MR15](../flock-protocol/evidence.md#e-mr15) |
 | [Updates, #9](../flock-protocol/replication.md#json-update-bundles) | Decode each version 0 bundle and merge clocked entries. Preserve value presence before import. | [E-MR4](../flock-protocol/evidence.md#e-mr4) |
 | [Framing, #13](../flock-protocol/replication.md#delivery) | Unwrap multipart bootstrap, offset bytes or live events. Read four-byte big-endian lengths on update items only. | [E-MR4 and E-MR5](../flock-protocol/evidence.md#e-mr4) |
 
 _Table 3: Observed compatibility with the named Flock reader._
+
+**Observed.** With Zstandard configured for snapshots, both rooms still
+sent uncompressed JSON update items. Independent replay of the decompressed
+snapshot and tail agreed with replay from the origin. Both readers also
+accepted the stand-in's bootstrap and live events
+([E-MR16 to E-MR18](../flock-protocol/evidence.md#e-mr16)).
 
 ### From tuples to rows
 
@@ -222,7 +228,7 @@ Independent replay reproduced the rows on both paths
 identified [partial views](../flock-protocol/evidence.md#e-mr13) and a
 [stale view](../flock-protocol/evidence.md#e-mr14).
 
-Hosted retention, snapshot coverage, alternate codecs and protected streams
+Hosted retention, snapshot coverage, other codecs and protected streams
 remain unestablished by these probes. For Murder this limits session
 catalogue coverage only. Machine and workspace Flocks can be read separately.
 Writer operations and crash recovery remain with
