@@ -154,7 +154,12 @@ directory with `P` pointing to the checkout's probe directory.
 P=/path/to/lody-docs/docs/flock-protocol/probes
 node "$P/metadata-store.mjs" > results-metadata-store.json
 node "$P/metadata-transport.mjs" > results-metadata-transport.json
+node --test "$P/metadata-store/packages.test.mjs"
 ```
+
+The separate package test exercises live public calls against the scripted
+server and checks all six orders of three concurrent branches, repeating
+each branch in turn. It runs outside the repository dependency graph.
 
 Exit 2 indicates execution failure and 1 a failed comparison. Inspect
 both reports against the

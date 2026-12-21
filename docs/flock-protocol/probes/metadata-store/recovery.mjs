@@ -5,6 +5,10 @@
  * Use restart with a fresh reader factory and a recorded checkpoint. The
  * helpers also check reconnect responses and value presence against captured
  * bytes.
+ *
+ * The replay.mjs driver uses restart and revalidate to separate durable
+ * prefixes from current views. The transport entry point uses recoveredAll
+ * and distinctions to check replacement and null behaviour.
  */
 import { isDeepStrictEqual as equal } from 'node:util';
 import { setImmediate as tick } from 'node:timers/promises';

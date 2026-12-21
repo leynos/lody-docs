@@ -3,6 +3,10 @@
  *
  * Run with node --test. A recording reader exposes the sequence of imports.
  * Bounded enumeration covers every progress combination in a small domain.
+ *
+ * These node:test cases exercise restart and revalidate from recovery.mjs,
+ * statusOf from replay.mjs, observe from observer.mjs and server from
+ * wire.mjs. They check recovery decisions and export no API.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -190,4 +194,54 @@ test('a direct Flock write during measured initialization trips the guard', asyn
     'A startup write must not escape before watch attaches',
   );
   assert.equal(new Cache().put(), 'original', 'Restore Flock methods after failed startup');
+});
+
+class FakeRepo {
+  static async create() {
+    return new FakeRepo();
+  }
+  state = {};
+  listen = (_event) => {};
+  watch(callback) {
+    this.listen = callback;
+  }
+  getMeta() {
+    return {
+      importJson: (data) => Object.assign(this.state, data),
+      exportJson: () => ({ entries: { ...this.state } }),
+      commit: () => {},
+    };
+  }
+  async getDocMeta(id) {
+    return this.state[id];
+  }
+  async upsertDocMeta(docId, patch) {
+    this.listen({ by: 'local', docId, patch });
+  }
+  async restoreDoc() {
+    throw new Error('an unguarded restore escaped');
+  }
+  async destroy() {}
+}
+
+test('observer allows incoming data and catches local and outbound controls', async () => {
+  const original = globalThis.fetch;
+  const restored = { 'machine-deleted': { deleted: true } };
+  const remote = { 'session-a': { meta: { title: 'incoming' } } };
+  const result = await observe(restored, remote, async () => ({ LoroRepo: FakeRepo }));
+  assert.equal(globalThis.fetch, original, 'Restore fetch after successful observation');
+  assert.deepEqual(result.calls, ['restoreDoc'], 'Intercept the positive restore');
+  assert.deepEqual(result.attempted, [], 'Do not restore on either read');
+  assert.deepEqual(
+    result.traffic.map((t) => t.status),
+    [200, 200, 403, 403, 403, 403],
+    'Deny all synthetic outbound controls',
+  );
+  assert.deepEqual(
+    result.events.map((e) => e.stage),
+    ['local-control'],
+    'Local event must reach the shared listener',
+  );
+  for (const view of result.views)
+    assert.equal(view.session.meta.title, 'incoming', 'Allow remote hydration');
 });

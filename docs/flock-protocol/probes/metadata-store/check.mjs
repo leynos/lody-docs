@@ -5,6 +5,10 @@
  * Call consistent with a serialized store report payload. It compares field
  * projections, replay orders and synthetic key shapes without loading the
  * upstream packages.
+ *
+ * The consistent export is shared by metadata-store.mjs and metadata-
+ * store.test.mjs. It compares records with entries using node:util so a
+ * damaged fixture cannot establish compatibility.
  */
 import { isDeepStrictEqual as equal } from 'node:util';
 

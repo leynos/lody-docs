@@ -5,6 +5,10 @@
  * Import these helpers from either capture entry point. The current directory
  * supplies the pinned packages. Errors and comparison failures have distinct
  * exit statuses.
+ *
+ * Both metadata-store.mjs and metadata-transport.mjs use report. The
+ * dependencies and verify functions check versions, load resolves public
+ * exports, capture reads the replica and encode preserves undefined.
  */
 import { setImmediate as tick } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';

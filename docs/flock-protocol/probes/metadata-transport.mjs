@@ -3,6 +3,11 @@
  *
  * Run with Node from the pinned scratch project. This entry point replaces
  * fetch during the experiment and emits both traffic and reader traces.
+ *
+ * The matches check compares room captures from wire.mjs before and after
+ * live delivery. The report from common.mjs includes observer.mjs controls
+ * and replay.mjs results checked by recovery.mjs. This executable exports no
+ * API.
  */
 import { isDeepStrictEqual as equal } from 'node:util';
 import { observe } from './metadata-store/observer.mjs';

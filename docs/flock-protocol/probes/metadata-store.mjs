@@ -4,6 +4,10 @@
  *
  * Run with Node from the pinned scratch project. The probe creates disposable
  * replicas and writes the comparison report to standard output.
+ *
+ * The lifecycle, alternate and concurrency cases call common.mjs for loading
+ * and capture. The check.mjs comparison determines report success. This
+ * executable exports no API.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { capture, load, report } from './metadata-store/common.mjs';

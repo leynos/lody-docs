@@ -5,6 +5,10 @@
  * Call observe with two synthetic exports in an isolated process. It
  * temporarily replaces fetch and repository methods and exercises deliberate
  * violations after shutdown.
+ *
+ * The observe export feeds metadata-transport.mjs. It uses load from
+ * common.mjs and a local positive control to distinguish effective
+ * interception from a silent recorder.
  */
 import { setImmediate as tick } from 'node:timers/promises';
 import { load } from './common.mjs';

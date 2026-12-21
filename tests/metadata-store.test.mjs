@@ -4,6 +4,10 @@
  *
  * Run with node --test. The tests inject malformed projections and compare
  * exit behaviour without invoking published packages.
+ *
+ * These node:test cases import consistent from check.mjs and verify, encode
+ * and report from common.mjs. They guard the reliability of the metadata
+ * reference and export no API.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

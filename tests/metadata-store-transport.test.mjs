@@ -4,6 +4,10 @@
  *
  * Run with node --test. The suite compares saved traffic with query results
  * and injects coverage and projection faults.
+ *
+ * These node:test cases use decode, statusOf and completeViews from
+ * replay.mjs and verify from common.mjs. They check the evidence used to
+ * classify catalogue coverage and export no API.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

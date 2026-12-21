@@ -5,6 +5,10 @@
  * Pass captured requests to replay to exercise a synthetic catalogue reader.
  * Tests can use the coverage and projection checks without installing the
  * reference packages.
+ *
+ * The metadata-transport.mjs entry point calls replay, decode and
+ * completeViews. The statusOf function classifies coverage. The reader uses
+ * common.mjs for loading and recovery.mjs for replacement and reconnect.
  */
 import { isDeepStrictEqual as equal } from 'node:util';
 import { restart, revalidate } from './recovery.mjs';

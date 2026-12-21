@@ -4,6 +4,10 @@
  * Use room and ahead from the transport probe in an isolated process. They
  * supply scripted responses and retain request bytes for independent
  * inspection.
+ *
+ * The metadata-transport.mjs driver calls room and ahead to compare readers
+ * and detect initial publication. The server export enables offline tests.
+ * Repository adapters come from common.mjs.
  */
 import { setTimeout as delay } from 'node:timers/promises';
 import { load } from './common.mjs';
