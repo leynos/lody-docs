@@ -1,0 +1,1812 @@
+{
+  "probe": "metadata-transport",
+  "node": "v22.23.4",
+  "packages": {
+    "loro-repo": {
+      "version": "0.25.0"
+    },
+    "@loro-dev/flock-wasm": {
+      "version": "0.5.0"
+    },
+    "@loro-dev/streams-client": {
+      "version": "0.12.2"
+    },
+    "@loro-dev/streams-crdt": {
+      "version": "0.20.0"
+    },
+    "loro-crdt": {
+      "version": "1.17.0"
+    },
+    "effect": {
+      "version": "4.0.2"
+    }
+  },
+  "passed": true,
+  "results": {
+    "meta": {
+      "traffic": [
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta/bootstrap",
+          "offset": null,
+          "live": null,
+          "body": "",
+          "parts": [
+            ""
+          ],
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000000",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "multipart/mixed; boundary=abc"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": "0000000000000000",
+          "live": "sse",
+          "body": "",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000000",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "text/event-stream",
+            "stream-sse-data-encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": null,
+          "live": null,
+          "body": "AAAAmnsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJlXCIsXCJzZXNzaW9uLWFcIl0iOnsiYyI6IjE3OTc4Nzg5NjA2NTgsMCxhIiwiZCI6dHJ1ZX0sIltcIm1cIixcInNlc3Npb24tYVwiLFwidGl0bGVcIl0iOnsiYyI6IjE3OTc4Nzg5NjA2NjIsMCxhIiwiZCI6Im9uZSJ9fX0=",
+          "status": 204,
+          "headers": {
+            "stream-next-offset": "0000000000000158",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": "0000000000000000",
+          "live": null,
+          "body": "",
+          "reply": "AAAAmnsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJlXCIsXCJzZXNzaW9uLWFcIl0iOnsiYyI6IjE3OTc4Nzg5NjA2NTgsMCxhIiwiZCI6dHJ1ZX0sIltcIm1cIixcInNlc3Npb24tYVwiLFwidGl0bGVcIl0iOnsiYyI6IjE3OTc4Nzg5NjA2NjIsMCxhIiwiZCI6Im9uZSJ9fX0=",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000158",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "HEAD",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": null,
+          "live": null,
+          "body": "",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000158",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "PUT",
+          "pathname": "/ds/lody01/w%3Ameta/snapshot/0000000000000158",
+          "offset": null,
+          "live": null,
+          "body": "RkxLMg0AAABjlwXCARkAAAB1AQAA/X5IwdwAAAB7ImtleV9wbGFuIjp7ImtleV9jb2x1bW5fY29kZWNzIjpbInN0cmluZyIsInN0cmluZyIsInN0cmluZyJdfSwicmVjb3Jkc19ieV9rZXkiOnsib2Zmc2V0IjoyMjQsImxlbiI6OTd9LCJyZWNvcmRfY2xvY2tfcmVmcyI6eyJvZmZzZXQiOjMyMSwibGVuIjo4fSwiY2xvY2tzX2J5X3BlZXIiOnsib2Zmc2V0IjozMjksImxlbiI6MzJ9LCJwZWVycyI6eyJvZmZzZXQiOjM2MSwibGVuIjoxMn19AgEAAg4CZQACc2Vzc2lvbi1hABUCbQACc2Vzc2lvbi1hAAJ0aXRsZQAAAwMHCg4YCSENAQIOAAACAWUBbQABAQlzZXNzaW9uLWECAAABBXRpdGxlAQMEdHJ1ZQUib25lIgIBAAIAAgACAgEAApKkv8+pNACWpL/PqTQABwICkqS/z6k0CAEAAAIBAAABAWGWpL/PqTQ=",
+          "status": 204,
+          "headers": {
+            "stream-next-offset": "0000000000000158",
+            "stream-snapshot-offset": "0000000000000158",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "POST",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": null,
+          "live": null,
+          "body": "AAAAX3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYwNzg3LDAsYSIsImQiOiJ0d28ifX19",
+          "status": 204,
+          "headers": {
+            "stream-next-offset": "0000000000000257",
+            "stream-snapshot-offset": "0000000000000158",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "1"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": "0000000000000158",
+          "live": null,
+          "body": "",
+          "reply": "AAAAX3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYwNzg3LDAsYSIsImQiOiJ0d28ifX19",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000257",
+            "stream-snapshot-offset": "0000000000000158",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta/bootstrap",
+          "offset": null,
+          "live": null,
+          "body": "",
+          "parts": [
+            "RkxLMg0AAABjlwXCARkAAAB1AQAA/X5IwdwAAAB7ImtleV9wbGFuIjp7ImtleV9jb2x1bW5fY29kZWNzIjpbInN0cmluZyIsInN0cmluZyIsInN0cmluZyJdfSwicmVjb3Jkc19ieV9rZXkiOnsib2Zmc2V0IjoyMjQsImxlbiI6OTd9LCJyZWNvcmRfY2xvY2tfcmVmcyI6eyJvZmZzZXQiOjMyMSwibGVuIjo4fSwiY2xvY2tzX2J5X3BlZXIiOnsib2Zmc2V0IjozMjksImxlbiI6MzJ9LCJwZWVycyI6eyJvZmZzZXQiOjM2MSwibGVuIjoxMn19AgEAAg4CZQACc2Vzc2lvbi1hABUCbQACc2Vzc2lvbi1hAAJ0aXRsZQAAAwMHCg4YCSENAQIOAAACAWUBbQABAQlzZXNzaW9uLWECAAABBXRpdGxlAQMEdHJ1ZQUib25lIgIBAAIAAgACAgEAApKkv8+pNACWpL/PqTQABwICkqS/z6k0CAEAAAIBAAABAWGWpL/PqTQ=",
+            "AAAAX3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYwNzg3LDAsYSIsImQiOiJ0d28ifX19"
+          ],
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000257",
+            "stream-snapshot-offset": "0000000000000158",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "multipart/mixed; boundary=abc"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": "0000000000000257",
+          "live": "sse",
+          "body": "",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000257",
+            "stream-snapshot-offset": "0000000000000158",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "text/event-stream",
+            "stream-sse-data-encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": null,
+          "live": null,
+          "body": "AAAAYHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYwODMxLDAsYSIsImQiOiJsaXZlIn19fQ==",
+          "status": 204,
+          "headers": {
+            "stream-next-offset": "0000000000000357",
+            "stream-snapshot-offset": "0000000000000158",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "2"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": "0000000000000257",
+          "live": null,
+          "body": "",
+          "reply": "AAAAYHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYwODMxLDAsYSIsImQiOiJsaXZlIn19fQ==",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000357",
+            "stream-snapshot-offset": "0000000000000158",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "frame": "event: data\ndata: AAAAYHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYwODMxLDAsYSIsImQiOiJsaXZlIn19fQ==\n\nevent: control\ndata: {\"streamNextOffset\":\"0000000000000357\",\"streamCursor\":\"c\",\"upToDate\":true}\n\n"
+        }
+      ],
+      "bootstrap": {
+        "version": 0,
+        "entries": {
+          "[\"e\",\"session-a\"]": {
+            "c": "1797878960658,0,a",
+            "d": true
+          },
+          "[\"m\",\"session-a\",\"title\"]": {
+            "c": "1797878960787,0,a",
+            "d": "two"
+          }
+        }
+      },
+      "beforeLive": {
+        "version": 0,
+        "entries": {
+          "[\"e\",\"session-a\"]": {
+            "c": "1797878960658,0,a",
+            "d": true
+          },
+          "[\"m\",\"session-a\",\"title\"]": {
+            "c": "1797878960787,0,a",
+            "d": "two"
+          }
+        }
+      },
+      "writer": {
+        "version": 0,
+        "entries": {
+          "[\"e\",\"session-a\"]": {
+            "c": "1797878960658,0,a",
+            "d": true
+          },
+          "[\"m\",\"session-a\",\"title\"]": {
+            "c": "1797878960831,0,a",
+            "d": "live"
+          }
+        }
+      },
+      "reader": {
+        "version": 0,
+        "entries": {
+          "[\"e\",\"session-a\"]": {
+            "c": "1797878960658,0,a",
+            "d": true
+          },
+          "[\"m\",\"session-a\",\"title\"]": {
+            "c": "1797878960831,0,a",
+            "d": "live"
+          }
+        }
+      },
+      "version": {
+        "a": {
+          "physicalTime": 1797878960831,
+          "logicalCounter": 0
+        }
+      },
+      "inclusive": {
+        "a": {
+          "physicalTime": 1797878960831,
+          "logicalCounter": 0
+        }
+      }
+    },
+    "named": {
+      "traffic": [
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Amf%3Ab/bootstrap",
+          "offset": null,
+          "live": null,
+          "body": "",
+          "parts": [
+            ""
+          ],
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000000",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "multipart/mixed; boundary=abc"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Amf%3Ab",
+          "offset": "0000000000000000",
+          "live": "sse",
+          "body": "",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000000",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "text/event-stream",
+            "stream-sse-data-encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "pathname": "/ds/lody01/w%3Amf%3Ab",
+          "offset": null,
+          "live": null,
+          "body": "AAAAmHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYwOTAyLDAsYSIsImQiOiJvbmUifSwiW1wic25hcHNob3Qtb25seVwiXSI6eyJjIjoiMTc5Nzg3ODk2MDkwMSwwLGEiLCJkIjp0cnVlfX19",
+          "status": 204,
+          "headers": {
+            "stream-next-offset": "0000000000000156",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Amf%3Ab",
+          "offset": "0000000000000000",
+          "live": null,
+          "body": "",
+          "reply": "AAAAmHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYwOTAyLDAsYSIsImQiOiJvbmUifSwiW1wic25hcHNob3Qtb25seVwiXSI6eyJjIjoiMTc5Nzg3ODk2MDkwMSwwLGEiLCJkIjp0cnVlfX19",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000156",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "HEAD",
+          "pathname": "/ds/lody01/w%3Amf%3Ab",
+          "offset": null,
+          "live": null,
+          "body": "",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000156",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "PUT",
+          "pathname": "/ds/lody01/w%3Amf%3Ab/snapshot/0000000000000156",
+          "offset": null,
+          "live": null,
+          "body": "RkxLMg0AAADICcawARkAAACCAQAAF/EKt90AAAB7ImtleV9wbGFuIjp7ImtleV9jb2x1bW5fY29kZWNzIjpbInN0cmluZyIsInN0cmluZyIsInN0cmluZyJdfSwicmVjb3Jkc19ieV9rZXkiOnsib2Zmc2V0IjoyMjUsImxlbiI6MTA5fSwicmVjb3JkX2Nsb2NrX3JlZnMiOnsib2Zmc2V0IjozMzQsImxlbiI6OH0sImNsb2Nrc19ieV9wZWVyIjp7Im9mZnNldCI6MzQyLCJsZW4iOjMyfSwicGVlcnMiOnsib2Zmc2V0IjozNzQsImxlbiI6MTJ9fQIBAAIVAm0AAnNlc3Npb24tYQACdGl0bGUADwJzbmFwc2hvdC1vbmx5AAADAxMWDSMJLA0BAgcAAAIBbQ1zbmFwc2hvdC1vbmx5AAABCXNlc3Npb24tYQAAAQV0aXRsZQEDBSJvbmUiBHRydWUCAQACAAIBAQIBAAKFpr/PqTQAhqa/z6k0AAcCAoWmv8+pNAIBAAEBAQAAAQFhhqa/z6k0",
+          "status": 204,
+          "headers": {
+            "stream-next-offset": "0000000000000156",
+            "stream-snapshot-offset": "0000000000000156",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "POST",
+          "pathname": "/ds/lody01/w%3Amf%3Ab",
+          "offset": null,
+          "live": null,
+          "body": "AAAAX3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYxMDI0LDAsYSIsImQiOiJ0d28ifX19",
+          "status": 204,
+          "headers": {
+            "stream-next-offset": "0000000000000255",
+            "stream-snapshot-offset": "0000000000000156",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "1"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Amf%3Ab",
+          "offset": "0000000000000156",
+          "live": null,
+          "body": "",
+          "reply": "AAAAX3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYxMDI0LDAsYSIsImQiOiJ0d28ifX19",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000255",
+            "stream-snapshot-offset": "0000000000000156",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Amf%3Ab/bootstrap",
+          "offset": null,
+          "live": null,
+          "body": "",
+          "parts": [
+            "RkxLMg0AAADICcawARkAAACCAQAAF/EKt90AAAB7ImtleV9wbGFuIjp7ImtleV9jb2x1bW5fY29kZWNzIjpbInN0cmluZyIsInN0cmluZyIsInN0cmluZyJdfSwicmVjb3Jkc19ieV9rZXkiOnsib2Zmc2V0IjoyMjUsImxlbiI6MTA5fSwicmVjb3JkX2Nsb2NrX3JlZnMiOnsib2Zmc2V0IjozMzQsImxlbiI6OH0sImNsb2Nrc19ieV9wZWVyIjp7Im9mZnNldCI6MzQyLCJsZW4iOjMyfSwicGVlcnMiOnsib2Zmc2V0IjozNzQsImxlbiI6MTJ9fQIBAAIVAm0AAnNlc3Npb24tYQACdGl0bGUADwJzbmFwc2hvdC1vbmx5AAADAxMWDSMJLA0BAgcAAAIBbQ1zbmFwc2hvdC1vbmx5AAABCXNlc3Npb24tYQAAAQV0aXRsZQEDBSJvbmUiBHRydWUCAQACAAIBAQIBAAKFpr/PqTQAhqa/z6k0AAcCAoWmv8+pNAIBAAEBAQAAAQFhhqa/z6k0",
+            "AAAAX3sidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYxMDI0LDAsYSIsImQiOiJ0d28ifX19"
+          ],
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000255",
+            "stream-snapshot-offset": "0000000000000156",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "multipart/mixed; boundary=abc"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Amf%3Ab",
+          "offset": "0000000000000255",
+          "live": "sse",
+          "body": "",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000255",
+            "stream-snapshot-offset": "0000000000000156",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "text/event-stream",
+            "stream-sse-data-encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "pathname": "/ds/lody01/w%3Amf%3Ab",
+          "offset": null,
+          "live": null,
+          "body": "AAAAYHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYxMDY2LDAsYSIsImQiOiJsaXZlIn19fQ==",
+          "status": 204,
+          "headers": {
+            "stream-next-offset": "0000000000000355",
+            "stream-snapshot-offset": "0000000000000156",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "2"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Amf%3Ab",
+          "offset": "0000000000000255",
+          "live": null,
+          "body": "",
+          "reply": "AAAAYHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYxMDY2LDAsYSIsImQiOiJsaXZlIn19fQ==",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000355",
+            "stream-snapshot-offset": "0000000000000156",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "frame": "event: data\ndata: AAAAYHsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJtXCIsXCJzZXNzaW9uLWFcIixcInRpdGxlXCJdIjp7ImMiOiIxNzk3ODc4OTYxMDY2LDAsYSIsImQiOiJsaXZlIn19fQ==\n\nevent: control\ndata: {\"streamNextOffset\":\"0000000000000355\",\"streamCursor\":\"c\",\"upToDate\":true}\n\n"
+        }
+      ],
+      "bootstrap": {
+        "version": 0,
+        "entries": {
+          "[\"m\",\"session-a\",\"title\"]": {
+            "c": "1797878961024,0,a",
+            "d": "two"
+          },
+          "[\"snapshot-only\"]": {
+            "c": "1797878960901,0,a",
+            "d": true
+          }
+        }
+      },
+      "beforeLive": {
+        "version": 0,
+        "entries": {
+          "[\"m\",\"session-a\",\"title\"]": {
+            "c": "1797878961024,0,a",
+            "d": "two"
+          },
+          "[\"snapshot-only\"]": {
+            "c": "1797878960901,0,a",
+            "d": true
+          }
+        }
+      },
+      "writer": {
+        "version": 0,
+        "entries": {
+          "[\"m\",\"session-a\",\"title\"]": {
+            "c": "1797878961066,0,a",
+            "d": "live"
+          },
+          "[\"snapshot-only\"]": {
+            "c": "1797878960901,0,a",
+            "d": true
+          }
+        }
+      },
+      "reader": {
+        "version": 0,
+        "entries": {
+          "[\"m\",\"session-a\",\"title\"]": {
+            "c": "1797878961066,0,a",
+            "d": "live"
+          },
+          "[\"snapshot-only\"]": {
+            "c": "1797878960901,0,a",
+            "d": true
+          }
+        }
+      },
+      "version": {
+        "a": {
+          "physicalTime": 1797878961066,
+          "logicalCounter": 0
+        }
+      },
+      "inclusive": {
+        "a": {
+          "physicalTime": 1797878961066,
+          "logicalCounter": 0
+        }
+      }
+    },
+    "ahead": {
+      "restored": {
+        "version": 0,
+        "entries": {
+          "[\"e\",\"machine-deleted\"]": {
+            "c": "1797878961111,2,local",
+            "d": false
+          },
+          "[\"m\",\"machine-deleted\",\"name\"]": {
+            "c": "1797878961111,1,local",
+            "d": "old"
+          }
+        }
+      },
+      "before": {
+        "meta": {
+          "name": "old"
+        },
+        "deleted": true
+      },
+      "after": {
+        "meta": {
+          "name": "old"
+        },
+        "deleted": true
+      },
+      "missing": {
+        "$undefined": true
+      },
+      "events": [
+        {
+          "kind": "doc-existence-changed",
+          "docId": "machine-deleted",
+          "from": "missing",
+          "to": "deleted",
+          "by": "live"
+        },
+        {
+          "kind": "doc-metadata",
+          "docId": "machine-deleted",
+          "patch": {
+            "name": "old"
+          },
+          "by": "live"
+        }
+      ],
+      "traffic": [
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta/bootstrap",
+          "offset": null,
+          "live": null,
+          "body": "",
+          "parts": [
+            ""
+          ],
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000000",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "multipart/mixed; boundary=abc"
+          }
+        },
+        {
+          "method": "POST",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": null,
+          "live": null,
+          "body": "AAAArnsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJlXCIsXCJtYWNoaW5lLWRlbGV0ZWRcIl0iOnsiYyI6IjE3OTc4Nzg5NjExMTEsMixsb2NhbCIsImQiOmZhbHNlfSwiW1wibVwiLFwibWFjaGluZS1kZWxldGVkXCIsXCJuYW1lXCJdIjp7ImMiOiIxNzk3ODc4OTYxMTExLDEsbG9jYWwiLCJkIjoib2xkIn19fQ==",
+          "status": 204,
+          "headers": {
+            "stream-next-offset": "0000000000000178",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": "0000000000000000",
+          "live": null,
+          "body": "",
+          "reply": "AAAArnsidmVyc2lvbiI6MCwiZW50cmllcyI6eyJbXCJlXCIsXCJtYWNoaW5lLWRlbGV0ZWRcIl0iOnsiYyI6IjE3OTc4Nzg5NjExMTEsMixsb2NhbCIsImQiOmZhbHNlfSwiW1wibVwiLFwibWFjaGluZS1kZWxldGVkXCIsXCJuYW1lXCJdIjp7ImMiOiIxNzk3ODc4OTYxMTExLDEsbG9jYWwiLCJkIjoib2xkIn19fQ==",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000178",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0"
+          }
+        },
+        {
+          "method": "GET",
+          "pathname": "/ds/lody01/w%3Ameta",
+          "offset": "0000000000000178",
+          "live": "sse",
+          "body": "",
+          "status": 200,
+          "headers": {
+            "stream-next-offset": "0000000000000178",
+            "stream-snapshot-offset": "-1",
+            "stream-up-to-date": "true",
+            "producer-epoch": "0",
+            "producer-seq": "0",
+            "content-type": "text/event-stream",
+            "stream-sse-data-encoding": "base64"
+          }
+        }
+      ]
+    },
+    "simulation": {
+      "steps": [
+        {
+          "action": "interrupt before storing",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 0,
+          "applied": 0,
+          "projected": 0,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {}
+          },
+          "version": {},
+          "inclusive": {},
+          "record": {
+            "$undefined": true
+          },
+          "scan": []
+        },
+        {
+          "action": "store contiguous bytes then interrupt before import",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 158,
+          "applied": 0,
+          "projected": 0,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {}
+          },
+          "version": {},
+          "inclusive": {},
+          "record": {
+            "$undefined": true
+          },
+          "scan": []
+        },
+        {
+          "action": "import before scan",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 158,
+          "applied": 158,
+          "projected": 0,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960662,0,a",
+                "d": "one"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960662,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960662,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "one"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "one"
+              }
+            }
+          ]
+        },
+        {
+          "action": "publish before checkpoint",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 158,
+          "applied": 158,
+          "projected": 158,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960662,0,a",
+                "d": "one"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960662,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960662,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "one"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "one"
+              }
+            }
+          ]
+        },
+        {
+          "action": "checkpoint",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 158,
+          "applied": 158,
+          "projected": 158,
+          "cursor": 158,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960662,0,a",
+                "d": "one"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960662,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960662,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "one"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "one"
+              }
+            }
+          ]
+        },
+        {
+          "action": "store contiguous bytes then interrupt before import",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 257,
+          "applied": 158,
+          "projected": 158,
+          "cursor": 158,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960662,0,a",
+                "d": "one"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960662,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960662,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "one"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "one"
+              }
+            }
+          ]
+        },
+        {
+          "action": "import before scan",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 257,
+          "applied": 257,
+          "projected": 158,
+          "cursor": 158,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960787,0,a",
+                "d": "two"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960787,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960787,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "one"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "one"
+              }
+            }
+          ]
+        },
+        {
+          "action": "publish before checkpoint",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 257,
+          "applied": 257,
+          "projected": 257,
+          "cursor": 158,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960787,0,a",
+                "d": "two"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960787,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960787,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "two"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "two"
+              }
+            }
+          ]
+        },
+        {
+          "action": "checkpoint",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 257,
+          "applied": 257,
+          "projected": 257,
+          "cursor": 257,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960787,0,a",
+                "d": "two"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960787,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960787,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "two"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "two"
+              }
+            }
+          ]
+        },
+        {
+          "action": "store contiguous bytes then interrupt before import",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 357,
+          "applied": 257,
+          "projected": 257,
+          "cursor": 257,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960787,0,a",
+                "d": "two"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960787,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960787,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "two"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "two"
+              }
+            }
+          ]
+        },
+        {
+          "action": "import before scan",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 257,
+          "cursor": 257,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "two"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "two"
+              }
+            }
+          ]
+        },
+        {
+          "action": "publish before checkpoint",
+          "condition": "online",
+          "status": "complete",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 357,
+          "cursor": 257,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "live"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "live"
+              }
+            }
+          ]
+        },
+        {
+          "action": "checkpoint",
+          "condition": "online",
+          "status": "complete",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 357,
+          "cursor": 357,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "live"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "live"
+              }
+            }
+          ]
+        },
+        {
+          "action": "disconnect",
+          "condition": "offline",
+          "status": "stale",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 357,
+          "cursor": 357,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "live"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "live"
+              }
+            }
+          ]
+        },
+        {
+          "action": "scripted reconnect at matching cutoff",
+          "condition": "online",
+          "status": "complete",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 357,
+          "cursor": 357,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "live"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "live"
+              }
+            }
+          ]
+        },
+        {
+          "action": "scripted 410 without covering snapshot",
+          "condition": "expired",
+          "status": "blocked",
+          "stream": "w:meta",
+          "worker": 1,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 357,
+          "cursor": 357,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "live"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "live"
+              }
+            }
+          ]
+        },
+        {
+          "action": "replacement with cursor only",
+          "condition": "online",
+          "status": "blocked",
+          "stream": "w:meta",
+          "worker": 2,
+          "end": 357,
+          "durable": 0,
+          "applied": 0,
+          "projected": 0,
+          "cursor": 357,
+          "raw": {
+            "version": 0,
+            "entries": {}
+          },
+          "version": {},
+          "inclusive": {},
+          "record": {
+            "$undefined": true
+          },
+          "scan": []
+        },
+        {
+          "action": "last item alone despite high vector",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 2,
+          "end": 357,
+          "durable": 0,
+          "applied": 0,
+          "projected": 0,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "$undefined": true
+          },
+          "scan": []
+        },
+        {
+          "action": "recover complete log including duplicate",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 2,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 0,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "live"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "live"
+              }
+            }
+          ]
+        },
+        {
+          "action": "observe snapshot with subscription",
+          "condition": "online",
+          "status": "complete",
+          "stream": "w:meta",
+          "worker": 2,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 357,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "live"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "live"
+              }
+            }
+          ]
+        },
+        {
+          "action": "replacement with durable bytes",
+          "condition": "online",
+          "status": "partial",
+          "stream": "w:meta",
+          "worker": 3,
+          "end": 357,
+          "durable": 357,
+          "applied": 0,
+          "projected": 0,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {}
+          },
+          "version": {},
+          "inclusive": {},
+          "record": {
+            "$undefined": true
+          },
+          "scan": []
+        },
+        {
+          "action": "replay and rescan",
+          "condition": "online",
+          "status": "complete",
+          "stream": "w:meta",
+          "worker": 3,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 357,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "live"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "live"
+              }
+            }
+          ]
+        },
+        {
+          "action": "switch to unsupported protection",
+          "condition": "protected",
+          "status": "unsupported",
+          "stream": "w:meta",
+          "worker": 3,
+          "end": 357,
+          "durable": 357,
+          "applied": 357,
+          "projected": 357,
+          "cursor": 0,
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797878960658,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"title\"]": {
+                "c": "1797878960831,0,a",
+                "d": "live"
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797878960831,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "title": "live"
+            },
+            "deleted": false
+          },
+          "scan": [
+            {
+              "docId": "session-a",
+              "deleted": false,
+              "meta": {
+                "title": "live"
+              }
+            }
+          ]
+        }
+      ],
+      "final": {
+        "version": 0,
+        "entries": {
+          "[\"e\",\"session-a\"]": {
+            "c": "1797878960658,0,a",
+            "d": true
+          },
+          "[\"m\",\"session-a\",\"title\"]": {
+            "c": "1797878960831,0,a",
+            "d": "live"
+          }
+        }
+      },
+      "authored": [],
+      "attempts": [],
+      "detected": [
+        "restoreDoc"
+      ],
+      "handoff": {
+        "snapshot": [
+          {
+            "docId": "session-a",
+            "deleted": false,
+            "meta": {
+              "title": "live"
+            }
+          }
+        ],
+        "watermark": 2,
+        "changes": [
+          {
+            "kind": "doc-metadata",
+            "docId": "session-a",
+            "patch": {
+              "interleaved": true
+            },
+            "by": "live"
+          }
+        ],
+        "staleScan": {
+          "meta": {
+            "title": "live"
+          },
+          "deleted": false
+        },
+        "additional": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"session-a\"]": {
+              "c": "1797878960658,0,a",
+              "d": true
+            },
+            "[\"m\",\"session-a\",\"interleaved\"]": {
+              "c": "1797878961144,0,late",
+              "d": true
+            },
+            "[\"m\",\"session-a\",\"title\"]": {
+              "c": "1797878960831,0,a",
+              "d": "live"
+            }
+          }
+        },
+        "after": {
+          "meta": {
+            "interleaved": true,
+            "title": "live"
+          },
+          "deleted": false
+        }
+      }
+    }
+  }
+}
