@@ -1,0 +1,2809 @@
+{
+  "probe": "metadata-store",
+  "node": "v22.23.4",
+  "packages": {
+    "loro-repo": {
+      "version": "0.25.0"
+    },
+    "@loro-dev/flock-wasm": {
+      "version": "0.5.0"
+    },
+    "@loro-dev/streams-client": {
+      "version": "0.12.2"
+    },
+    "@loro-dev/streams-crdt": {
+      "version": "0.20.0"
+    },
+    "loro-crdt": {
+      "version": "1.17.0"
+    },
+    "effect": {
+      "version": "4.0.2"
+    }
+  },
+  "passed": true,
+  "results": {
+    "lifecycle": [
+      {
+        "operation": "absent",
+        "id": "session-a",
+        "immediate": {
+          "$undefined": true
+        },
+        "raw": {
+          "version": 0,
+          "entries": {}
+        },
+        "version": {},
+        "inclusive": {},
+        "record": {
+          "$undefined": true
+        },
+        "events": [],
+        "batches": []
+      },
+      {
+        "operation": [
+          "upsertDocMeta",
+          {
+            "x": 1,
+            "n": null,
+            "extra": "unknown"
+          }
+        ],
+        "id": "session-a",
+        "immediate": {
+          "meta": {
+            "x": 1,
+            "n": null,
+            "extra": "unknown"
+          },
+          "deleted": false
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"session-a\"]": {
+              "c": "1797877493060,0,a",
+              "d": true
+            },
+            "[\"m\",\"session-a\",\"extra\"]": {
+              "c": "1797877493067,0,a",
+              "d": "unknown"
+            },
+            "[\"m\",\"session-a\",\"n\"]": {
+              "c": "1797877493066,0,a",
+              "d": null
+            },
+            "[\"m\",\"session-a\",\"x\"]": {
+              "c": "1797877493065,0,a",
+              "d": 1
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493067,
+            "logicalCounter": 0
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493067,
+            "logicalCounter": 0
+          }
+        },
+        "record": {
+          "meta": {
+            "x": 1,
+            "n": null,
+            "extra": "unknown"
+          },
+          "deleted": false
+        },
+        "events": [
+          {
+            "kind": "doc-existence-changed",
+            "docId": "session-a",
+            "from": "missing",
+            "to": "active",
+            "by": "local"
+          },
+          {
+            "kind": "doc-metadata",
+            "docId": "session-a",
+            "patch": {
+              "x": 1,
+              "n": null,
+              "extra": "unknown"
+            },
+            "by": "local"
+          }
+        ],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "e",
+                  "session-a"
+                ],
+                "value": true,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": true
+                }
+              },
+              {
+                "key": [
+                  "m",
+                  "session-a",
+                  "x"
+                ],
+                "value": 1,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": 1
+                }
+              },
+              {
+                "key": [
+                  "m",
+                  "session-a",
+                  "n"
+                ],
+                "value": null,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": null
+                }
+              },
+              {
+                "key": [
+                  "m",
+                  "session-a",
+                  "extra"
+                ],
+                "value": "unknown",
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": "unknown"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "operation": [
+          "deleteDoc"
+        ],
+        "id": "session-a",
+        "immediate": {
+          "meta": {
+            "x": 1,
+            "n": null,
+            "extra": "unknown"
+          },
+          "deleted": true
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"session-a\"]": {
+              "c": "1797877493070,0,a",
+              "d": false
+            },
+            "[\"m\",\"session-a\",\"extra\"]": {
+              "c": "1797877493067,0,a",
+              "d": "unknown"
+            },
+            "[\"m\",\"session-a\",\"n\"]": {
+              "c": "1797877493066,0,a",
+              "d": null
+            },
+            "[\"m\",\"session-a\",\"x\"]": {
+              "c": "1797877493065,0,a",
+              "d": 1
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493070,
+            "logicalCounter": 0
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493070,
+            "logicalCounter": 0
+          }
+        },
+        "record": {
+          "meta": {
+            "x": 1,
+            "n": null,
+            "extra": "unknown"
+          },
+          "deleted": true
+        },
+        "events": [
+          {
+            "kind": "doc-existence-changed",
+            "docId": "session-a",
+            "from": "active",
+            "to": "deleted",
+            "by": "local"
+          }
+        ],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "e",
+                  "session-a"
+                ],
+                "value": false,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": false
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "operation": [
+          "upsertDocMeta",
+          {
+            "x": {
+              "$undefined": true
+            }
+          }
+        ],
+        "id": "session-a",
+        "immediate": {
+          "meta": {
+            "n": null,
+            "extra": "unknown"
+          },
+          "deleted": true
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"session-a\"]": {
+              "c": "1797877493070,0,a",
+              "d": false
+            },
+            "[\"m\",\"session-a\",\"extra\"]": {
+              "c": "1797877493067,0,a",
+              "d": "unknown"
+            },
+            "[\"m\",\"session-a\",\"n\"]": {
+              "c": "1797877493066,0,a",
+              "d": null
+            },
+            "[\"m\",\"session-a\",\"x\"]": {
+              "c": "1797877493072,0,a"
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493072,
+            "logicalCounter": 0
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493072,
+            "logicalCounter": 0
+          }
+        },
+        "record": {
+          "meta": {
+            "n": null,
+            "extra": "unknown"
+          },
+          "deleted": true
+        },
+        "events": [
+          {
+            "kind": "doc-metadata",
+            "docId": "session-a",
+            "patch": {
+              "x": null
+            },
+            "by": "local"
+          }
+        ],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "m",
+                  "session-a",
+                  "x"
+                ],
+                "value": {
+                  "$undefined": true
+                },
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "operation": [
+          "restoreDoc"
+        ],
+        "id": "session-a",
+        "immediate": {
+          "meta": {
+            "n": null,
+            "extra": "unknown"
+          },
+          "deleted": false
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"session-a\"]": {
+              "c": "1797877493073,0,a",
+              "d": true
+            },
+            "[\"m\",\"session-a\",\"extra\"]": {
+              "c": "1797877493067,0,a",
+              "d": "unknown"
+            },
+            "[\"m\",\"session-a\",\"n\"]": {
+              "c": "1797877493066,0,a",
+              "d": null
+            },
+            "[\"m\",\"session-a\",\"x\"]": {
+              "c": "1797877493072,0,a"
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493073,
+            "logicalCounter": 0
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493073,
+            "logicalCounter": 0
+          }
+        },
+        "record": {
+          "meta": {
+            "n": null,
+            "extra": "unknown"
+          },
+          "deleted": false
+        },
+        "events": [
+          {
+            "kind": "doc-existence-changed",
+            "docId": "session-a",
+            "from": "deleted",
+            "to": "active",
+            "by": "local"
+          }
+        ],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "e",
+                  "session-a"
+                ],
+                "value": true,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "operation": "reopen",
+        "id": "session-a",
+        "immediate": {
+          "meta": {
+            "extra": "unknown"
+          },
+          "deleted": false
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"session-a\"]": {
+              "c": "1797877493073,0,a",
+              "d": true
+            },
+            "[\"m\",\"session-a\",\"extra\"]": {
+              "c": "1797877493067,0,a",
+              "d": "unknown"
+            },
+            "[\"m\",\"session-a\",\"n\"]": {
+              "c": "1797877493066,0,a"
+            },
+            "[\"m\",\"session-a\",\"x\"]": {
+              "c": "1797877493072,0,a"
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493073,
+            "logicalCounter": 0
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493073,
+            "logicalCounter": 0
+          }
+        },
+        "record": {
+          "meta": {
+            "extra": "unknown"
+          },
+          "deleted": false
+        },
+        "events": [],
+        "batches": []
+      },
+      {
+        "operation": "injected existence tombstone",
+        "id": "session-a",
+        "immediate": {
+          "$undefined": true
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"session-a\"]": {
+              "c": "1797877493196,0,b"
+            },
+            "[\"m\",\"session-a\",\"extra\"]": {
+              "c": "1797877493067,0,a",
+              "d": "unknown"
+            },
+            "[\"m\",\"session-a\",\"n\"]": {
+              "c": "1797877493066,0,a"
+            },
+            "[\"m\",\"session-a\",\"x\"]": {
+              "c": "1797877493072,0,a"
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493072,
+            "logicalCounter": 0
+          },
+          "b": {
+            "physicalTime": 1797877493196,
+            "logicalCounter": 0
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493073,
+            "logicalCounter": 0
+          },
+          "b": {
+            "physicalTime": 1797877493196,
+            "logicalCounter": 0
+          }
+        },
+        "record": {
+          "$undefined": true
+        },
+        "events": [],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "e",
+                  "session-a"
+                ],
+                "value": {
+                  "$undefined": true
+                },
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {}
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "synthetic": [
+      [
+        {
+          "operation": [
+            "synthetic put",
+            [
+              "m",
+              "session-a"
+            ],
+            {
+              "x": 1,
+              "extra": 4
+            }
+          ],
+          "id": "session-a",
+          "immediate": {
+            "meta": {
+              "extra": 4,
+              "x": 1
+            },
+            "deleted": false
+          },
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797877493205,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\"]": {
+                "c": "1797877493206,0,a",
+                "d": {
+                  "extra": 4,
+                  "x": 1
+                }
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797877493206,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797877493206,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "extra": 4,
+              "x": 1
+            },
+            "deleted": false
+          },
+          "events": [],
+          "batches": [
+            {
+              "source": "local",
+              "events": [
+                {
+                  "key": [
+                    "e",
+                    "session-a"
+                  ],
+                  "value": true,
+                  "metadata": {
+                    "$undefined": true
+                  },
+                  "payload": {
+                    "data": true
+                  }
+                },
+                {
+                  "key": [
+                    "m",
+                    "session-a"
+                  ],
+                  "value": {
+                    "extra": 4,
+                    "x": 1
+                  },
+                  "metadata": {
+                    "$undefined": true
+                  },
+                  "payload": {
+                    "data": {
+                      "extra": 4,
+                      "x": 1
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "operation": [
+            "synthetic put",
+            [
+              "m",
+              "session-a",
+              "x"
+            ],
+            2
+          ],
+          "id": "session-a",
+          "immediate": {
+            "meta": {
+              "extra": 4,
+              "x": 1
+            },
+            "deleted": false
+          },
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797877493205,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"x\"]": {
+                "c": "1797877493207,0,a",
+                "d": 2
+              },
+              "[\"m\",\"session-a\"]": {
+                "c": "1797877493206,0,a",
+                "d": {
+                  "extra": 4,
+                  "x": 1
+                }
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797877493207,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797877493207,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "extra": 4,
+              "x": 1
+            },
+            "deleted": false
+          },
+          "events": [],
+          "batches": [
+            {
+              "source": "local",
+              "events": [
+                {
+                  "key": [
+                    "m",
+                    "session-a",
+                    "x"
+                  ],
+                  "value": 2,
+                  "metadata": {
+                    "$undefined": true
+                  },
+                  "payload": {
+                    "data": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "operation": [
+            "synthetic put",
+            [
+              "m",
+              "session-a",
+              "x"
+            ],
+            2
+          ],
+          "id": "session-a",
+          "immediate": {
+            "meta": {
+              "x": 2
+            },
+            "deleted": false
+          },
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797877493209,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"x\"]": {
+                "c": "1797877493209,1,a",
+                "d": 2
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797877493209,
+              "logicalCounter": 1
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797877493209,
+              "logicalCounter": 1
+            }
+          },
+          "record": {
+            "meta": {
+              "x": 2
+            },
+            "deleted": false
+          },
+          "events": [],
+          "batches": [
+            {
+              "source": "local",
+              "events": [
+                {
+                  "key": [
+                    "e",
+                    "session-a"
+                  ],
+                  "value": true,
+                  "metadata": {
+                    "$undefined": true
+                  },
+                  "payload": {
+                    "data": true
+                  }
+                },
+                {
+                  "key": [
+                    "m",
+                    "session-a",
+                    "x"
+                  ],
+                  "value": 2,
+                  "metadata": {
+                    "$undefined": true
+                  },
+                  "payload": {
+                    "data": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "operation": [
+            "synthetic put",
+            [
+              "m",
+              "session-a"
+            ],
+            {
+              "x": 1,
+              "extra": 4
+            }
+          ],
+          "id": "session-a",
+          "immediate": {
+            "meta": {
+              "x": 2
+            },
+            "deleted": false
+          },
+          "raw": {
+            "version": 0,
+            "entries": {
+              "[\"e\",\"session-a\"]": {
+                "c": "1797877493209,0,a",
+                "d": true
+              },
+              "[\"m\",\"session-a\",\"x\"]": {
+                "c": "1797877493209,1,a",
+                "d": 2
+              },
+              "[\"m\",\"session-a\"]": {
+                "c": "1797877493213,0,a",
+                "d": {
+                  "extra": 4,
+                  "x": 1
+                }
+              }
+            }
+          },
+          "version": {
+            "a": {
+              "physicalTime": 1797877493213,
+              "logicalCounter": 0
+            }
+          },
+          "inclusive": {
+            "a": {
+              "physicalTime": 1797877493213,
+              "logicalCounter": 0
+            }
+          },
+          "record": {
+            "meta": {
+              "x": 2
+            },
+            "deleted": false
+          },
+          "events": [],
+          "batches": [
+            {
+              "source": "local",
+              "events": [
+                {
+                  "key": [
+                    "m",
+                    "session-a"
+                  ],
+                  "value": {
+                    "extra": 4,
+                    "x": 1
+                  },
+                  "metadata": {
+                    "$undefined": true
+                  },
+                  "payload": {
+                    "data": {
+                      "extra": 4,
+                      "x": 1
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    ],
+    "concurrency": {
+      "seed": {
+        "version": 0,
+        "entries": {
+          "[\"e\",\"session-a\"]": {
+            "c": "1797877493215,0,a",
+            "d": true
+          },
+          "[\"m\",\"session-a\",\"old\"]": {
+            "c": "1797877493215,1,a",
+            "d": 1
+          }
+        }
+      },
+      "branches": {
+        "b": [
+          {
+            "operation": [
+              "upsertDocMeta",
+              {
+                "b": 1,
+                "title": "b",
+                "nested": {
+                  "b": 1
+                }
+              }
+            ],
+            "id": "session-a",
+            "immediate": {
+              "meta": {
+                "b": 1,
+                "nested": {
+                  "b": 1
+                },
+                "old": 1,
+                "title": "b"
+              },
+              "deleted": false
+            },
+            "raw": {
+              "version": 0,
+              "entries": {
+                "[\"e\",\"session-a\"]": {
+                  "c": "1797877493215,0,a",
+                  "d": true
+                },
+                "[\"m\",\"session-a\",\"b\"]": {
+                  "c": "1797877493216,0,b",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"nested\"]": {
+                  "c": "1797877493216,2,b",
+                  "d": {
+                    "b": 1
+                  }
+                },
+                "[\"m\",\"session-a\",\"old\"]": {
+                  "c": "1797877493215,1,a",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"title\"]": {
+                  "c": "1797877493216,1,b",
+                  "d": "b"
+                }
+              }
+            },
+            "version": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493216,
+                "logicalCounter": 2
+              }
+            },
+            "inclusive": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493216,
+                "logicalCounter": 2
+              }
+            },
+            "record": {
+              "meta": {
+                "b": 1,
+                "nested": {
+                  "b": 1
+                },
+                "old": 1,
+                "title": "b"
+              },
+              "deleted": false
+            },
+            "events": [
+              {
+                "kind": "doc-metadata",
+                "docId": "session-a",
+                "patch": {
+                  "b": 1,
+                  "title": "b",
+                  "nested": {
+                    "b": 1
+                  }
+                },
+                "by": "local"
+              },
+              {
+                "kind": "doc-existence-changed",
+                "docId": "session-a",
+                "from": "missing",
+                "to": "active",
+                "by": "live"
+              },
+              {
+                "kind": "doc-metadata",
+                "docId": "session-a",
+                "patch": {
+                  "old": 1
+                },
+                "by": "live"
+              }
+            ],
+            "batches": [
+              {
+                "source": "import_json",
+                "events": [
+                  {
+                    "key": [
+                      "e",
+                      "session-a"
+                    ],
+                    "value": true,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": true
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "old"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "source": "local",
+                "events": [
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "b"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "title"
+                    ],
+                    "value": "b",
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": "b"
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "nested"
+                    ],
+                    "value": {
+                      "b": 1
+                    },
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": {
+                        "b": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "operation": "deleteDoc",
+            "id": "session-a",
+            "immediate": {
+              "meta": {
+                "b": 1,
+                "nested": {
+                  "b": 1
+                },
+                "old": 1,
+                "title": "b"
+              },
+              "deleted": true
+            },
+            "raw": {
+              "version": 0,
+              "entries": {
+                "[\"e\",\"session-a\"]": {
+                  "c": "1797877493217,0,b",
+                  "d": false
+                },
+                "[\"m\",\"session-a\",\"b\"]": {
+                  "c": "1797877493216,0,b",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"nested\"]": {
+                  "c": "1797877493216,2,b",
+                  "d": {
+                    "b": 1
+                  }
+                },
+                "[\"m\",\"session-a\",\"old\"]": {
+                  "c": "1797877493215,1,a",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"title\"]": {
+                  "c": "1797877493216,1,b",
+                  "d": "b"
+                }
+              }
+            },
+            "version": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              }
+            },
+            "record": {
+              "meta": {
+                "b": 1,
+                "nested": {
+                  "b": 1
+                },
+                "old": 1,
+                "title": "b"
+              },
+              "deleted": true
+            },
+            "events": [
+              {
+                "kind": "doc-existence-changed",
+                "docId": "session-a",
+                "from": "active",
+                "to": "deleted",
+                "by": "local"
+              }
+            ],
+            "batches": [
+              {
+                "source": "local",
+                "events": [
+                  {
+                    "key": [
+                      "e",
+                      "session-a"
+                    ],
+                    "value": false,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": false
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "c": [
+          {
+            "operation": [
+              "upsertDocMeta",
+              {
+                "c": 1,
+                "title": "c",
+                "nested": {
+                  "c": 1
+                }
+              }
+            ],
+            "id": "session-a",
+            "immediate": {
+              "meta": {
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": false
+            },
+            "raw": {
+              "version": 0,
+              "entries": {
+                "[\"e\",\"session-a\"]": {
+                  "c": "1797877493215,0,a",
+                  "d": true
+                },
+                "[\"m\",\"session-a\",\"c\"]": {
+                  "c": "1797877493218,0,c",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"nested\"]": {
+                  "c": "1797877493218,2,c",
+                  "d": {
+                    "c": 1
+                  }
+                },
+                "[\"m\",\"session-a\",\"old\"]": {
+                  "c": "1797877493215,1,a",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"title\"]": {
+                  "c": "1797877493218,1,c",
+                  "d": "c"
+                }
+              }
+            },
+            "version": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "inclusive": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "record": {
+              "meta": {
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": false
+            },
+            "events": [
+              {
+                "kind": "doc-metadata",
+                "docId": "session-a",
+                "patch": {
+                  "c": 1,
+                  "title": "c",
+                  "nested": {
+                    "c": 1
+                  }
+                },
+                "by": "local"
+              },
+              {
+                "kind": "doc-existence-changed",
+                "docId": "session-a",
+                "from": "missing",
+                "to": "active",
+                "by": "live"
+              },
+              {
+                "kind": "doc-metadata",
+                "docId": "session-a",
+                "patch": {
+                  "old": 1
+                },
+                "by": "live"
+              }
+            ],
+            "batches": [
+              {
+                "source": "import_json",
+                "events": [
+                  {
+                    "key": [
+                      "e",
+                      "session-a"
+                    ],
+                    "value": true,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": true
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "old"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "source": "local",
+                "events": [
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "c"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "title"
+                    ],
+                    "value": "c",
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": "c"
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "nested"
+                    ],
+                    "value": {
+                      "c": 1
+                    },
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": {
+                        "c": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "orders": [
+        [
+          {
+            "operation": [
+              "importJson",
+              "b"
+            ],
+            "id": "session-a",
+            "immediate": {
+              "meta": {
+                "b": 1,
+                "nested": {
+                  "b": 1
+                },
+                "old": 1,
+                "title": "b"
+              },
+              "deleted": true
+            },
+            "raw": {
+              "version": 0,
+              "entries": {
+                "[\"e\",\"session-a\"]": {
+                  "c": "1797877493217,0,b",
+                  "d": false
+                },
+                "[\"m\",\"session-a\",\"b\"]": {
+                  "c": "1797877493216,0,b",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"nested\"]": {
+                  "c": "1797877493216,2,b",
+                  "d": {
+                    "b": 1
+                  }
+                },
+                "[\"m\",\"session-a\",\"old\"]": {
+                  "c": "1797877493215,1,a",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"title\"]": {
+                  "c": "1797877493216,1,b",
+                  "d": "b"
+                }
+              }
+            },
+            "version": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              }
+            },
+            "inclusive": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              }
+            },
+            "record": {
+              "meta": {
+                "b": 1,
+                "nested": {
+                  "b": 1
+                },
+                "old": 1,
+                "title": "b"
+              },
+              "deleted": true
+            },
+            "events": [
+              {
+                "kind": "doc-existence-changed",
+                "docId": "session-a",
+                "from": "missing",
+                "to": "deleted",
+                "by": "live"
+              },
+              {
+                "kind": "doc-metadata",
+                "docId": "session-a",
+                "patch": {
+                  "b": 1,
+                  "nested": {
+                    "b": 1
+                  },
+                  "old": 1,
+                  "title": "b"
+                },
+                "by": "live"
+              }
+            ],
+            "batches": [
+              {
+                "source": "import_json",
+                "events": [
+                  {
+                    "key": [
+                      "e",
+                      "session-a"
+                    ],
+                    "value": false,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": false
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "b"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "nested"
+                    ],
+                    "value": {
+                      "b": 1
+                    },
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": {
+                        "b": 1
+                      }
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "old"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "title"
+                    ],
+                    "value": "b",
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": "b"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "operation": [
+              "importJson",
+              "c"
+            ],
+            "id": "session-a",
+            "immediate": {
+              "meta": {
+                "b": 1,
+                "nested": {
+                  "b": 1
+                },
+                "old": 1,
+                "title": "b"
+              },
+              "deleted": true
+            },
+            "raw": {
+              "version": 0,
+              "entries": {
+                "[\"e\",\"session-a\"]": {
+                  "c": "1797877493217,0,b",
+                  "d": false
+                },
+                "[\"m\",\"session-a\",\"b\"]": {
+                  "c": "1797877493216,0,b",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"c\"]": {
+                  "c": "1797877493218,0,c",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"nested\"]": {
+                  "c": "1797877493218,2,c",
+                  "d": {
+                    "c": 1
+                  }
+                },
+                "[\"m\",\"session-a\",\"old\"]": {
+                  "c": "1797877493215,1,a",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"title\"]": {
+                  "c": "1797877493218,1,c",
+                  "d": "c"
+                }
+              }
+            },
+            "version": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "inclusive": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "record": {
+              "meta": {
+                "b": 1,
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": true
+            },
+            "events": [
+              {
+                "kind": "doc-metadata",
+                "docId": "session-a",
+                "patch": {
+                  "nested": {
+                    "c": 1
+                  },
+                  "title": "c",
+                  "c": 1
+                },
+                "by": "live"
+              }
+            ],
+            "batches": [
+              {
+                "source": "import_json",
+                "events": [
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "c"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "nested"
+                    ],
+                    "value": {
+                      "c": 1
+                    },
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": {
+                        "c": 1
+                      }
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "title"
+                    ],
+                    "value": "c",
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": "c"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "operation": [
+              "importJson",
+              "c"
+            ],
+            "id": "session-a",
+            "immediate": {
+              "meta": {
+                "b": 1,
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": true
+            },
+            "raw": {
+              "version": 0,
+              "entries": {
+                "[\"e\",\"session-a\"]": {
+                  "c": "1797877493217,0,b",
+                  "d": false
+                },
+                "[\"m\",\"session-a\",\"b\"]": {
+                  "c": "1797877493216,0,b",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"c\"]": {
+                  "c": "1797877493218,0,c",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"nested\"]": {
+                  "c": "1797877493218,2,c",
+                  "d": {
+                    "c": 1
+                  }
+                },
+                "[\"m\",\"session-a\",\"old\"]": {
+                  "c": "1797877493215,1,a",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"title\"]": {
+                  "c": "1797877493218,1,c",
+                  "d": "c"
+                }
+              }
+            },
+            "version": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "inclusive": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "record": {
+              "meta": {
+                "b": 1,
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": true
+            },
+            "events": [],
+            "batches": []
+          }
+        ],
+        [
+          {
+            "operation": [
+              "importJson",
+              "c"
+            ],
+            "id": "session-a",
+            "immediate": {
+              "meta": {
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": false
+            },
+            "raw": {
+              "version": 0,
+              "entries": {
+                "[\"e\",\"session-a\"]": {
+                  "c": "1797877493215,0,a",
+                  "d": true
+                },
+                "[\"m\",\"session-a\",\"c\"]": {
+                  "c": "1797877493218,0,c",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"nested\"]": {
+                  "c": "1797877493218,2,c",
+                  "d": {
+                    "c": 1
+                  }
+                },
+                "[\"m\",\"session-a\",\"old\"]": {
+                  "c": "1797877493215,1,a",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"title\"]": {
+                  "c": "1797877493218,1,c",
+                  "d": "c"
+                }
+              }
+            },
+            "version": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "inclusive": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "record": {
+              "meta": {
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": false
+            },
+            "events": [
+              {
+                "kind": "doc-existence-changed",
+                "docId": "session-a",
+                "from": "missing",
+                "to": "active",
+                "by": "live"
+              },
+              {
+                "kind": "doc-metadata",
+                "docId": "session-a",
+                "patch": {
+                  "c": 1,
+                  "nested": {
+                    "c": 1
+                  },
+                  "old": 1,
+                  "title": "c"
+                },
+                "by": "live"
+              }
+            ],
+            "batches": [
+              {
+                "source": "import_json",
+                "events": [
+                  {
+                    "key": [
+                      "e",
+                      "session-a"
+                    ],
+                    "value": true,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": true
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "c"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "nested"
+                    ],
+                    "value": {
+                      "c": 1
+                    },
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": {
+                        "c": 1
+                      }
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "old"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "title"
+                    ],
+                    "value": "c",
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": "c"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "operation": [
+              "importJson",
+              "b"
+            ],
+            "id": "session-a",
+            "immediate": {
+              "meta": {
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": true
+            },
+            "raw": {
+              "version": 0,
+              "entries": {
+                "[\"e\",\"session-a\"]": {
+                  "c": "1797877493217,0,b",
+                  "d": false
+                },
+                "[\"m\",\"session-a\",\"b\"]": {
+                  "c": "1797877493216,0,b",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"c\"]": {
+                  "c": "1797877493218,0,c",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"nested\"]": {
+                  "c": "1797877493218,2,c",
+                  "d": {
+                    "c": 1
+                  }
+                },
+                "[\"m\",\"session-a\",\"old\"]": {
+                  "c": "1797877493215,1,a",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"title\"]": {
+                  "c": "1797877493218,1,c",
+                  "d": "c"
+                }
+              }
+            },
+            "version": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "inclusive": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "record": {
+              "meta": {
+                "b": 1,
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": true
+            },
+            "events": [
+              {
+                "kind": "doc-existence-changed",
+                "docId": "session-a",
+                "from": "active",
+                "to": "deleted",
+                "by": "live"
+              },
+              {
+                "kind": "doc-metadata",
+                "docId": "session-a",
+                "patch": {
+                  "b": 1
+                },
+                "by": "live"
+              }
+            ],
+            "batches": [
+              {
+                "source": "import_json",
+                "events": [
+                  {
+                    "key": [
+                      "e",
+                      "session-a"
+                    ],
+                    "value": false,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": false
+                    }
+                  },
+                  {
+                    "key": [
+                      "m",
+                      "session-a",
+                      "b"
+                    ],
+                    "value": 1,
+                    "metadata": {
+                      "$undefined": true
+                    },
+                    "payload": {
+                      "data": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "operation": [
+              "importJson",
+              "b"
+            ],
+            "id": "session-a",
+            "immediate": {
+              "meta": {
+                "b": 1,
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": true
+            },
+            "raw": {
+              "version": 0,
+              "entries": {
+                "[\"e\",\"session-a\"]": {
+                  "c": "1797877493217,0,b",
+                  "d": false
+                },
+                "[\"m\",\"session-a\",\"b\"]": {
+                  "c": "1797877493216,0,b",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"c\"]": {
+                  "c": "1797877493218,0,c",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"nested\"]": {
+                  "c": "1797877493218,2,c",
+                  "d": {
+                    "c": 1
+                  }
+                },
+                "[\"m\",\"session-a\",\"old\"]": {
+                  "c": "1797877493215,1,a",
+                  "d": 1
+                },
+                "[\"m\",\"session-a\",\"title\"]": {
+                  "c": "1797877493218,1,c",
+                  "d": "c"
+                }
+              }
+            },
+            "version": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "inclusive": {
+              "a": {
+                "physicalTime": 1797877493215,
+                "logicalCounter": 1
+              },
+              "b": {
+                "physicalTime": 1797877493217,
+                "logicalCounter": 0
+              },
+              "c": {
+                "physicalTime": 1797877493218,
+                "logicalCounter": 2
+              }
+            },
+            "record": {
+              "meta": {
+                "b": 1,
+                "c": 1,
+                "nested": {
+                  "c": 1
+                },
+                "old": 1,
+                "title": "c"
+              },
+              "deleted": true
+            },
+            "events": [],
+            "batches": []
+          }
+        ]
+      ]
+    },
+    "identifiers": [
+      {
+        "operation": "upsert x",
+        "id": "session-",
+        "immediate": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"session-\"]": {
+              "c": "1797877493228,0,a",
+              "d": true
+            },
+            "[\"m\",\"session-\",\"x\"]": {
+              "c": "1797877493228,1,a",
+              "d": 1
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493228,
+            "logicalCounter": 1
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493228,
+            "logicalCounter": 1
+          }
+        },
+        "record": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "events": [
+          {
+            "kind": "doc-existence-changed",
+            "docId": "session-",
+            "from": "missing",
+            "to": "active",
+            "by": "local"
+          },
+          {
+            "kind": "doc-metadata",
+            "docId": "session-",
+            "patch": {
+              "x": 1
+            },
+            "by": "local"
+          }
+        ],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "e",
+                  "session-"
+                ],
+                "value": true,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": true
+                }
+              },
+              {
+                "key": [
+                  "m",
+                  "session-",
+                  "x"
+                ],
+                "value": 1,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "operation": "upsert x",
+        "id": "session-comment-z",
+        "immediate": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"session-\"]": {
+              "c": "1797877493228,0,a",
+              "d": true
+            },
+            "[\"e\",\"session-comment-z\"]": {
+              "c": "1797877493228,2,a",
+              "d": true
+            },
+            "[\"m\",\"session-\",\"x\"]": {
+              "c": "1797877493228,1,a",
+              "d": 1
+            },
+            "[\"m\",\"session-comment-z\",\"x\"]": {
+              "c": "1797877493228,3,a",
+              "d": 1
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493228,
+            "logicalCounter": 3
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493228,
+            "logicalCounter": 3
+          }
+        },
+        "record": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "events": [
+          {
+            "kind": "doc-existence-changed",
+            "docId": "session-comment-z",
+            "from": "missing",
+            "to": "active",
+            "by": "local"
+          },
+          {
+            "kind": "doc-metadata",
+            "docId": "session-comment-z",
+            "patch": {
+              "x": 1
+            },
+            "by": "local"
+          }
+        ],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "e",
+                  "session-comment-z"
+                ],
+                "value": true,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": true
+                }
+              },
+              {
+                "key": [
+                  "m",
+                  "session-comment-z",
+                  "x"
+                ],
+                "value": 1,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "operation": "upsert x",
+        "id": "machine-z",
+        "immediate": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"machine-z\"]": {
+              "c": "1797877493229,0,a",
+              "d": true
+            },
+            "[\"e\",\"session-\"]": {
+              "c": "1797877493228,0,a",
+              "d": true
+            },
+            "[\"e\",\"session-comment-z\"]": {
+              "c": "1797877493228,2,a",
+              "d": true
+            },
+            "[\"m\",\"machine-z\",\"x\"]": {
+              "c": "1797877493229,1,a",
+              "d": 1
+            },
+            "[\"m\",\"session-\",\"x\"]": {
+              "c": "1797877493228,1,a",
+              "d": 1
+            },
+            "[\"m\",\"session-comment-z\",\"x\"]": {
+              "c": "1797877493228,3,a",
+              "d": 1
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493229,
+            "logicalCounter": 1
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493229,
+            "logicalCounter": 1
+          }
+        },
+        "record": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "events": [
+          {
+            "kind": "doc-existence-changed",
+            "docId": "machine-z",
+            "from": "missing",
+            "to": "active",
+            "by": "local"
+          },
+          {
+            "kind": "doc-metadata",
+            "docId": "machine-z",
+            "patch": {
+              "x": 1
+            },
+            "by": "local"
+          }
+        ],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "e",
+                  "machine-z"
+                ],
+                "value": true,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": true
+                }
+              },
+              {
+                "key": [
+                  "m",
+                  "machine-z",
+                  "x"
+                ],
+                "value": 1,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "operation": "upsert x",
+        "id": "session-a:b",
+        "immediate": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"machine-z\"]": {
+              "c": "1797877493229,0,a",
+              "d": true
+            },
+            "[\"e\",\"session-\"]": {
+              "c": "1797877493228,0,a",
+              "d": true
+            },
+            "[\"e\",\"session-a:b\"]": {
+              "c": "1797877493230,0,a",
+              "d": true
+            },
+            "[\"e\",\"session-comment-z\"]": {
+              "c": "1797877493228,2,a",
+              "d": true
+            },
+            "[\"m\",\"machine-z\",\"x\"]": {
+              "c": "1797877493229,1,a",
+              "d": 1
+            },
+            "[\"m\",\"session-\",\"x\"]": {
+              "c": "1797877493228,1,a",
+              "d": 1
+            },
+            "[\"m\",\"session-a:b\",\"x\"]": {
+              "c": "1797877493230,1,a",
+              "d": 1
+            },
+            "[\"m\",\"session-comment-z\",\"x\"]": {
+              "c": "1797877493228,3,a",
+              "d": 1
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493230,
+            "logicalCounter": 1
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493230,
+            "logicalCounter": 1
+          }
+        },
+        "record": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "events": [
+          {
+            "kind": "doc-existence-changed",
+            "docId": "session-a:b",
+            "from": "missing",
+            "to": "active",
+            "by": "local"
+          },
+          {
+            "kind": "doc-metadata",
+            "docId": "session-a:b",
+            "patch": {
+              "x": 1
+            },
+            "by": "local"
+          }
+        ],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "e",
+                  "session-a:b"
+                ],
+                "value": true,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": true
+                }
+              },
+              {
+                "key": [
+                  "m",
+                  "session-a:b",
+                  "x"
+                ],
+                "value": 1,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "operation": "upsert x",
+        "id": "",
+        "immediate": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "raw": {
+          "version": 0,
+          "entries": {
+            "[\"e\",\"\"]": {
+              "c": "1797877493230,2,a",
+              "d": true
+            },
+            "[\"e\",\"machine-z\"]": {
+              "c": "1797877493229,0,a",
+              "d": true
+            },
+            "[\"e\",\"session-\"]": {
+              "c": "1797877493228,0,a",
+              "d": true
+            },
+            "[\"e\",\"session-a:b\"]": {
+              "c": "1797877493230,0,a",
+              "d": true
+            },
+            "[\"e\",\"session-comment-z\"]": {
+              "c": "1797877493228,2,a",
+              "d": true
+            },
+            "[\"m\",\"\",\"x\"]": {
+              "c": "1797877493231,0,a",
+              "d": 1
+            },
+            "[\"m\",\"machine-z\",\"x\"]": {
+              "c": "1797877493229,1,a",
+              "d": 1
+            },
+            "[\"m\",\"session-\",\"x\"]": {
+              "c": "1797877493228,1,a",
+              "d": 1
+            },
+            "[\"m\",\"session-a:b\",\"x\"]": {
+              "c": "1797877493230,1,a",
+              "d": 1
+            },
+            "[\"m\",\"session-comment-z\",\"x\"]": {
+              "c": "1797877493228,3,a",
+              "d": 1
+            }
+          }
+        },
+        "version": {
+          "a": {
+            "physicalTime": 1797877493231,
+            "logicalCounter": 0
+          }
+        },
+        "inclusive": {
+          "a": {
+            "physicalTime": 1797877493231,
+            "logicalCounter": 0
+          }
+        },
+        "record": {
+          "meta": {
+            "x": 1
+          },
+          "deleted": false
+        },
+        "events": [
+          {
+            "kind": "doc-existence-changed",
+            "docId": "",
+            "from": "missing",
+            "to": "active",
+            "by": "local"
+          },
+          {
+            "kind": "doc-metadata",
+            "docId": "",
+            "patch": {
+              "x": 1
+            },
+            "by": "local"
+          }
+        ],
+        "batches": [
+          {
+            "source": "local",
+            "events": [
+              {
+                "key": [
+                  "e",
+                  ""
+                ],
+                "value": true,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": true
+                }
+              },
+              {
+                "key": [
+                  "m",
+                  "",
+                  "x"
+                ],
+                "value": 1,
+                "metadata": {
+                  "$undefined": true
+                },
+                "payload": {
+                  "data": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
