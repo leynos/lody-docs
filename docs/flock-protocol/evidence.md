@@ -1694,3 +1694,88 @@ _Table 21: Observed outcomes of the independent fixture checks._
 
 These checks compare decoded entries. They do not qualify a general file
 validator, guarantee server history or cover other codec configurations.
+
+### Metadata with Zstandard snapshots
+
+A second black-box comparison exercised Zstandard on both repository paths.
+It used the [same scratch packages](#workspace-metadata-probes), synthetic
+inputs and an in-memory server. The room IDs and offsets below are local
+to this experiment. Nothing was sent to a gateway.
+
+Reconstruct the following three local ES modules before running these
+commands. Run twice in separate directories. Peer IDs, clocks and compressed
+sizes vary.
+
+```sh
+node probe.mjs meta
+node probe.mjs named
+node delivery.mjs meta
+node delivery.mjs named
+node verify.mjs
+```
+
+For `probe.mjs`, take the room argument as `R`. Use the
+[transport setup](#transport-and-fixtures) with these changes. Supply
+`zstdCompressSync` and `zstdDecompressSync` from `node:zlib` as the codec's
+compress and decompress functions via one-argument wrappers. Use auth
+`fake`, an identity named stream mapping, a 100 ms debounce and
+`minBytesSinceRemoteSnapshot: 1`. Omit the maximum, stream creation option
+and peer override. Start with an empty bootstrap. Use boundary `abc`, 200
+for HEAD and GET, 204 for writes, producer epoch zero and the request
+sequence or zero. Keep the event connection open without sending data.
+
+Save each POST before acknowledging it. Concatenate the unmodified bodies
+in order as `R.all`. Save the first snapshot PUT separately as `R.zst`.
+Use these public calls, awaiting each repository operation.
+
+1. For metadata, call `upsertDocMeta` with these pairs in order.
+
+   ```json
+   [
+     ["session-a", {"title":"A","x:y":2,"clear":1,"n":null}],
+     ["machine-b", {"name":"B"}],
+     ["session-comment-c", {"title":"C"}],
+     ["session-d", {"title":"D"}]
+   ]
+   ```
+
+2. Call `deleteDoc("session-d")` and patch `session-a` with
+   `{clear: undefined}`. Inject a control on `getMeta()` by setting
+   `["m","session-z","hint"]` to 1 and `["e","session-z"]` to true,
+   committing, deleting the existence key and committing again.
+   Call `sync({scope:"meta"})` then `joinMetaRoom()`.
+3. For the named control use `openFlockDoc("w:mf:b")`. Set `["k"]` on
+   the handle's Flock to 1 and commit. Call the handle's `syncOnce()`
+   and the repository's `joinFlockDocRoom("w:mf:b")`.
+4. After 100 ms patch the session title to M or set and commit 3 on the
+   named key. After another 600 ms repeat with Z or 2. Capture for 60 ms
+   more. Check that the first snapshot boundary falls between the second
+   and third POSTs before using the run.
+
+For `delivery.mjs`, sync and join a fresh reader without local writes.
+Serve `R.zst` and the last item of `R.all` as separate bootstrap parts,
+and empty reads at the end. Inspect the export after sync. For live
+delivery copy the final item, increment the physical clock by 10, replace
+Z with Y or 2 with 4 and send the reframed item as in the
+[worked example](replication.md#worked-example). Use cursor `c` and advance
+the next offset by the item length. Inspect `exportJson()` after 200 ms.
+
+For `verify.mjs`, read both pairs of files without any Loro packages.
+Decompress each object with Node's Zstandard decoder. Follow the
+[records layout](snapshot-format.md#records-section) in the single table
+and group. Expand the string columns, unpack key lengths and read value
+bytes only for set bitmap bits. Compare this map with the first two
+length-prefixed JSON items folded by tuple. Overlay the final item and
+compare with all three folded from origin. The only overwrites here have
+increasing physical times. This checks keys and typed values on these
+fixtures, leaving general clock and file validation to the format studies.
+
+| Case | Input | Observed result |
+| --- | --- | --- |
+| <a id="e-mr15"></a>E-MR15 | First snapshot PUTs at 1,836 for metadata and 268 for the named room | Both began `28 b5 2f fd` without an item length. Decompression gave `46 4c 4b 32`. The two runs yielded 510 and 491 compressed bytes for metadata, 299 and 276 for the named control. |
+| <a id="e-mr16"></a>E-MR16 | Three successive POSTs per room | Metadata prefixes were `00 00 06 88` then `00 00 00 9c` twice. Named prefixes were `00 00 00 82` throughout. Each framed one uncompressed version 0 JSON bundle. The first metadata item had `"d":null` for n. |
+| <a id="e-mr17"></a>E-MR17 | Independent replay through 1,996 and 402 | Both paths agreed. Metadata bitmap `af 1f` cleared bits 4 and 6 for the injected existence tombstone and clear field. The n value was `04 6e 75 6c 6c`. Session a and machine b were present, d deleted, z unknown. Title M became Z and named value 3 became 2. |
+| <a id="e-mr18"></a>E-MR18 | Stand-in bootstrap then live delivery | Both readers requested offset reads and live events. Bootstrap gave Z and 2. The synthetic events gave Y and 4. The stand-in supplied response framing and offsets. |
+
+_Table 22: Observations with Zstandard on the plaintext metadata and named
+streams._
