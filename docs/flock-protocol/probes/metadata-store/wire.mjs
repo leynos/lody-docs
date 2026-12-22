@@ -107,9 +107,7 @@ async function until(predicate, stage) {
     await delay(20);
   }
 }
-export async function room(named, distinctions = false) {
-  const script = server();
-  globalThis.fetch = script.handle;
+export async function room(script, named, distinctions = false) {
   const { LoroRepo } = await load();
   const { StreamsTransportAdapter } = await load('transport/streams');
   async function open() {
@@ -178,7 +176,7 @@ export async function room(named, distinctions = false) {
 }
 
 /** Positive control for publication without an application write during join. */
-export async function ahead() {
+export async function ahead(script) {
   const { LoroRepo } = await load();
   const { StreamsTransportAdapter } = await load('transport/streams');
   const seed = await LoroRepo.create({});
@@ -187,8 +185,6 @@ export async function ahead() {
   await seed.deleteDoc('machine-deleted');
   const restored = seed.getMeta().exportJson();
   await seed.destroy();
-  const script = server();
-  globalThis.fetch = script.handle;
   const transportAdapter = new StreamsTransportAdapter({
     baseUrl: 'https://test.invalid',
     bucketId: 'lody01',

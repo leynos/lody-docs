@@ -10,6 +10,7 @@
  * No test loads stored results or opens a deployed workspace.
  */
 import { recoveredAll } from './views.mjs';
+import { withServer } from '../metadata-transport.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { winners, permutations, generator } from '../../../../tests/metadata-store-merge.mjs';
@@ -23,22 +24,18 @@ dependencies();
 const { LoroRepo } = await load();
 const id = 'session-a';
 
-test('live package readers converge and ordinary join publishes', async (t) => {
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
-  });
-  const meta = await room(false);
-  const named = await room(true);
+test('live package readers converge and ordinary join publishes', async () => {
+  const meta = await withServer(room, false);
+  const named = await withServer(room, true);
   for (const r of [meta, named]) {
     assert.deepEqual(r.bootstrap, r.beforeLive, 'Bootstrap must consume both snapshot and tail');
     assert.deepEqual(r.reader, r.writer, 'Live delivery must converge');
   }
   assert.ok(
-    distinctions(await room(false, true), decode),
+    distinctions(await withServer(room, false, true), decode),
     'Update bytes must retain the null lost during import',
   );
-  const ordinary = await ahead();
+  const ordinary = await withServer(ahead);
   assert.ok(
     ordinary.traffic.some((e) => e.method === 'POST'),
     'Joining an ahead replica must expose publication',

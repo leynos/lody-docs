@@ -125,9 +125,10 @@ concurrent clears, transaction failure and publication retries.
 
 ## Wire and recovery
 
-**Observed.** In [meta and named][wire] ([E-MR28](../flock-protocol/evidence.md#e-mr28)),
-the first snapshot PUT carried
-an identity-coded FLK2 file. A fresh reader got that snapshot and the
+**Observed.** In [meta and named][wire]
+([E-MR28](../flock-protocol/evidence.md#e-mr28)),
+the first snapshot PUT carried an identity-coded FLK2 file.
+A fresh reader got that snapshot and the
 second update, then the live title via a base64 server-sent event.
 The POSTs carry a four-byte big-endian length and version-zero JSON.
 The independent [Zstandard comparison](../flock-protocol/evidence.md#e-mr16)

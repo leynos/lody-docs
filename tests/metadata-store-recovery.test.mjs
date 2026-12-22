@@ -313,3 +313,50 @@ test('reject an unknown bundle version even with valid framing', () => {
     'Unknown versions must not pass as empty',
   );
 });
+
+test('importing either probe leaves execution and reporting to the caller', async () => {
+  const before = process.exitCode;
+  const store = await import('../docs/flock-protocol/probes/metadata-store.mjs');
+  const transport = await import('../docs/flock-protocol/probes/metadata-transport.mjs');
+  assert.equal(process.exitCode, before, 'An import must not run a probe');
+  for (const { run } of [store, transport]) {
+    const errors = [];
+    const failure = new Error('injected inspection failure');
+    const status = await run({
+      inspect() {
+        throw failure;
+      },
+      io: { error: (e) => errors.push(e), log: assert.fail },
+    });
+    assert.equal(status, 2, 'The caller receives the report status');
+    assert.deepEqual(errors, [failure], 'Only injected inspection runs');
+  }
+});
+
+test('each scripted transport restores fetch on success and failure', async () => {
+  const { withServer } = await import('../docs/flock-protocol/probes/metadata-transport.mjs');
+  const original = globalThis.fetch;
+  await withServer(async (script) => {
+    assert.equal(globalThis.fetch, script.handle, 'The caller installs the supplied transport');
+  });
+  assert.equal(globalThis.fetch, original, 'Restore after a successful script');
+  await assert.rejects(
+    withServer(async () => {
+      throw new Error('scenario failed');
+    }),
+    /scenario failed/,
+  );
+  assert.equal(globalThis.fetch, original, 'Restore after a rejected script');
+});
+
+test('replay creates the control from the supplied package loader', async () => {
+  const { replay } = await import('../docs/flock-protocol/probes/metadata-store/replay.mjs');
+  const loader = async () => ({
+    LoroRepo: {
+      create: async () => {
+        throw new Error('control creation');
+      },
+    },
+  });
+  await assert.rejects(replay(results.meta.traffic, loader), /control creation/);
+});

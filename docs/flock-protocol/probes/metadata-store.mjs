@@ -5,9 +5,10 @@
  * replicas and writes the comparison report to standard output.
  *
  * The lifecycle, alternate and concurrency cases call common.mjs for loading
- * and capture. The check.mjs comparison determines report success. This
- * executable exports no API.
+ * and capture. The check.mjs comparison determines report success. Call
+ * run to collect and check a report.
  */
+import { pathToFileURL } from 'node:url';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { capture, load, report } from './metadata-store/common.mjs';
 import { consistent } from './metadata-store/check.mjs';
@@ -47,12 +48,13 @@ async function lifecycle(baseDir) {
   const storage = () => new FileSystemStorageAdaptor({ baseDir });
   const a = await replica('a', storage());
   await a.step('absent');
-  for (const [method, ...args] of [
+  const operations = /** @type {const} */ ([
     ['upsertDocMeta', { x: 1, n: null, extra: 'unknown' }],
     ['deleteDoc'],
     ['upsertDocMeta', { x: undefined }],
     ['restoreDoc'],
-  ]) {
+  ]);
+  for (const [method, ...args] of operations) {
     await a.repo[method](id, ...args);
     await a.step([method, ...args]);
   }
@@ -123,20 +125,27 @@ async function identifiers() {
   }
   return a.finish();
 }
-process.exitCode = await report(
-  'metadata-store',
-  async () => {
-    const dir = await mkdtemp('./metadata-');
-    try {
-      return {
-        lifecycle: await lifecycle(dir),
-        synthetic: [await alternate(false), await alternate(true)],
-        concurrency: await concurrency(),
-        identifiers: await identifiers(),
-      };
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  },
-  consistent,
-);
+export function run(options) {
+  return report(
+    'metadata-store',
+    async () => {
+      const dir = await mkdtemp('./metadata-');
+      try {
+        return {
+          lifecycle: await lifecycle(dir),
+          synthetic: [await alternate(false), await alternate(true)],
+          concurrency: await concurrency(),
+          identifiers: await identifiers(),
+        };
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+    consistent,
+    options,
+  );
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = await run();
+}
