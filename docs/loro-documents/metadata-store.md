@@ -32,7 +32,8 @@ Reader recommendations below are inferences for a native consumer.
 ## Hydrating a catalogue
 
 Start with [room identifiers](catalogue.md#document-kinds). Preserve the
-entire second string, including colons. In `identifiers`, even the empty
+entire second string, including colons. In
+[`identifiers`](../flock-protocol/evidence.md#e-mr31), even the empty
 string, `session-` and `session-comment-z` passed the package upsert.
 Exclude these from session rows. Require a non-empty session or machine
 suffix, keep unknown families for forward compatibility and isolate malformed
@@ -48,8 +49,8 @@ known keys. Never open a history document to infer membership.
 | Omitted upsert property | No update to that field in the observed partial writes. |
 | Explicit undefined in the tested patch | Clears a previously present field. Its event patch contains null. |
 
-_Table 1: Reader rules from [lifecycle][store], [E-MR6 to
-E-MR8](../flock-protocol/evidence.md#e-mr6) and
+_Table 1: Reader rules from [lifecycle](../flock-protocol/evidence.md#e-mr29),
+[E-MR6 to E-MR8](../flock-protocol/evidence.md#e-mr6) and
 [E-D263](evidence.md#e-d263)._
 
 **Source.** The daemon filters true existence entries with its room
@@ -88,8 +89,11 @@ in this order. Negate `exists`, otherwise negate `e`, otherwise take
 ## Mutation boundaries
 
 **Source.** Activation upserts only `latestUserMsgId`
-([E-D262](evidence.md#e-d262)). **Observed.** In `lifecycle`, creation
-wrote true and individual fields. Deletion changed existence to false.
+([E-D262](evidence.md#e-d262)). **Observed.** The
+[creation step](../flock-protocol/evidence.md#e-mr30) wrote true and
+individual fields. In the [remaining lifecycle
+steps](../flock-protocol/evidence.md#e-mr29), deletion changed existence
+to false.
 Clearing `x` left the record deleted and preserved `extra` and `n`.
 Restoration wrote true and exposed the remaining fields. After
 `persistMetaNow`, destruction and filesystem reopen, `n` had lost its
@@ -115,9 +119,10 @@ metadata fields. The query after one event-loop turn agreed with the raw
 winners. This timing sample gives no guaranteed delay. Require an explicit
 handoff instead of sleeping before a scan.
 
-The creation watch emitted an existence change followed by a metadata
-patch. The probe forces Flock `commit()` at each step. One delivered batch
-can contain multiple clocks. The [transport trace][wire] likewise groups
+The [creation watch](../flock-protocol/evidence.md#e-mr30) emitted an
+existence change followed by a metadata patch. The probe forces
+Flock `commit()` at each step. One delivered batch can contain multiple
+clocks. The [transport trace][wire] likewise groups
 entries in a POST. Neither boundary proves atomic remote visibility,
 compare-and-swap or crash durability. Require separate writer evidence for
 clock allocation across restart, lease ownership, competing restores,
@@ -171,12 +176,14 @@ Status is consumer policy. Package imports and query results are observed.
 | Expired position or worker with cursor alone | Block resume. Obtain covering bootstrap or a verified full log. |
 | Unknown codec, protected content or unqualified backend | Report unsupported and retain the last qualified view separately. |
 
-_Table 2: Scripted recovery decisions. See also the
+_Table 2: [Scripted recovery](../flock-protocol/evidence.md#e-mr24) and
+[vector gap](../flock-protocol/evidence.md#e-mr32). See also the
 [retention experiments](../flock-protocol/replication.md#history-coverage)._
 
 Completion means all relevant keys through one proven cutoff, with a
-gap-free handoff. In `handoff`, the previously read row lacked the new
-field. The `observeDocs` subscription received the interleaved patch.
+gap-free handoff. In [`handoff`](../flock-protocol/evidence.md#e-mr32),
+the previously read row lacked the new field. The `observeDocs`
+subscription received the interleaved patch.
 Its declared synchronous snapshot and watermark cover the local view
 ([E-MR22](../flock-protocol/evidence.md#e-mr22)). For a native
 scan, subscribe and buffer before freezing a revision, then drain changes
