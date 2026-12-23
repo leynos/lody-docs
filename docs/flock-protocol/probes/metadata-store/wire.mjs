@@ -11,105 +11,28 @@
  */
 import { setTimeout as delay } from 'node:timers/promises';
 import { load } from './common.mjs';
-const offset = (n) => String(n).padStart(16, '0');
-function multipart(parts) {
-  return Buffer.concat([
-    ...parts.flatMap((part) => [
-      Buffer.from('--abc\r\nContent-Type: application/octet-stream\r\n\r\n'),
-      part,
-      Buffer.from('\r\n'),
-    ]),
-    Buffer.from('--abc--\r\n'),
-  ]);
-}
-export function server() {
-  const traffic = [],
-    records = [];
-  let snapshot,
-    cut = 0,
-    next = 0,
-    count = 0;
-  const streams = new Set();
-  async function handle(input, init) {
-    const request = new Request(input, init);
-    const { pathname, searchParams } = new URL(request.url);
-    const method = request.method;
-    const body = Buffer.from(await request.arrayBuffer());
-    const event = {
-      method,
-      pathname,
-      offset: searchParams.get('offset'),
-      live: searchParams.get('live'),
-      body: body.toString('base64'),
-    };
-    traffic.push(event);
-    if (method === 'POST') {
-      records.push(body);
-      next += body.length;
-    }
-    const publishes = method === 'PUT' && pathname.includes('/snapshot/');
-    if (publishes && !snapshot) {
-      snapshot = body;
-      cut = next;
-      count = records.length;
-    }
-    const headers = {
-      'stream-next-offset': offset(next),
-      'stream-snapshot-offset': snapshot ? offset(cut) : '-1',
-      'stream-up-to-date': 'true',
-      'producer-epoch': '0',
-      'producer-seq': request.headers.get('producer-seq') ?? '0',
-    };
-    const status = ['GET', 'HEAD'].includes(method) ? 200 : 204;
-    const data = respond(event, headers);
-    Object.assign(event, { status, headers });
-    return new Response(data, { status, headers });
-  }
-  function respond(event, headers) {
-    const { pathname, method } = event;
-    let data = null;
-    if (pathname.endsWith('/bootstrap')) {
-      headers['content-type'] = 'multipart/mixed; boundary=abc';
-      const parts = [snapshot ?? Buffer.alloc(0), ...records.slice(count)];
-      event.parts = parts.map((p) => p.toString('base64'));
-      data = multipart(parts);
-    } else if (event.live === 'sse') {
-      headers['content-type'] = 'text/event-stream';
-      headers['stream-sse-data-encoding'] = 'base64';
-      let active;
-      data = new ReadableStream({
-        start(controller) {
-          active = controller;
-          streams.add(controller);
-        },
-        cancel() {
-          streams.delete(active);
-        },
-      });
-    } else if (method === 'GET') {
-      data = Buffer.concat(records).subarray(Math.max(0, Number(event.offset)));
-      event.reply = data.toString('base64');
-    }
-    return data;
-  }
-  function live() {
-    const bytes = records.at(-1).toString('base64');
-    const frame = `event: data\ndata: ${bytes}\n\nevent: control\ndata: ${JSON.stringify({ streamNextOffset: offset(next), streamCursor: 'c', upToDate: true })}\n\n`;
-    traffic.push({ frame });
-    for (const stream of streams) stream.enqueue(Buffer.from(frame));
-  }
-  return { handle, traffic, live, connected: () => streams.size, posted: () => records.length };
-}
-async function until(predicate, stage) {
-  const deadline = Date.now() + 15000;
+export { server } from './server.mjs';
+import { distinctionPatch } from './fixture.mjs';
+export async function until(
+  predicate,
+  stage,
+  { now = Date.now, timeout = 15000, pause = (ms) => delay(ms) } = {},
+) {
+  const deadline = now() + timeout;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${stage}`);
-    await delay(20);
+    if (now() >= deadline) throw new Error(`Timed out waiting for ${stage}`);
+    await pause(20);
   }
 }
-export async function room(script, named, distinctions = false) {
-  const { LoroRepo } = await load();
-  const { StreamsTransportAdapter } = await load('transport/streams');
+export async function room(
+  script,
+  { mode = 'meta', fixture = 'plain', loader = load, clock = {} } = {},
+) {
+  const named = mode === 'named';
+  const distinctions = fixture === 'distinctions';
+  const wait = (predicate, stage) => until(predicate, stage, clock);
+  const { LoroRepo } = await loader();
+  const { StreamsTransportAdapter } = await loader('transport/streams');
   async function open() {
     const transportAdapter = new StreamsTransportAdapter({
       baseUrl: 'https://test.invalid',
@@ -134,7 +57,7 @@ export async function room(script, named, distinctions = false) {
   try {
     a.f.setPeerId('a');
     await a.join();
-    await until(() => script.connected() >= 1, 'writer feed');
+    await wait(() => script.connected() >= 1, 'writer feed');
     const write = async (value, index) => {
       if (named) a.f.put(['m', 'session-a', 'title'], value);
       else
@@ -143,11 +66,11 @@ export async function room(script, named, distinctions = false) {
           distinctions ? distinctionPatch(value, index) : { title: value },
         );
       a.f.commit();
-      await until(() => script.posted() >= index, 'append');
+      await wait(() => script.posted() >= index, 'append');
     };
     if (named) a.f.put(['snapshot-only'], true);
     await write('one', 1);
-    await until(
+    await wait(
       () => script.traffic.some((t) => t.method === 'PUT' && t.pathname.includes('/snapshot/')),
       'snapshot',
     );
@@ -155,11 +78,11 @@ export async function room(script, named, distinctions = false) {
     const beforeLive = a.f.exportJson();
     b = await open();
     await b.join();
-    await until(() => script.connected() >= 2, 'reader feed');
+    await wait(() => script.connected() >= 2, 'reader feed');
     const bootstrap = b.f.exportJson();
     await write('live', 3);
     script.live();
-    await until(() => b.f.get(['m', 'session-a', 'title']) === 'live', 'live title');
+    await wait(() => b.f.get(['m', 'session-a', 'title']) === 'live', 'live title');
     const result = {
       traffic: script.traffic,
       bootstrap,
@@ -176,9 +99,9 @@ export async function room(script, named, distinctions = false) {
 }
 
 /** Positive control for publication without an application write during join. */
-export async function ahead(script) {
-  const { LoroRepo } = await load();
-  const { StreamsTransportAdapter } = await load('transport/streams');
+export async function ahead(script, { loader = load, clock = {} } = {}) {
+  const { LoroRepo } = await loader();
+  const { StreamsTransportAdapter } = await loader('transport/streams');
   const seed = await LoroRepo.create({});
   seed.getMeta().setPeerId('local');
   await seed.upsertDocMeta('machine-deleted', { name: 'old' });
@@ -199,17 +122,11 @@ export async function ahead(script) {
     r.getMeta().importJson(restored);
     const before = await r.getDocMeta('machine-deleted');
     await r.joinMetaRoom();
-    await until(() => script.posted() > 0, 'initial up-sync');
+    await until(() => script.posted() > 0, 'initial up-sync', clock);
     const missing = await r.getDocMeta('machine-missing');
     const after = await r.getDocMeta('machine-deleted');
     return { restored, before, after, missing, events, traffic: script.traffic };
   } finally {
     await r.destroy();
   }
-}
-
-function distinctionPatch(title, index) {
-  if (index === 1) return { title, clear: 1, kept: null };
-  if (index === 2) return { title, clear: undefined, explicit: null };
-  return { title };
 }

@@ -13,8 +13,8 @@
 import { setImmediate as tick } from 'node:timers/promises';
 import { load } from './common.mjs';
 
+import { forbidden } from './guard.mjs';
 const root = 'https://test.invalid/w:meta';
-const forbidden = ['restoreDoc', 'upsertDocMeta', 'deleteDoc', 'joinMetaRoom', 'openFlockDoc'];
 const publications = [
   ['PUT', ''],
   ['POST', ''],

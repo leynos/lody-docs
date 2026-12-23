@@ -14,7 +14,7 @@ import { recoveredAll } from './metadata-store/views.mjs';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { observe } from './metadata-store/observer.mjs';
 import { distinctions } from './metadata-store/recovery.mjs';
-import { report } from './metadata-store/common.mjs';
+import { report, packageLoader } from './metadata-store/common.mjs';
 import { room, ahead, server } from './metadata-store/wire.mjs';
 import { replay, decode, completeViews } from './metadata-store/replay.mjs';
 function matches({ writer, reader, traffic, bootstrap, beforeLive }) {
@@ -40,48 +40,95 @@ export async function withServer(scenario, ...args) {
   }
 }
 
-async function experiment() {
-  const meta = await withServer(room, false);
-  const ordinary = await withServer(ahead);
-  const observer = await observe(ordinary.restored, meta.writer);
+async function experiment({
+  root = process.cwd(),
+  loader = packageLoader(root),
+  clock = {},
+  driveRoom = room,
+  driveAhead = ahead,
+}) {
+  const options = { loader, clock };
+  const meta = await withServer(driveRoom, { ...options, mode: 'meta' });
+  const ordinary = await withServer(driveAhead, options);
+  const observer = await observe(ordinary.restored, meta.writer, loader);
   return {
     meta,
     observer,
-    nullable: await withServer(room, false, true),
-    named: await withServer(room, true),
+    nullable: await withServer(driveRoom, { ...options, mode: 'meta', fixture: 'distinctions' }),
+    named: await withServer(driveRoom, { ...options, mode: 'named' }),
     ahead: ordinary,
-    simulation: await replay(meta.traffic),
+    simulation: await replay(meta.traffic, loader),
   };
 }
 
-export function run(options) {
-  return report(
-    'metadata-transport',
-    experiment,
-    ({ meta, named, ahead, simulation, observer, nullable }) =>
-      [
-        matches(meta),
-        distinctions(nullable, decode),
-        recoveredAll(simulation, meta.writer),
-        observer.attempted.length === 0,
-        equal(observer.calls, ['restoreDoc']),
-        equal(observer.initial.entries, {}),
-        observer.events
-          .filter((e) => e.stage !== 'local-control')
-          .every((e) => e.event.by !== 'local'),
-        observer.events.some((e) => e.stage === 'local-control' && e.event.by === 'local'),
-        observer.traffic.filter((t) => t.stage !== 'control').every((t) => t.status === 200),
-        observer.traffic.filter((t) => t.status === 403).length === 4,
-        matches(named),
-        ahead.traffic.some((t) => t.method === 'POST'),
-        equal(simulation.final, meta.writer),
-        equal(simulation.detected, ['restoreDoc']),
-        simulation.authored.length === 0,
-        simulation.attempts.length === 0,
-        completeViews(simulation.steps, meta.writer),
-      ].every(Boolean),
-    options,
+function silentReader({ attempted, initial, events }) {
+  return (
+    attempted.length === 0 &&
+    equal(initial.entries, {}) &&
+    events.filter((e) => e.stage !== 'local-control').every((e) => e.event.by !== 'local')
   );
+}
+
+function detectsWrites({ calls, events }) {
+  return (
+    equal(calls, ['restoreDoc']) &&
+    events.some((e) => e.stage === 'local-control' && e.event.by === 'local')
+  );
+}
+
+function readsOnly({ traffic }) {
+  return (
+    equal(
+      traffic.filter((t) => t.stage !== 'control').map((t) => [t.stage, t.method, t.status]),
+      [
+        ['bootstrap', 'GET', 200],
+        ['reconnect', 'GET', 200],
+      ],
+    ) && traffic.filter((t) => t.stage === 'control' && t.status === 403).length === 4
+  );
+}
+
+function safeReplay({ detected, authored, attempts }) {
+  return equal(detected, ['restoreDoc']) && authored.length === 0 && attempts.length === 0;
+}
+
+function resumed(simulation, writer) {
+  return (
+    equal(simulation.final, writer) &&
+    recoveredAll(simulation, writer) &&
+    completeViews(simulation.steps, writer)
+  );
+}
+
+function retainedMachines({ views }, ahead) {
+  const deleted = { meta: { name: 'old' }, deleted: true };
+  const missing = { $undefined: true };
+  const expected = ['bootstrap', 'reconnect'].map((stage) => ({ stage, deleted, missing }));
+  const observed = views.map(({ stage, deleted, missing }) => ({ stage, deleted, missing }));
+  return equal(
+    [ahead.before, ahead.after, ahead.missing, observed],
+    [deleted, deleted, missing, expected],
+  );
+}
+
+function accepted({ meta, named, ahead, simulation, observer, nullable }) {
+  const checks = {
+    metadata: matches(meta),
+    named: matches(named),
+    nulls: distinctions(nullable, decode),
+    observer: silentReader(observer),
+    machines: retainedMachines(observer, ahead),
+    writes: detectsWrites(observer),
+    network: readsOnly(observer),
+    publication: ahead.traffic.some((t) => t.method === 'POST'),
+    replay: safeReplay(simulation),
+    recovery: resumed(simulation, meta.writer),
+  };
+  return Object.values(checks).every(Boolean);
+}
+
+export function run(options = {}) {
+  return report('metadata-transport', () => experiment(options), accepted, options);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

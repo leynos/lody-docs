@@ -135,6 +135,8 @@ callers.
 By default the gates use recorded evidence. Regenerate result files only
 by running their probes. The metadata integration test can also run the
 public commands from a supplied scratch installation.
+See the [metadata probe module map](#metadata-probe-modules) for the entry
+points, helpers and test coverage.
 
 ### The RPC probes
 
@@ -180,6 +182,63 @@ Without that variable the integration tests report a skip. A supplied
 directory with missing or mismatched packages fails the tests. Use only a
 trusted installation. The tests execute its package code in child processes
 and leave the recorded results untouched.
+
+The package-enabled gate is required before merge. Run
+`tests/metadata-store-integration.test.mjs` through the Node gate with
+`METADATA_PROBE_DIR` set to the absolute scratch directory.
+
+### Metadata probe modules
+
+Both entry points export `run(options)` and call `report`. Importing them
+does not run a probe. `metadata-store.mjs` captures the repository lifecycle,
+alternate keys and concurrency. `metadata-transport.mjs` captures stream
+and observer behaviour. It exports `withServer(scenario, ...args)` to scope
+the scripted fetch handler to one scenario.
+
+Modules under `probes/metadata-store/` have the following responsibilities.
+
+| Module | Responsibility and exported functions |
+| --- | --- |
+| `capture.mjs` | `capture` samples immediate and deferred metadata. |
+| `check.mjs` | `consistent` checks the metadata-store report. |
+| `common.mjs` | Re-exports all functions from capture, loader, pins and report. |
+| `coverage.mjs` | `statusOf` classifies contiguous log coverage. |
+| `decode.mjs` | `decode` checks frames. `decodeLog` assigns offsets. |
+| `fixture.mjs` | `distinctionPatch` builds the null and clear test patch. |
+| `guard.mjs` | `guard` blocks `forbidden` calls. `controlWrite` tests detection. |
+| `initial.mjs` | `initial` records interrupted imports and reconnects. |
+| `loader.mjs` | `load` resolves exports. `packageLoader` binds a root. |
+| `observer.mjs` | `observe` checks read-only setup and received data. |
+| `packages.test.mjs` | Tests package reads, transport and merge orders. |
+| `pins.mjs` | `verify` checks versions. `dependencies` reads them. |
+| `recovery.mjs` | `revalidate`, `restart` and `distinctions` check recovery. |
+| `replace.mjs` | `replace` tests replacement readers and scan handoff. |
+| `replay.mjs` | `replay` drives updates. `completeViews` checks projections. |
+| `report.mjs` | `encode` preserves undefined. `report` emits results. |
+| `rescan.mjs` | `rescan` tests recovery from durable history. |
+| `server.mjs` | `server` creates the in-memory Streams endpoint. |
+| `views.mjs` | `matchesWriter` and `recoveredAll` check query and scan views. |
+| `wire.mjs` | Re-exports `server`. `until`, `room` and `ahead` drive tests. |
+
+_Table 3: Metadata probe modules and their public functions._
+
+In `tests/`, the files below share the prefix `metadata-store`.
+
+- `.test.mjs` checks store projections, pin verification and reporting.
+- `-properties.test.mjs` checks coverage, encoding and clock order. It and
+  `packages.test.mjs` use `tests/metadata-store-merge.mjs` for independent
+  winners and generated orders via `compare`, `winners`, `permutations` and
+  `generator`.
+- `-recovery.test.mjs` checks restart, guards, observers, server and view
+  comparisons. `-transport.test.mjs` checks frames, coverage and complete
+  views through `replay.mjs`, which also re-exports `decode` and `statusOf`.
+- `-driver.test.mjs` exercises both entry points, the scripted server, the
+  shared guard and the deadline in `until`. A fake repository drives the
+  initial, replace and rescan scenarios through `replay`.
+- `-integration.test.mjs` alone requires `METADATA_PROBE_DIR`. It runs both
+  commands and `packages.test.mjs` in child processes. These exercise the
+  loader, pins, capture, wire drivers and fixture patches against real
+  packages, alongside the replay, recovery and observer checks.
 
 ### The Flock write clock probe
 

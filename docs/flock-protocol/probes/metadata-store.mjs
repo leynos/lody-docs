@@ -8,14 +8,15 @@
  * and capture. The check.mjs comparison determines report success. Call
  * run to collect and check a report.
  */
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { capture, load, report } from './metadata-store/common.mjs';
+import { capture, packageLoader, report } from './metadata-store/common.mjs';
 import { consistent } from './metadata-store/check.mjs';
 
 const id = 'session-a';
-async function replica(peer, storageAdapter) {
-  const { LoroRepo } = await load();
+async function createReplica(loader, peer, storageAdapter = undefined) {
+  const { LoroRepo } = await loader();
   const repo = await LoroRepo.create({ storageAdapter });
   const f = repo.getMeta();
   f.setPeerId(peer);
@@ -43,9 +44,11 @@ async function replica(peer, storageAdapter) {
     },
   };
 }
-async function lifecycle(baseDir) {
-  const { FileSystemStorageAdaptor } = await load('storage/filesystem');
-  const storage = () => new FileSystemStorageAdaptor({ baseDir });
+async function storageFactory(loader, baseDir) {
+  const { FileSystemStorageAdaptor } = await loader('storage/filesystem');
+  return () => new FileSystemStorageAdaptor({ baseDir });
+}
+async function lifecycle(replica, storage) {
   const a = await replica('a', storage());
   await a.step('absent');
   const operations = /** @type {const} */ ([
@@ -66,7 +69,7 @@ async function lifecycle(baseDir) {
   await b.step('injected existence tombstone');
   return steps.concat(await b.finish());
 }
-async function alternate(reverse) {
+async function alternate(replica, reverse) {
   const a = await replica('a');
   const writes = [
     [['m', id], { x: 1, extra: 4 }],
@@ -79,7 +82,7 @@ async function alternate(reverse) {
   }
   return a.finish();
 }
-async function concurrency() {
+async function concurrency(replica) {
   const a = await replica('a');
   await a.repo.upsertDocMeta(id, { old: 1 });
   const seed = a.f.exportJson();
@@ -97,10 +100,10 @@ async function concurrency() {
     }
     branches[peer] = await r.finish();
   }
-  const orders = await replayOrders(branches);
+  const orders = await replayOrders(replica, branches);
   return { seed, branches, orders };
 }
-async function replayOrders(branches) {
+async function replayOrders(replica, branches) {
   const orders = [];
   for (const order of ['bcc', 'cbb']) {
     const r = await replica('d');
@@ -112,7 +115,7 @@ async function replayOrders(branches) {
   }
   return orders;
 }
-async function identifiers() {
+async function identifiers(replica) {
   const a = await replica('a');
   for (const doc of ['session-', 'session-comment-z', 'machine-z', 'session-a:b', '']) {
     try {
@@ -125,17 +128,24 @@ async function identifiers() {
   }
   return a.finish();
 }
-export function run(options) {
+export function run(options = {}) {
+  const {
+    root = process.cwd(),
+    loader = packageLoader(root),
+    prefix = 'metadata-',
+    storage = storageFactory,
+  } = options;
+  const replica = createReplica.bind(null, loader);
   return report(
     'metadata-store',
     async () => {
-      const dir = await mkdtemp('./metadata-');
+      const dir = await mkdtemp(resolve(root, prefix));
       try {
         return {
-          lifecycle: await lifecycle(dir),
-          synthetic: [await alternate(false), await alternate(true)],
-          concurrency: await concurrency(),
-          identifiers: await identifiers(),
+          lifecycle: await lifecycle(replica, await storage(loader, dir)),
+          synthetic: [await alternate(replica, false), await alternate(replica, true)],
+          concurrency: await concurrency(replica),
+          identifiers: await identifiers(replica),
         };
       } finally {
         await rm(dir, { recursive: true, force: true });

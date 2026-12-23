@@ -25,14 +25,14 @@ const { LoroRepo } = await load();
 const id = 'session-a';
 
 test('live package readers converge and ordinary join publishes', async () => {
-  const meta = await withServer(room, false);
-  const named = await withServer(room, true);
+  const meta = await withServer(room, { mode: 'meta' });
+  const named = await withServer(room, { mode: 'named' });
   for (const r of [meta, named]) {
     assert.deepEqual(r.bootstrap, r.beforeLive, 'Bootstrap must consume both snapshot and tail');
     assert.deepEqual(r.reader, r.writer, 'Live delivery must converge');
   }
   assert.ok(
-    distinctions(await withServer(room, false, true), decode),
+    distinctions(await withServer(room, { fixture: 'distinctions' }), decode),
     'Update bytes must retain the null lost during import',
   );
   const ordinary = await withServer(ahead);
