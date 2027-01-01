@@ -17,7 +17,8 @@ UV_GATE ?= python3 scripts/uv_gate.py
 # The helper is held to its upstream's standards, not this repository's, so
 # ruff leaves it alone (and `make fmt` cannot rewrite it).
 RUFF_EXCLUDE = --extend-exclude scripts/uv_gate.py
-PYTEST := $(UV_GATE) tool --from 'pytest==8.4.2' -- pytest -p no:cacheprovider
+PYTEST_XDIST_WORKERS ?= auto
+PYTEST := $(UV_GATE) tool --from 'pytest==8.4.2' --with 'pytest-xdist==3.9.0' -- pytest -p no:cacheprovider -n $(PYTEST_XDIST_WORKERS)
 # The Lody checkout that the cloud API generator reads. It sits beside this
 # repository, or two levels up when this is a linked worktree.
 LODY_SOURCE ?= $(or $(firstword $(wildcard ../Lody ../../Lody)),../../Lody)

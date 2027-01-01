@@ -10,6 +10,11 @@ The [repository layout](repository-layout.md) explains where each file lives
 and which files are generated. Every document follows the
 [documentation style guide](documentation-style-guide.md).
 
+Continuous integration runs `make test` on every pull request and push to
+`main` (`.github/workflows/test.yml`), with Lody checked out at the revision in
+`docs/cloud-api/sources.json`. Pytest runs under xdist;
+`PYTEST_XDIST_WORKERS` sets the number of workers and defaults to `auto`.
+
 ## 1. Prerequisites
 
 | Tool                                 | Needed for                                                     | Notes                                                                                                                                                                                                |
