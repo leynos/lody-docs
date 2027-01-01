@@ -1,0 +1,50 @@
+name: Test
+
+on:  # yamllint disable-line rule:truthy
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LODY_SOURCE: ${{ github.workspace }}/.lody-source
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+
+      - name: Read the pinned Lody revision
+        id: lody
+        run: |
+          echo "revision=$(jq -er .revision docs/cloud-api/sources.json)" >> "$GITHUB_OUTPUT"
+
+      # The generator tests compare the documents with the public Lody source.
+      - name: Check out Lody at the pinned revision
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          repository: LodyAI/Lody
+          ref: ${{ steps.lody.outputs.revision }}
+          path: .lody-source
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version: 26.13.0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@eb1897b8dc4b5d5bfe39a428a8f2304605e0983c # v7.0.0
+
+      - name: Test
+        run: make test
